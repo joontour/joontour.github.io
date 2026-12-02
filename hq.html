@@ -154,12 +154,11 @@ button{font-family:inherit;color:inherit}
 }
 .brief__date{font-size:14px;font-weight:700;color:var(--text)}
 .brief__day{display:block;font-size:12px;font-weight:400;color:var(--text-3);margin-top:2px}
-.brief__today{
-  font-size:11.5px;color:#cfd9e6;padding:5px 9px;border-radius:8px;
+.brief__line{margin:0 0 10px;font-size:13px;line-height:1.55;color:#cbd6e4}
+.brief__today{  font-size:11.5px;color:#cfd9e6;padding:5px 9px;border-radius:8px;
   background:rgba(255,255,255,.06);border:1px solid var(--line);white-space:nowrap
 }
-.agenda{list-style:none;margin:0;padding:0}
-.agenda li{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px dashed rgba(237,242,247,.08)}
+.agenda{list-style:none;margin:0;padding:0}.agenda li{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px dashed rgba(237,242,247,.08)}
 .agenda li:last-child{border-bottom:0;padding-bottom:2px}
 .dday{
   flex:0 0 auto;min-width:44px;text-align:center;padding:2px 6px;border-radius:7px;
@@ -380,6 +379,7 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
           </div>
           <span class="brief__today" id="todayState">오늘 일정 없음 · 12/02 확인</span>
         </div>
+        <p class="brief__line">오늘은 캘린더에 등록된 일정이 없어요. 아래 확인 대기 5건만 정리해 두었습니다.</p>
         <ul class="agenda">
           <li>
             <span class="dday" data-dday="2026-12-19">D-17</span>
@@ -487,7 +487,7 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
           <div class="gate">
             <div class="gate__mark" aria-hidden="true">🔒</div>
             <p class="gate__title">관리자 로그인 후 실시간 수치가 표시됩니다</p>
-            <p class="gate__desc">joontour.com 관리자 계정으로 로그인하면 예약·입금 요약이 바로 나와요.<br>이미 관리자 페이지에 로그인되어 있다면 자동으로 열립니다.</p>
+            <p class="gate__desc">관리자 계정으로 로그인하면 예약·입금 요약이 바로 나와요.<br>관리자 페이지에 로그인되어 있으면 자동으로 열립니다.</p>
           </div>
           <form id="loginForm" autocomplete="on">
             <div class="field">
