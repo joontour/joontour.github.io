@@ -4,7 +4,7 @@
    ▶ 새 골프장 글을 등록하려면 : 아래 COURSES 배열에 항목을 하나 더 추가하고
      사진을 assets/img/<폴더>/ 에 넣으면 됩니다. (블로그 글 → 사진 → 항목 추가)
    ▶ 새 홍보 영상을 등록하려면 : VIDEOS 배열에 항목을 추가하고
-     mp4 파일을 assets/video/ 에 넣으면 됩니다.
+     유튜브 영상 ID(youtubeId)만 넣으면 카드와 재생 화면이 자동으로 생깁니다.
    ▶ 카카오톡 오픈채팅 상담방 주소 : SITE.kakaoChatUrl 에 있습니다(2026-12-01 확정).
      주소를 바꾸려면 이 값만 고치면 모든 [카톡 상담] 버튼이 새 링크로 연결됩니다.
    ============================================================= */
@@ -353,27 +353,70 @@ const COURSES = [
   }
 ];
 
-/* 홍보 영상 — assets/video/ 에 mp4를 넣고 경로를 적으면 그대로 재생됩니다. */
+/* 홍보 영상 — 유튜브 쇼츠(@joontour)를 카드로 걸고, 누르면 모달에서 바로 재생됩니다.
+   ▶ 새 영상을 추가하려면 아래 배열에 youtubeId 한 줄만 넣으면 됩니다.
+     thumb 를 비우면 유튜브 기본 썸네일(hqdefault)을 씁니다. */
+const YOUTUBE = {
+  channel: '유튜브 쇼츠',
+  channelUrl: 'https://www.youtube.com/@joontour',
+  shortsUrl: (id) => 'https://www.youtube.com/shorts/' + id,
+  embedUrl: (id) => 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0',
+  thumbUrl: (id) => 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'
+};
+
 const VIDEOS = [
   {
-    id: 'vid-fuzhou',
-    title: '푸저우 시산온천 골프',
-    region: '중국',
-    duration: '47초',
-    desc: '일본보다 가깝고 저렴한 온천 골프. 푸저우 시산온천호텔과 3개 골프장을 담았어요.',
-    src: 'assets/video/juntour-fuzhou.mp4',
-    poster: 'assets/img/fuzhou_sisan/1.jpg',
-    courseId: 'fuzhou'
+    id: 'yt-kumamoto',
+    youtubeId: 'Xm0zA8gEYm8',
+    title: '겨울 골프 · 일본 구마모토',
+    region: '일본',
+    desc: '겨울에도 맑은 날이 많은 규슈. 비행 1시간 30분, 구마모토 3박 4일 골프여행.',
+    thumb: 'https://i.ytimg.com/vi/Xm0zA8gEYm8/oar2.jpg',
+    courseId: 'kumamoto'
   },
   {
-    id: 'vid-kumamoto',
-    title: '겨울 구마모토 골프',
-    region: '일본',
-    duration: '54초',
-    desc: '비행 1시간 30분, 겨울에도 맑은 규슈에서 보내는 3박 4일 골프.',
-    src: 'assets/video/juntour-kumamoto.mp4',
-    poster: 'assets/img/kumamoto/2.jpg',
-    courseId: 'kumamoto'
+    id: 'yt-siracha',
+    youtubeId: 'iNGrj-TM7Oc',
+    title: '태국 시라차 골프여행',
+    region: '태국',
+    desc: '방콕에서 가까운 바닷가 골프, 시라차. 어떤 코스인지 영상으로 먼저 보세요.',
+    thumb: 'https://i.ytimg.com/vi/iNGrj-TM7Oc/oar2.jpg'
+  },
+  {
+    id: 'yt-kotakinabalu',
+    youtubeId: 'Kp5L2xvhcpw',
+    title: '코타키나발루 5성급 노캐디 휴양 골프',
+    region: '말레이시아',
+    desc: '세계 3대 석양의 휴양지에서, 5성급 리조트와 하루 27홀 노캐디 골프.',
+    thumb: 'https://i.ytimg.com/vi/Kp5L2xvhcpw/oar2.jpg',
+    courseId: 'kotakinabalu'
+  },
+  {
+    id: 'yt-dynasty',
+    youtubeId: 'zsbRQmCiRY8',
+    title: '태국 골프리조트 다이너스티CC',
+    region: '태국',
+    desc: '코스도 조경도 한식도 좋은 골프리조트. 골프장과 숙소가 한자리에 있어요.',
+    thumb: 'https://i.ytimg.com/vi/zsbRQmCiRY8/oar2.jpg',
+    courseId: 'dynasty'
+  },
+  {
+    id: 'yt-bangkok',
+    youtubeId: 'UYy5CgwzAPc',
+    title: '방콕 시내 접근성 좋은 가성비 골프',
+    region: '태국',
+    desc: '방콕 시내에서 가까운 실속 골프장에서 매일 다른 코스로 라운드.',
+    /* 유튜브에 세로 썸네일이 없어 16:9 커버를 세로로 잘라 로컬에 두었습니다. */
+    thumb: 'assets/img/video/bangkok-shorts.jpg',
+    courseId: 'tanonview'
+  },
+  {
+    id: 'yt-thailand-entry',
+    youtubeId: 'eVbsuoT98TM',
+    title: '태국 입국 필수사항 · 전자담배 주의사항',
+    region: '태국',
+    desc: '출발 전에 꼭 확인해야 할 태국 입국 절차와 전자담배 반입 주의사항.',
+    thumb: 'https://i.ytimg.com/vi/eVbsuoT98TM/oar2.jpg'
   }
 ];
 

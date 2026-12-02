@@ -184,31 +184,39 @@
     if (lastFocused && lastFocused.isConnected) lastFocused.focus();
   }
 
-  /* ---------------- 영상 모달 ---------------- */
+  /* ---------------- 영상 모달 (유튜브 임베드) ---------------- */
+  const ytThumb = (v) => v.thumb || YOUTUBE.thumbUrl(v.youtubeId);
+  const ytShorts = (v) => YOUTUBE.shortsUrl(v.youtubeId);
+
   function openVideo(id) {
     const v = VIDEOS.find((x) => x.id === id);
     if (!v) return;
     const modal = $('#modal');
     if (!modal) return;
     lastFocused = document.activeElement;
+    const course = v.courseId ? byId(v.courseId) : null;
     modal.innerHTML = '' +
       '<div class="jm__backdrop" data-close></div>' +
       '<div class="jm__panel jm__panel--video" role="dialog" aria-modal="true" aria-labelledby="jmVidTitle">' +
         '<button class="jm__close" type="button" data-close aria-label="닫기">닫기</button>' +
         '<div class="jm__videowrap">' +
-          '<video controls playsinline preload="metadata" poster="' + v.poster + '" src="' + v.src + '"></video>' +
+          '<iframe src="' + YOUTUBE.embedUrl(v.youtubeId) + '" title="' + v.title + '" ' +
+            'frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" ' +
+            'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>' +
         '</div>' +
         '<div class="jm__vidtext">' +
-          '<span class="jm__region">' + v.region + ' · ' + v.duration + '</span>' +
+          '<span class="jm__region">' + v.region + ' · ' + YOUTUBE.channel + '</span>' +
           '<h2 class="jm__title" id="jmVidTitle">' + v.title + '</h2>' +
           '<p class="jm__summary">' + v.desc + '</p>' +
+          '<div class="jm__vidlinks">' +
+            '<a class="jm__vidlink" href="' + ytShorts(v) + '" target="_blank" rel="noopener">유튜브에서 보기</a>' +
+            (course ? '<button class="jm__vidlink" type="button" data-course="' + course.id + '">' + course.name + ' 자세히 보기</button>' : '') +
+          '</div>' +
         '</div>' +
       '</div>';
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('no-scroll');
-    const video = $('video', modal);
-    if (video) { const p = video.play(); if (p && p.catch) p.catch(() => {}); }
     modal.addEventListener('click', (e) => {
       if (e.target.closest('[data-close]')) closeModal();
     });
@@ -218,12 +226,14 @@
   function renderVideos() {
     const grid = $('#videoGrid');
     if (!grid) return;
-    grid.innerHTML = VIDEOS.map((v) =>
-      '<figure class="video-card">' +
+    grid.innerHTML = VIDEOS.map((v) => {
+      const thumb = ytThumb(v);
+      return '<figure class="video-card">' +
         '<button class="video-card__frame" type="button" data-video="' + v.id + '" aria-label="' + v.title + ' 영상 재생">' +
-          '<img src="' + v.poster + '" alt="' + v.title + ' 미리보기" loading="lazy">' +
+          '<img class="video-card__bg" src="' + thumb + '" alt="" aria-hidden="true" loading="lazy" decoding="async">' +
+          '<img class="video-card__thumb" src="' + thumb + '" alt="' + v.title + ' 영상 미리보기" loading="lazy" decoding="async">' +
           '<span class="video-card__play" aria-hidden="true"></span>' +
-          '<span class="video-card__duration">' + v.duration + '</span>' +
+          '<span class="video-card__duration">Shorts</span>' +
         '</button>' +
         '<figcaption class="video-card__body">' +
           '<span class="video-card__region">' + v.region + '</span>' +
@@ -231,8 +241,8 @@
           '<p class="video-card__desc">' + v.desc + '</p>' +
           '<button class="video-card__btn" type="button" data-video="' + v.id + '">영상 보기</button>' +
         '</figcaption>' +
-      '</figure>'
-    ).join('');
+      '</figure>';
+    }).join('');
   }
 
   function renderThemes() {

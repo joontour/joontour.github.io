@@ -368,13 +368,28 @@ section[id] { scroll-margin-top: calc(var(--header-h, 84px) + 8px); }
 .jm__cta { display: flex; flex-direction: column; gap: 8px; }
 .jm__cta .btn { width: 100%; padding: 13px 16px; font-size: 14px; }
 
-/* 영상 모달 */
+/* 영상 모달 (유튜브 쇼츠 임베드) */
 .jm__panel--video { max-width: 480px; background: #0b1a15; color: #fff; }
-.jm__videowrap { background: #000; aspect-ratio: 9 / 16; max-height: 74vh; display: grid; place-items: center; }
-.jm__videowrap video { width: 100%; height: 100%; object-fit: contain; }
+.jm__videowrap {
+  background: #000; aspect-ratio: 9 / 16; display: grid; place-items: center;
+  width: 100%; max-width: calc(74vh * 9 / 16); margin: 0 auto; flex: 0 0 auto;
+}
+.jm__videowrap video, .jm__videowrap iframe {
+  width: 100%; height: 100%; border: 0; display: block; object-fit: contain;
+}
 .jm__vidtext { padding: 22px 26px 30px; }
+.jm__vidtext .jm__region { color: #c7b795; }
 .jm__vidtext .jm__title { color: #fff; font-size: 24px; }
 .jm__vidtext .jm__summary { color: rgba(255,255,255,.75); font-size: 13px; }
+.jm__vidlinks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.jm__vidlink {
+  display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px;
+  border: 1px solid rgba(255,255,255,.28); border-radius: 999px;
+  background: transparent; color: #fff; font-size: 13px; font-weight: 600;
+  transition: background .25s ease, border-color .25s ease;
+}
+.jm__vidlink:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.55); }
+a.jm__vidlink::after { content: '↗'; font-size: 12px; opacity: .7; }
 
 @media (max-width: 860px) {
   .modal { padding: 0; }
@@ -385,7 +400,7 @@ section[id] { scroll-margin-top: calc(var(--header-h, 84px) + 8px); }
   .jm__content { grid-template-columns: 1fr; gap: 26px; padding: 24px 22px 90px; }
   .jm__side { padding: 20px; }
   .jm__panel--video { max-width: 100%; }
-  .jm__videowrap { max-height: 68vh; }
+  .jm__videowrap { max-width: calc(68vh * 9 / 16); }
   .jm__close { top: 12px; right: 12px; width: 38px; height: 38px; }
 }
 

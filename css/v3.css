@@ -159,12 +159,40 @@
 .v3 .special__head .eyebrow { justify-content: center; }
 .v3 .special__head .eyebrow::before { display: none; }
 .v3 .special__head .section-lead { margin-left: auto; margin-right: auto; }
-.v3 .video-grid { grid-template-columns: repeat(2, 1fr); gap: 26px; margin-bottom: 46px; }
+/* ---------------- 영상 (유튜브 쇼츠 6편) ---------------- */
+.v3 .video-grid { grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 46px; }
 .v3 .video-card { background: var(--c-surface); border-radius: var(--card-radius); overflow: hidden; box-shadow: var(--card-shadow); }
-.v3 .video-card__frame { border-radius: 0; aspect-ratio: 16 / 10; }
-.v3 .video-card__body { padding: 22px 26px 26px; }
+.v3 .video-card__frame { border-radius: 0; aspect-ratio: 9 / 16; background: #0d1f19; }
+.v3 .video-card__bg {
+  position: absolute; inset: -12%; width: 124%; height: 124%;
+  object-fit: cover; opacity: .42; filter: blur(22px) saturate(.9);
+}
+.v3 .video-card__thumb {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; opacity: 1;
+}
+.v3 .video-card__frame:hover .video-card__thumb,
+.v3 .video-card__frame:hover .video-card__bg { transform: none; }
+.v3 .video-card__frame:hover { box-shadow: inset 0 0 0 2px rgba(31, 92, 77, .35); }
+.v3 .video-card__play { width: 62px; height: 62px; }
+.v3 .video-card__duration {
+  background: rgba(15, 15, 15, .72); letter-spacing: .06em;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.v3 .video-card__duration::before {
+  content: ''; width: 12px; height: 9px; border-radius: 2px; background: #ff2d2d;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+.v3 .video-card__body { padding: 20px 24px 24px; }
 .v3 .video-card__region { color: var(--c-accent); }
-.v3 .video-card__title { font-weight: 600; font-size: 20px; }
+.v3 .video-card__title { font-weight: 600; font-size: 19px; line-height: 1.4; }
+.v3 .video-card__desc { font-size: 13.5px; line-height: 1.65; }
+.v3 .video-more { text-align: center; margin: -18px 0 52px; }
+.v3 .video-more a {
+  font-size: 13px; font-weight: 600; color: var(--c-accent);
+  border-bottom: 1px solid rgba(31, 92, 77, .35); padding-bottom: 3px;
+}
+.v3 .video-more a:hover { border-color: var(--c-accent); }
 .v3 .theme-grid { grid-template-columns: repeat(3, 1fr); }
 .v3 .theme-card { border: 0; background: rgba(255, 253, 248, .75); border-radius: var(--card-radius); }
 .v3 .theme-card__mark { background: var(--c-accent); color: #fdfbf5; }
@@ -172,8 +200,21 @@
 .v3 .theme-card__links button { background: rgba(31, 92, 77, .06); border-color: transparent; color: var(--c-accent); }
 .v3 .theme-card__links button:hover { background: rgba(31, 92, 77, .13); border-color: transparent; }
 
+@media (max-width: 1024px) {
+  .v3 .video-grid { grid-template-columns: repeat(2, 1fr); gap: 18px; }
+}
+
+@media (max-width: 620px) {
+  .v3 .video-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .v3 .video-card__body { padding: 14px 14px 16px; gap: 6px; }
+  .v3 .video-card__title { font-size: 14px; }
+  .v3 .video-card__desc { display: none; }
+  .v3 .video-card__play { width: 46px; height: 46px; }
+  .v3 .video-card__duration { font-size: 10px; padding: 3px 8px; right: 10px; bottom: 10px; }
+}
+
 @media (max-width: 860px) {
-  .v3 .video-grid, .v3 .theme-grid { grid-template-columns: 1fr; }
+  .v3 .theme-grid { grid-template-columns: 1fr; }
 }
 
 /* ---------------- 문의 ---------------- */
