@@ -348,3 +348,12 @@
   .v3 .board-form { padding: 40px 22px 28px; }
   .v3 .board-post { padding: 44px 22px 34px; }
 }
+
+/* 키보드 포커스 표시 (게시판) */
+.v3 .board-form__switch button { border-radius: 4px; }
+.v3 .board-form__switch button:focus-visible,
+.v3 .board-tab:focus-visible,
+.v3 .board__login:focus-visible,
+.v3 .board-card:focus-visible {
+  outline: 2px solid var(--c-accent); outline-offset: 2px;
+}
