@@ -371,7 +371,7 @@ section[id] { scroll-margin-top: calc(var(--header-h, 84px) + 8px); }
 /* 영상 모달 (유튜브 쇼츠 임베드) */
 .jm__panel--video { max-width: 480px; background: #0b1a15; color: #fff; }
 .jm__videowrap {
-  background: #000; aspect-ratio: 9 / 16; display: grid; place-items: center;
+  background: #0b1a15; aspect-ratio: 9 / 16; display: grid; place-items: center;
   width: 100%; max-width: calc(66vh * 9 / 16); margin: 0 auto; flex: 0 0 auto;
 }
 .jm__videowrap video, .jm__videowrap iframe {
