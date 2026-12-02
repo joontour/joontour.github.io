@@ -28,6 +28,7 @@
       <a href="#about">준투어 소개</a>
       <a href="#courses">골프장 소개</a>
       <a href="#special">영상 · 테마 추천</a>
+      <a href="#board">소식 · 후기</a>
       <a href="#contact">문의하기</a>
     </nav>
     <div class="header-cta">
@@ -127,6 +128,31 @@
     </div>
   </section>
 
+  <!-- ============ 소식 · 후기 (회원제 게시판) ============ -->
+  <section class="section board" id="board">
+    <div class="container">
+      <div class="section-head section-head--center" data-reveal>
+        <p class="eyebrow">NEWS &amp; REVIEWS</p>
+        <h2 class="section-title">소식 · 후기</h2>
+        <p class="section-lead">새로 다녀온 골프장 소식과 시즌 특가, 그리고 다녀오신 분들의 이야기를 한자리에 모았어요.</p>
+      </div>
+
+      <div class="board__bar" data-reveal>
+        <div class="board__tabs" id="boardTabs" role="tablist" aria-label="게시판 분류"></div>
+        <div class="board__actions">
+          <span class="board__user" id="boardUser">로그인하면 다녀오신 후기를 남길 수 있어요</span>
+          <button class="board__login" id="boardAuthBtn" type="button">로그인</button>
+          <button class="btn btn--primary board__write" id="boardWriteBtn" type="button">글쓰기</button>
+        </div>
+      </div>
+
+      <div class="board__list" id="boardList" aria-live="polite">
+        <p class="board__empty">글을 불러오고 있어요…</p>
+      </div>
+      <div class="board__more"><button class="board__more-btn" id="boardMoreBtn" type="button" hidden>더 보기</button></div>
+    </div>
+  </section>
+
   <!-- ============ 문의하기 ============ -->
   <section class="section contact" id="contact">
     <div class="container">
@@ -180,6 +206,7 @@
         <a href="#about">준투어 소개</a>
         <a href="#courses">골프장 소개</a>
         <a href="#special">영상 · 테마 추천</a>
+        <a href="#board">소식 · 후기</a>
         <a href="#contact">문의하기</a>
       </div>
     </div>
@@ -203,8 +230,11 @@
 </div>
 
 <div class="modal" id="modal" aria-hidden="true"></div>
+<div class="modal" id="boardModal" aria-hidden="true"></div>
 
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/board.js"></script>
 </body>
 </html>
