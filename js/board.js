@@ -92,7 +92,7 @@
         '<span class="board-card__title">' + esc(p.title) + '</span>' +
         '<span class="board-card__excerpt">' + esc(excerpt) + '</span>' +
         '<span class="board-card__foot">' +
-          '<span class="board-card__author"><b>' + esc(p.author_name) + '</b>' + (p.is_admin ? ' · 준투어' : '') + '</span>' +
+          '<span class="board-card__author"><b>' + esc(p.author_name) + '</b>' + (p.is_admin && p.author_name !== '준투어' ? ' · 준투어' : '') + '</span>' +
           '<span class="board-card__go">읽어보기 →</span>' +
         '</span>' +
       '</button>';
@@ -221,7 +221,7 @@
           '<div class="board-post__meta">' +
             '<span class="board-card__cat board-card__cat--' + esc(data.category) + '">' + esc(cat.label) + '</span>' +
             '<span>' + fmtDate(data.created_at) + '</span>' +
-            '<span>' + esc(data.author_name) + (data.is_admin ? ' · 준투어' : '') + '</span>' +
+            '<span>' + esc(data.author_name) + (data.is_admin && data.author_name !== '준투어' ? ' · 준투어' : '') + '</span>' +
           '</div>' +
           '<h2 class="board-post__title" id="boardPostTitle">' + esc(data.title) + '</h2>' +
           '<div class="board-post__body">' + esc(data.content) + '</div>' +
