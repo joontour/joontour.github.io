@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin.html
+Disallow: /hq.html
+Disallow: /hq.webmanifest
 
 Sitemap: https://joontour.com/sitemap.xml

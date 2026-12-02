@@ -1,0 +1,36 @@
+{
+  "name": "상훈님 비서실 HQ",
+  "short_name": "비서실 HQ",
+  "description": "신상훈 대표님 전용 비서실 대시보드",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/hq.html",
+  "scope": "/",
+  "id": "/hq.html",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#243044",
+  "theme_color": "#243044",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/assets/img/hq-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/img/hq-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/img/hq-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
