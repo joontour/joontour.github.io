@@ -690,7 +690,12 @@
       return;
     }
 
-    const imageUrls = state.keepImages.concat(uploaded).slice(0, MAX_IMAGES);
+    // 화면에 보이는 순서(대표사진이 맨 앞) 그대로 저장한다
+    let nextNew = 0;
+    const imageUrls = photoSlots()
+      .map((slot) => (slot.kind === 'keep' ? slot.url : uploaded[nextNew++]))
+      .filter(Boolean)
+      .slice(0, MAX_IMAGES);
     const payload = {
       category: state.isAdmin ? cat : 'review',
       title: title,
