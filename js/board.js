@@ -315,23 +315,46 @@
     return state.keepImages.length + state.newFiles.length;
   }
 
+  /** 기존 사진과 새로 고른 사진을 한 줄로 이어 붙여, 순서를 자유롭게 바꿀 수 있게 한다 */
+  function photoSlots() {
+    const out = [];
+    state.keepImages.forEach((url, i) => out.push({ kind: 'keep', url: url, gi: i }));
+    state.newFiles.forEach((item, i) => out.push({ kind: 'new', item: item, gi: i }));
+    return out;
+  }
+
+  function applySlots(slots) {
+    state.keepImages = slots.filter((s) => s.kind === 'keep').map((s) => s.url);
+    state.newFiles = slots.filter((s) => s.kind === 'new').map((s) => s.item);
+  }
+
+  /** 첫 번째 사진이 카드 대표사진이 된다 */
+  function movePhoto(from, to) {
+    const slots = photoSlots();
+    if (from === to || from < 0 || to < 0 || from >= slots.length || to >= slots.length) return;
+    const moved = slots.splice(from, 1)[0];
+    slots.splice(to, 0, moved);
+    applySlots(slots);
+    renderPhotoPicker();
+  }
+
   function renderPhotoPicker() {
     const grid = $('#bfPhotoGrid');
     const add = $('#bfPhotoAdd');
     const count = $('#bfPhotoCount');
     if (!grid) return;
-    const total = photoCount();
+    const slots = photoSlots();
+    const total = slots.length;
     let html = '';
-    state.keepImages.forEach((url, i) => {
-      html += '<span class="board-photo__item">' +
-        '<img src="' + esc(url) + '" alt="첨부한 사진 ' + (i + 1) + '">' +
-        '<button class="board-photo__del" type="button" data-photo-del="keep:' + i + '" aria-label="사진 빼기">×</button>' +
-      '</span>';
-    });
-    state.newFiles.forEach((f, i) => {
-      html += '<span class="board-photo__item">' +
-        '<img src="' + esc(f.preview) + '" alt="고른 사진 ' + (i + 1) + '">' +
-        '<button class="board-photo__del" type="button" data-photo-del="new:' + i + '" aria-label="사진 빼기">×</button>' +
+    slots.forEach((slot, i) => {
+      const src = slot.kind === 'keep' ? slot.url : slot.item.preview;
+      const delKey = (slot.kind === 'keep' ? 'keep:' : 'new:') + slot.gi;
+      html += '<span class="board-photo__item' + (i === 0 ? ' is-cover' : '') + '" draggable="true" data-photo-idx="' + i + '">' +
+        '<img src="' + esc(src) + '" alt="첨부 사진 ' + (i + 1) + '" draggable="false">' +
+        (i === 0 ? '<span class="board-photo__cover">대표</span>' : '') +
+        '<button class="board-photo__del" type="button" data-photo-del="' + delKey + '" aria-label="사진 빼기">×</button>' +
+        (i > 0 ? '<button class="board-photo__move board-photo__move--prev" type="button" data-photo-move="' + i + ':-1" aria-label="사진 ' + (i + 1) + '번을 앞으로 옮기기">‹</button>' : '') +
+        (i < total - 1 ? '<button class="board-photo__move board-photo__move--next" type="button" data-photo-move="' + i + ':1" aria-label="사진 ' + (i + 1) + '번을 뒤로 옮기기">›</button>' : '') +
       '</span>';
     });
     grid.innerHTML = html;
@@ -407,9 +430,9 @@
   }
 
   function onPickPhotos(files) {
-    if (!files || !files.length) return;
+    if (!files || !files.length) return 0;
     const room = MAX_IMAGES - photoCount();
-    if (room <= 0) { toast('사진은 ' + MAX_IMAGES + '장까지 붙일 수 있어요.'); return; }
+    if (room <= 0) { toast('사진은 ' + MAX_IMAGES + '장까지 붙일 수 있어요.'); return 0; }
     const picked = Array.from(files);
     let added = 0;
     for (const file of picked) {
@@ -420,6 +443,46 @@
       added += 1;
     }
     renderPhotoPicker();
+    return added;
+  }
+
+  /* ---------------- 끌어다 놓기 · 붙여넣기 ---------------- */
+  let dragDepth = 0;
+
+  function writeFormOpen() { return !!$('#boardForm'); }
+
+  /** 파일을 끌고 있는지(썸네일 순서 바꾸기 같은 내부 드래그와 구분) */
+  function hasFileDrag(dt) {
+    if (!dt) return false;
+    const types = dt.types ? Array.prototype.slice.call(dt.types) : [];
+    return types.indexOf('Files') >= 0;
+  }
+
+  function setDropActive(on) {
+    const form = $('#boardForm');
+    const panel = form ? form.closest('.jm__panel') : null;
+    if (!panel) return;
+    panel.classList.toggle('is-dragover', on);
+    const drop = $('#bfDrop');
+    if (drop) drop.setAttribute('aria-hidden', on ? 'false' : 'true');
+  }
+
+  function clipboardImages(cd) {
+    const out = [];
+    if (!cd) return out;
+    const items = cd.items ? Array.prototype.slice.call(cd.items) : [];
+    for (const item of items) {
+      if (item.kind === 'file' && /^image\//.test(item.type)) {
+        const f = item.getAsFile();
+        if (f) out.push(f);
+      }
+    }
+    if (!out.length && cd.files) {
+      for (const f of Array.prototype.slice.call(cd.files)) {
+        if (/^image\//.test(f.type)) out.push(f);
+      }
+    }
+    return out;
   }
 
   function storagePath(url) {
@@ -506,11 +569,18 @@
               '<button class="board-photo__add" id="bfPhotoAdd" type="button">📷 사진 추가</button>' +
             '</div>' +
             '<input id="bfImages" type="file" accept="image/*" multiple hidden>' +
-            '<span class="board-field__hint">최대 ' + MAX_IMAGES + '장 · 고른 사진은 자동으로 가로세로 1400px 이내로 줄여 올려요.</span>' +
+            '<span class="board-field__hint">파일을 선택하거나 마우스로 끌어다 놓으세요 (Ctrl+V 붙여넣기 가능 · 최대 ' + MAX_IMAGES + '장) · 고른 사진은 자동으로 1400px 이내로 줄여 올려요.</span>' +
           '</div>' +
           '<p class="board-form__err" id="bfErr" role="alert"></p>' +
           '<button class="btn btn--primary board-form__submit" type="submit">' + (isEdit ? '수정 저장' : '등록하기') + '</button>' +
         '</form>' +
+        '<div class="board-drop" id="bfDrop" aria-hidden="true">' +
+          '<div class="board-drop__inner">' +
+            '<span class="board-drop__icon" aria-hidden="true">🖼️</span>' +
+            '<strong>여기에 사진을 놓으세요</strong>' +
+            '<small>놓으면 바로 첨부돼요 · 최대 ' + MAX_IMAGES + '장</small>' +
+          '</div>' +
+        '</div>' +
       '</div>');
 
     renderPhotoPicker();
@@ -525,19 +595,67 @@
     const addBtn = $('#bfPhotoAdd');
     if (addBtn) addBtn.addEventListener('click', () => { const p = $('#bfImages'); if (p) p.click(); });
     const grid = $('#bfPhotoGrid');
-    if (grid) grid.addEventListener('click', (e) => {
-      if (e.target.closest('[data-photo-add]')) { const p = $('#bfImages'); if (p) p.click(); return; }
-      const del = e.target.closest('[data-photo-del]');
-      if (!del) return;
-      const [kind, idxRaw] = String(del.dataset.photoDel).split(':');
-      const idx = parseInt(idxRaw, 10);
-      if (kind === 'keep') state.keepImages.splice(idx, 1);
-      else if (kind === 'new') {
-        const item = state.newFiles.splice(idx, 1)[0];
-        if (item && item.preview) URL.revokeObjectURL(item.preview);
-      }
-      renderPhotoPicker();
-    });
+    if (grid) {
+      grid.addEventListener('click', (e) => {
+        if (e.target.closest('[data-photo-add]')) { const p = $('#bfImages'); if (p) p.click(); return; }
+        const mv = e.target.closest('[data-photo-move]');
+        if (mv) {
+          const parts = String(mv.dataset.photoMove).split(':');
+          const from = parseInt(parts[0], 10);
+          movePhoto(from, from + parseInt(parts[1], 10));
+          return;
+        }
+        const del = e.target.closest('[data-photo-del]');
+        if (!del) return;
+        const [kind, idxRaw] = String(del.dataset.photoDel).split(':');
+        const idx = parseInt(idxRaw, 10);
+        if (kind === 'keep') state.keepImages.splice(idx, 1);
+        else if (kind === 'new') {
+          const item = state.newFiles.splice(idx, 1)[0];
+          if (item && item.preview) URL.revokeObjectURL(item.preview);
+        }
+        renderPhotoPicker();
+      });
+
+      // 썸네일을 끌어서 순서 바꾸기(첫 장이 대표사진)
+      let dragFrom = -1;
+      grid.addEventListener('dragstart', (e) => {
+        const item = e.target.closest('[data-photo-idx]');
+        if (!item) return;
+        dragFrom = parseInt(item.dataset.photoIdx, 10);
+        grid.classList.add('is-reordering');
+        item.classList.add('is-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', String(dragFrom)); } catch (err) { /* 무시 */ }
+        }
+      });
+      grid.addEventListener('dragend', () => {
+        dragFrom = -1;
+        grid.classList.remove('is-reordering');
+        $$('.board-photo__item', grid).forEach((el) => el.classList.remove('is-dragging', 'is-drop-target'));
+      });
+      grid.addEventListener('dragover', (e) => {
+        if (dragFrom < 0) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        const over = e.target.closest('[data-photo-idx]');
+        $$('.board-photo__item', grid).forEach((el) => {
+          el.classList.toggle('is-drop-target', !!over && el === over && !el.classList.contains('is-dragging'));
+        });
+      });
+      grid.addEventListener('drop', (e) => {
+        if (dragFrom < 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const over = e.target.closest('[data-photo-idx]');
+        const from = dragFrom;
+        dragFrom = -1;
+        grid.classList.remove('is-reordering');
+        $$('.board-photo__item', grid).forEach((el) => el.classList.remove('is-dragging', 'is-drop-target'));
+        movePhoto(from, over ? parseInt(over.dataset.photoIdx, 10) : photoCount() - 1);
+      });
+    }
   }
 
   function formError(msg) {
@@ -776,6 +894,49 @@
       if (closeLightbox()) return;
       closeBoardModal();
     });
+
+    /* ---- 사진: 글쓰기 모달 어디로든 끌어다 놓기 ---- */
+    document.addEventListener('dragenter', (e) => {
+      if (!writeFormOpen() || !hasFileDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      dragDepth += 1;
+      setDropActive(true);
+    }, true);
+    document.addEventListener('dragover', (e) => {
+      if (!writeFormOpen() || !hasFileDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      dragDepth = Math.max(dragDepth, 1);
+      setDropActive(true);
+    }, true);
+    document.addEventListener('dragleave', (e) => {
+      if (!writeFormOpen() || !hasFileDrag(e.dataTransfer)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) setDropActive(false);
+    }, true);
+    document.addEventListener('drop', (e) => {
+      if (!writeFormOpen() || !hasFileDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragDepth = 0;
+      setDropActive(false);
+      if (state.busy) return;
+      const files = Array.prototype.slice.call(e.dataTransfer.files || []);
+      if (!files.length) return;
+      onPickPhotos(files);
+    }, true);
+    window.addEventListener('dragend', () => { dragDepth = 0; setDropActive(false); });
+    window.addEventListener('blur', () => { dragDepth = 0; setDropActive(false); });
+
+    /* ---- 사진: Ctrl+V / 캡처 이미지 붙여넣기 ---- */
+    document.addEventListener('paste', (e) => {
+      if (!writeFormOpen() || state.busy) return;
+      const files = clipboardImages(e.clipboardData);
+      if (!files.length) return;   // 글(텍스트) 붙여넣기는 그대로 둔다
+      e.preventDefault();
+      const added = onPickPhotos(files);
+      if (added) toast('붙여넣은 사진 ' + added + '장을 첨부했어요.');
+    }, true);
 
     if (state.sb) {
       state.sb.auth.onAuthStateChange(async (event) => {
