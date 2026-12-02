@@ -443,6 +443,46 @@
 }
 .v3 .board-photo__add:hover { border-color: var(--c-accent); color: var(--c-accent); }
 
+/* 사진 — 끌어다 놓기 · 붙여넣기 · 순서 바꾸기 */
+.v3 .board-photo__item { cursor: grab; user-select: none; transition: box-shadow .16s ease, opacity .16s ease; }
+.v3 .board-photo__item:active { cursor: grabbing; }
+.v3 .board-photo__item.is-dragging { opacity: .45; }
+.v3 .board-photo__item.is-drop-target { box-shadow: inset 0 0 0 3px var(--c-accent), 0 2px 8px rgba(52, 62, 54, .12); }
+.v3 .board-photo__cover {
+  position: absolute; top: 4px; left: 4px; padding: 2px 6px; border-radius: 999px;
+  background: rgba(20, 26, 23, .62); color: #fffdf8;
+  font-size: 9.5px; letter-spacing: .04em; line-height: 1.5; pointer-events: none;
+}
+.v3 .board-photo__move {
+  position: absolute; bottom: 3px; width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(20, 26, 23, .55); color: #fffdf8;
+  font-size: 13px; line-height: 1; display: grid; place-items: center; cursor: pointer;
+  transition: background .2s ease;
+}
+.v3 .board-photo__move--prev { left: 3px; }
+.v3 .board-photo__move--next { right: 3px; }
+.v3 .board-photo__move:hover { background: var(--c-accent); }
+
+.v3 .board-field--photo {
+  border-radius: 16px; outline: 2px dashed transparent; outline-offset: 6px;
+  transition: background-color .18s ease, outline-color .18s ease;
+}
+.v3 .board-modal__panel.is-dragover .board-field--photo { background: var(--c-accent-soft); outline-color: var(--c-accent); }
+.v3 .board-drop {
+  position: absolute; inset: 0; z-index: 6; display: none;
+  align-items: center; justify-content: center; padding: 20px;
+  background: rgba(255, 253, 248, .94); pointer-events: none;
+}
+.v3 .board-modal__panel.is-dragover .board-drop { display: flex; }
+.v3 .board-drop__inner {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; height: 100%; border: 2px dashed var(--c-accent); border-radius: 18px;
+  color: var(--c-accent); text-align: center;
+}
+.v3 .board-drop__icon { font-size: 34px; line-height: 1; }
+.v3 .board-drop__inner strong { font-family: var(--font-serif); font-size: clamp(19px, 3vw, 23px); font-weight: 600; }
+.v3 .board-drop__inner small { font-size: 12.5px; color: var(--c-ink-soft); }
+
 .v3 .board-gallery { display: grid; gap: 8px; margin-top: 26px; grid-template-columns: repeat(3, 1fr); }
 .v3 .board-gallery--1 { grid-template-columns: 1fr; }
 .v3 .board-gallery--2 { grid-template-columns: repeat(2, 1fr); }
@@ -486,6 +526,7 @@
 
 .v3 .board-photo__add:focus-visible,
 .v3 .board-photo__del:focus-visible,
+.v3 .board-photo__move:focus-visible,
 .v3 .board-gallery__item:focus-visible,
 .v3 .board-lightbox__close:focus-visible {
   outline: 2px solid var(--c-accent); outline-offset: 2px;
