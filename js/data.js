@@ -1,0 +1,403 @@
+/* =============================================================
+   준투어 홈페이지 — 공통 데이터 파일
+   -------------------------------------------------------------
+   ▶ 새 골프장 글을 등록하려면 : 아래 COURSES 배열에 항목을 하나 더 추가하고
+     사진을 assets/img/<폴더>/ 에 넣으면 됩니다. (블로그 글 → 사진 → 항목 추가)
+   ▶ 새 홍보 영상을 등록하려면 : VIDEOS 배열에 항목을 추가하고
+     mp4 파일을 assets/video/ 에 넣으면 됩니다.
+   ▶ 카카오톡 오픈채팅 상담방 주소 : SITE.kakaoChatUrl 에 있습니다(2026-12-01 확정).
+     주소를 바꾸려면 이 값만 고치면 모든 [카톡 상담] 버튼이 새 링크로 연결됩니다.
+   ============================================================= */
+
+const SITE = {
+  name: '준투어',
+  nameEn: 'JOON TOUR',
+  ceo: '신상훈',
+  tagline: '태국·일본·중국 골프여행 전문',
+  phone: '010-2997-0618',
+  tel: 'tel:01029970618',
+  kakaoId: 'joontour1',
+  /* ▼ 카카오톡 1:1 오픈채팅 상담방 주소. 버튼을 누르면 이 링크로 바로 들어갑니다.
+     비워 두면 [카톡 상담] 버튼은 'ID 복사 + 카카오톡 실행 안내'로 동작합니다. */
+  kakaoChatUrl: 'https://invite.kakao.com/tc/cucOgAG11m',
+  instagram: '@joontour1',
+  instagramUrl: 'https://www.instagram.com/joontour1',
+  blogName: '태국골프 내손안에',
+  blogUrl: 'https://blog.naver.com/s695374',
+  blogMobileUrl: 'https://m.blog.naver.com/s695374',
+  blogNeighbors: '이웃 2,899명',
+  /* ▼ 사업자등록번호 — 2026-12-02 대표님 확인 번호 반영. 푸터에 '사업자등록번호 264-88-00432'로 표시됩니다.
+     비어 있으면 푸터에 '사업자등록번호' 줄 자체가 나오지 않습니다. */
+  businessNumber: '264-88-00432',
+  /* ▼ 주소 — 건물명·호수는 빼고 도로명까지만 표기(대표님 확정). */
+  address: '경기도 수원시 영통구 매영로 85',
+  copyright: '© 2026 JOON TOUR. All rights reserved.'
+};
+
+const REGIONS = [
+  { key: 'all', label: '전체' },
+  { key: 'thai', label: '태국' },
+  { key: 'japan', label: '일본' },
+  { key: 'china', label: '중국' },
+  { key: 'malaysia', label: '말레이시아' }
+];
+
+const COURSES = [
+  {
+    id: 'naraihill',
+    region: 'thai',
+    regionLabel: '태국',
+    name: '나라이힐CC',
+    nameEn: 'NARAI HILL COUNTRY CLUB',
+    place: '태국 · 롭부리',
+    summary: '방콕에서 북쪽 롭부리 산자락, 재방문율 1위로 꼽히는 27홀 골프리조트',
+    tags: ['27홀', '골프리조트', '하루 36홀', '재방문 1위'],
+    paragraphs: [
+      '방콕 공항에서 북쪽으로 2시간 10분쯤, 방콕을 벗어난 한적한 산자락에 있는 골프리조트예요. 산자락이라 방콕 주변보다 바람이 시원하고 공기도 좋아서, 다녀오신 분들이 치앙마이 날씨와 비교하실 정도예요.',
+      '동남아 골프코스가 대체로 밋밋하다는 인상과 달리, 업다운이 적당하고 코스 디자인이 재미있어요. 잘 관리된 중상급 27홀 코스에 객실 타입이 세 가지인 리조트가 함께 있어서, 하루 36홀을 돌고 리조트에서 쉬는 일정이 가능해요.',
+      '기본은 2인 1카트·2인 1캐디이고 2인 플레이도 돼요. 겨울 성수기에 한국 골퍼 방문이 몰리는 때는 골프장에서 로컬 예약을 직접 조절해 라운드 여건을 좋게 유지하고 있어요.'
+    ],
+    specs: [
+      { label: '위치', value: '태국 롭부리 (방콕 공항 2시간 10분)' },
+      { label: '코스', value: '27홀 · 중상급' },
+      { label: '라운드', value: '하루 36홀 가능 · 2인 플레이 가능' },
+      { label: '카트/캐디', value: '2인 1카트 · 2인 1캐디 기본' },
+      { label: '숙소', value: '골프리조트 객실 3가지 타입' }
+    ],
+    highlights: [
+      '재방문율 1위로 꼽히는 27홀 골프리조트',
+      '산자락이라 방콕 주변보다 시원한 날씨',
+      '하루 36홀 라운드 · 2인 플레이 가능',
+      '리조트에서 식사와 라운드를 한 번에',
+      '한식 뷔페 식사 제공'
+    ],
+    images: [
+      'assets/img/naraihill/1.jpg', 'assets/img/naraihill/2.jpg', 'assets/img/naraihill/3.jpg',
+      'assets/img/naraihill/4.jpg', 'assets/img/naraihill/5.jpg', 'assets/img/naraihill/6.jpg',
+      'assets/img/naraihill/7.jpg'
+    ],
+    source: {
+      title: '태국골프리조트 가장많은 한국골퍼가 찾는 곳 재방문율1위 나라이힐CC',
+      url: 'https://blog.naver.com/s695374/224494307186',
+      date: '2026.11.27'
+    }
+  },
+  {
+    id: 'dynasty',
+    region: 'thai',
+    regionLabel: '태국',
+    name: '다이너스티CC',
+    nameEn: 'DYNASTY GOLF RESORT',
+    place: '태국 · 나콘파톰',
+    summary: '방콕 공항 1시간 20분, 코스도 조경도 한식도 좋은 골프리조트',
+    tags: ['골프리조트', '주중 36홀', '카트 진입', '한국프로 상주'],
+    paragraphs: [
+      '방콕 서쪽 위성도시 나콘파톰에 있는 골프리조트이고, 공항에서 1시간 20분 거리예요. 리조트에서 아침을 먹고 로비로 내려가면 캐디와 카트가 기다리고 있어서, 이동 없이 편하게 시작하실 수 있어요.',
+      '코스 컨디션은 중상급 이상으로 좋고, 조경은 그보다 더 좋다는 평가를 받아요. 주중에는 36홀, 주말과 현지 공휴일에는 18홀이 그린피에 포함되어 있어서, 주중에 넉넉히 돌고 주말에는 여유 있게 라운드하는 일정이 잘 맞아요.',
+      '한국인 프로가 상주해 불편함이 없고, 페어웨이 안으로 카트가 들어가요. 무료 외부 라운드(NCR CC)도 가능해서 골프장 한 곳만으로는 아쉬울 때 선택지가 있어요. 한식은 김치를 직접 담가 주실 정도로 정성이 들어가서, 음식이 그리워 다시 찾으시는 분들도 많아요.'
+    ],
+    specs: [
+      { label: '위치', value: '태국 나콘파톰 (방콕 공항 1시간 20분)' },
+      { label: '코스', value: '중상급 · 조경 우수' },
+      { label: '라운드', value: '주중 36홀 / 주말·공휴일 18홀 그린피 포함' },
+      { label: '카트', value: '페어웨이 내 카트 진입 가능' },
+      { label: '특전', value: '무료 외부 라운드 NCR CC · 한국프로 상주' }
+    ],
+    highlights: [
+      '리조트에서 로비로 내려오면 캐디·카트 대기',
+      '주중 36홀 무제한 라운드',
+      '페어웨이 카트 진입으로 편한 라운드',
+      '김치를 직접 담그는 한식 식사',
+      '한국프로 상주 · 무료 외부 라운드'
+    ],
+    images: [
+      'assets/img/dynasty/1.jpg', 'assets/img/dynasty/2.jpg', 'assets/img/dynasty/3.jpg',
+      'assets/img/dynasty/4.jpg', 'assets/img/dynasty/5.jpg', 'assets/img/dynasty/6.jpg'
+    ],
+    source: {
+      title: '태국골프 여기가면 다됩니다 다이너스티골프리조트',
+      url: 'https://blog.naver.com/s695374/224482332445',
+      date: '2026.11.19'
+    }
+  },
+  {
+    id: 'tanonview',
+    region: 'thai',
+    regionLabel: '태국',
+    name: '타논뷰CC',
+    nameEn: 'THANONT GOLF VIEW & SPORT CLUB',
+    place: '태국 · 방콕',
+    summary: '방콕에서 가장 가까운 가성비 골프장, 수완나품 공항에서 30분',
+    tags: ['방콕 근교', '가성비', '주중 36홀', '2인 플레이'],
+    paragraphs: [
+      '수완나품 공항에서 20km·30분, 방콕 도심에서도 30분대에 닿는, 방콕 도심권에서 가장 가까운 골프장이에요. 준투어가 주로 이용하는 타운인타운 호텔에서도 30~40분 거리라 이동 부담이 적어요.',
+      '1995년 미국 디자이너 밥 맥팔랜드가 설계한 파72, 블루티 7,085야드 코스예요. 원래 방콕 경찰 전용 골프코스였고 대중에 열린 지 얼마 안 되어 아직 덜 알려져 있지만, 그만큼 주변 회원제·명문 코스보다 비용이 낮은 대중제 골프장이에요.',
+      '전장이 넓고 길고, 지형은 평탄해요. 고저차는 없지만 벙커와 러프 구간이 이 코스의 핸디캡이고, 넓은 페어웨이 덕분에 부담 없이 라운드하실 수 있어요. 클럽하우스와 시설은 연식이 있지만 가성비는 방콕 주변에서 가장 좋은 편에 들어요.'
+    ],
+    specs: [
+      { label: '위치', value: '태국 방콕 (수완나품 공항 30분)' },
+      { label: '코스', value: '18홀 파72 · 블루티 7,085야드' },
+      { label: '설계', value: '1995년 Robert McFarland' },
+      { label: '라운드', value: '주중 36홀 · 주말 1부 예약 · 추가 9/18홀 가능' },
+      { label: '특징', value: '페어웨이 카트 진입 · 2인 플레이 99% 가능' }
+    ],
+    highlights: [
+      '공항 30분·방콕 도심 30분의 접근성',
+      '넓은 페어웨이와 카트 진입으로 편한 라운드',
+      '주중 36홀 + 중식 포함 일정',
+      '주말에도 1부(오전) 예약',
+      '2인 플레이 가능 · 젊은 캐디 예약 가능'
+    ],
+    images: [
+      'assets/img/tanonview/2.jpg', 'assets/img/tanonview/1.jpg', 'assets/img/tanonview/3.jpg',
+      'assets/img/tanonview/4.jpg', 'assets/img/tanonview/5.jpg'
+    ],
+    source: {
+      title: '방콕골프장소개 방콕가성비골프장 타논뷰CC',
+      url: 'https://blog.naver.com/s695374/224485738164',
+      date: '2026.11.22'
+    }
+  },
+  {
+    id: 'kumamoto',
+    region: 'japan',
+    regionLabel: '일본',
+    name: '구마모토 · 치산CC & 월드CC',
+    nameEn: 'KUMAMOTO GOLF',
+    place: '일본 · 구마모토 야쓰시로',
+    summary: '겨울에도 맑은 날이 많은 규슈 골프, 공항 1시간 30분 · 시내 호텔과 온천 대욕장',
+    tags: ['2개 골프장', '3박 4일', '시내 호텔', '노캐디'],
+    paragraphs: [
+      '겨울 일본골프는 가고시마·미야자키·구마모토로 많이 가세요. 구마모토는 가고시마보다 겨울에 맑은 날이 많아 체감이 좋고, 12~2월 한낮 기온이 12~13도쯤이라 라운드하기 괜찮아요.',
+      '일정은 3박 4일이고, 출발일부터 라운드가 들어가요. 첫날은 공항에서 20분 거리 치산CC, 일정 중 두 번은 호텔에서 20분 거리 월드CC에서 라운드해서 두 곳을 다 경험하세요. 주중에는 09시 30분 이후, 주말에는 09시 이후로 여유 있게 티오프를 잡아요.',
+      '숙소는 야쓰시로 시내 중심에 있는 루트인 호텔이에요. 저녁에 소도시를 산책하고 주변 맛집을 찾아다니기 좋고, 라운드 후에는 라듐 인공온천 대욕장에서 피로를 푸실 수 있어요. 현장에는 한국인 스텝이 상주해요.'
+    ],
+    specs: [
+      { label: '위치', value: '일본 구마모토 야쓰시로' },
+      { label: '이동', value: '인천 → 구마모토 1시간 30분' },
+      { label: '코스', value: '치산CC · 월드CC 2개 골프장' },
+      { label: '일정', value: '3박 4일 · 3일 라운드 (그린피+카트)' },
+      { label: '숙소', value: '야쓰시로 시내 루트인 호텔 · 온천 대욕장' },
+      { label: '진행', value: '노캐디 · 한국인 스텝 상주' }
+    ],
+    highlights: [
+      '겨울에도 맑은 날이 많은 구마모토',
+      '두 개의 골프장을 한 일정에',
+      '시내 중심 호텔이라 저녁 시간이 즐거움',
+      '라듐 인공온천 대욕장',
+      '한국인 스텝 상주로 편한 진행'
+    ],
+    images: [
+      'assets/img/kumamoto/1.jpg', 'assets/img/kumamoto/2.jpg', 'assets/img/kumamoto/3.jpg',
+      'assets/img/kumamoto/4.jpg', 'assets/img/kumamoto/5.jpg', 'assets/img/kumamoto/6.jpg',
+      'assets/img/kumamoto/7.jpg'
+    ],
+    source: {
+      title: '겨울일본골프여행 어디가좋을까? 구마모토골프여행어때요? 골프장2색시내숙박 3박4일',
+      url: 'https://blog.naver.com/s695374/224491884383',
+      date: '2026.11.26'
+    }
+  },
+  {
+    id: 'kedoin',
+    region: 'japan',
+    regionLabel: '일본',
+    name: '케도인CC',
+    nameEn: 'KEDOIN GOLF RESORT',
+    place: '일본 · 가고시마',
+    summary: 'JPGA 투어 개막전이 열린, 일본 골프매거진 베스트 TOP10 리조트 코스',
+    tags: ['18홀', '노천온천', '노캐디', '투어 개최'],
+    paragraphs: [
+      '1991년 문을 연 18홀 파72, 약 7,100야드의 골프리조트예요. 고저차가 적은 평탄한 코스이고, 일본 JPGA 투어 개막전인 도켄 코퍼레이션컵이 열린 검증된 코스예요. 일본 골프매거진 다이제스트가 뽑은 베스트 골프장 TOP10에도 이름을 올렸고요.',
+      '가고시마 공항에서 40~50분이면 닿아요. 가고시마는 일본 최남단이라 오키나와를 빼면 가장 따뜻하지만, 겨울에는 드물게 눈이 오는 날도 있어요.',
+      '자체 리조트와 노천온천이 있어서 라운드 후 피로를 풀기 좋아요. 일본 골프답게 노캐디로 플레이하고요. 겨울 시즌 인기가 많아 늘 일찍 마감되는 건 아쉬운 점이에요.'
+    ],
+    specs: [
+      { label: '위치', value: '일본 가고시마 (공항 40~50분)' },
+      { label: '코스', value: '18홀 파72 · 약 7,100야드' },
+      { label: '이력', value: 'JPGA 투어 개막전 개최 · 베스트 TOP10' },
+      { label: '숙소', value: '자체 리조트 · 노천온천' },
+      { label: '진행', value: '노캐디 플레이' }
+    ],
+    highlights: [
+      'JPGA 투어가 열린 검증된 코스',
+      '평탄하고 관리가 잘 된 18홀',
+      '리조트 안 노천온천',
+      '공항에서 40~50분',
+      '겨울 시즌 조기 마감되는 인기 리조트'
+    ],
+    images: [
+      'assets/img/kedoin/1.jpg', 'assets/img/kedoin/2.jpg', 'assets/img/kedoin/3.jpg',
+      'assets/img/kedoin/4.jpg', 'assets/img/kedoin/5.jpg', 'assets/img/kedoin/6.jpg',
+      'assets/img/kedoin/7.jpg'
+    ],
+    source: {
+      title: '케도인골프리조트 가고시마골프리조트 가고시마골프여행',
+      url: 'https://blog.naver.com/s695374/224475951273',
+      date: '2026.11.16'
+    }
+  },
+  {
+    id: 'fuzhou',
+    region: 'china',
+    regionLabel: '중국',
+    name: '푸저우 · 시산온천 3색 골프',
+    nameEn: 'FUZHOU SISHAN HOT SPRING',
+    place: '중국 · 푸저우',
+    summary: '인천에서 2시간 30분, 5성급 시산온천호텔에서 3개 골프장을 도는 온천 골프',
+    tags: ['온천호텔', '3개 골프장', '2시간 30분', '온천테마파크'],
+    paragraphs: [
+      '푸저우는 대만을 바라보는 곳이라 인천에서 비행시간이 2시간 30분밖에 안 걸려요. 일본 남부보다 따뜻하고 하문이나 광저우보다 여행 요금이 낮은, 아직 덜 알려진 골프 여행지예요.',
+      '1700년이 넘는 온천 역사를 가진 도시답게 온천이 명물이에요. 5성급으로 평가받는 시산온천호텔에 머물면 야외 대형 온천테마파크 입장권이 무료로 따라오고, 호텔 조식과 클럽하우스 점심까지 포함돼요.',
+      '골프장은 온천CC(1997년 일본 카이치카토 설계, 18홀 파72 7,100야드), 푸저우에서 유일한 27홀인 신동양CC, 천연소나무 숲과 해안이 어우러진 해협CC 세 곳을 일정에 따라 매일 바꿔 돌 수 있어요.'
+    ],
+    specs: [
+      { label: '위치', value: '중국 푸저우 (인천 2시간 30분)' },
+      { label: '코스', value: '온천CC 18홀 · 신동양CC 27홀 · 해협CC' },
+      { label: '숙소', value: '5성급 시산온천호텔' },
+      { label: '포함', value: '온천테마파크 입장 · 호텔 조식 · 클럽하우스 중식' },
+      { label: '기간', value: '3박 이상 (3곳 라운드)' }
+    ],
+    highlights: [
+      '비행시간 2시간 30분의 가까운 중국',
+      '5성급 시산온천호텔 숙박',
+      '매일 다른 3개 골프장',
+      '야외 온천테마파크 무료 입장',
+      '하문·광저우보다 낮은 여행 비용'
+    ],
+    images: [
+      'assets/img/fuzhou_sisan/5.jpg', 'assets/img/fuzhou_sisan/1.jpg', 'assets/img/fuzhou_sisan/2.jpg',
+      'assets/img/fuzhou_sisan/3.jpg', 'assets/img/fuzhou_sisan/4.jpg', 'assets/img/fuzhou_sisan/6.jpg'
+    ],
+    source: {
+      title: '푸저우골프여행 5성급시산온천이용 3군데 골프장 온천테마크입장료포함',
+      url: 'https://blog.naver.com/s695374/224495994842',
+      date: '2026.11.30'
+    }
+  },
+  {
+    id: 'hainan',
+    region: 'china',
+    regionLabel: '중국',
+    name: '하이난 · 미량만CC',
+    nameEn: 'MIRAMAR GOLF RESORT, HAINAN',
+    place: '중국 · 하이난',
+    summary: '골프장과 숙소가 한 건물, 천연온천과 야외수영장이 있는 온천 골프리조트',
+    tags: ['온천', '리조트', '카트 진입', '공항 40분'],
+    paragraphs: [
+      '인천에서 하이커우까지 약 4시간 30분, 공항에서 리조트까지 40분이면 도착해요. 골프장과 리조트가 한 건물이라 체크인한 뒤 짐을 다시 쌀 일도, 이동할 일도 없어요.',
+      '객실은 일반 스탠다드보다 넓어서 골프백과 캐리어를 펼쳐도 여유가 있고, 차분한 우드톤에 발코니와 욕조도 있어요. 1층에는 천연온천과 야외수영장, 침향을 우린 침향탕이 있고 매일 물을 갈아 수질 검사표를 붙여 두고요. 스크린골프·당구·마사지숍·헬스장도 갖춰져 있어요.',
+      '코스는 18홀 파72 7,250야드이고, 하이난에서는 드물게 고저차가 최대 30m인 산지형이에요. A코스는 도그렉과 블라인드 홀이 많아 고저차를 계산해야 하고, B코스는 페어웨이가 넓은 대신 포대그린과 벙커·워터해저드로 그린 주변이 까다로워요. 페어웨이 안으로 카트가 들어가서 걷는 부담이 적어요.'
+    ],
+    specs: [
+      { label: '위치', value: '중국 하이난 (인천 4시간 30분 · 공항 40분)' },
+      { label: '코스', value: '18홀 파72 7,250야드 · 산지형' },
+      { label: '숙소', value: '골프장과 같은 건물의 리조트' },
+      { label: '부대', value: '천연온천 · 야외수영장 · 스크린골프 · 마사지' },
+      { label: '카트', value: '페어웨이 내 카트 진입 가능' }
+    ],
+    highlights: [
+      '골프장과 숙소가 한 건물, 이동 없음',
+      '천연온천과 야외수영장',
+      '페어웨이 카트 진입으로 편한 라운드',
+      '셰프가 끓여주는 조식 뷔페',
+      '공항에서 40분'
+    ],
+    images: [
+      'assets/img/hainan2/1.jpg', 'assets/img/hainan2/2.jpg', 'assets/img/hainan2/3.jpg',
+      'assets/img/hainan2/4.jpg', 'assets/img/hainan2/5.jpg', 'assets/img/hainan2/6.jpg'
+    ],
+    source: {
+      title: '하이난 골프, 짐 싸고 이동하는 일정이 지겨우셨다면 해남도 미량만CC 온천골프리조트',
+      url: 'https://blog.naver.com/s695374/224457572955',
+      date: '2026.10.29'
+    }
+  },
+  {
+    id: 'kotakinabalu',
+    region: 'malaysia',
+    regionLabel: '말레이시아',
+    name: '코타키나발루 · 넥서스 리조트 & 가남부나이CC',
+    nameEn: 'NEXUS RESORT & GARAMA BUNAY CC',
+    place: '말레이시아 · 코타키나발루',
+    summary: '세계 3대 석양의 휴양지, 5성급 리조트에서 하루 27홀 노캐디 골프',
+    tags: ['5성급 리조트', '하루 27홀', '노캐디', '오션뷰'],
+    paragraphs: [
+      '세계 3대 석양의 명소 코타키나발루, 그중에서도 카남부나이 지역 프라이빗 비치에 자리한 5성급 넥서스 리조트예요. 리조트 안에 18홀 가남부나이CC가 있어서 호캉스와 골프를 한 번에 즐길 수 있어요.',
+      '숙소는 디럭스보다 한 단계 위인 오션파노라마 프리미어 객실을 써요. 리조트에는 프라이빗 비치와 야외수영장, 스파와 헬스장, 음식점이 갖춰져 있고 스파 가격이 비교적 저렴해서 여성 고객께 인기가 좋아요.',
+      '가남부나이CC는 2024 캐리어에어컨 KPLGA 대회가 열려 SBS 골프채널에 소개된 코스이고, 코타키나발루 골프장 중 경관이 가장 좋다는 평가를 받아요. 코스 안에서 키나발루산이 보이고, 몇 개 홀은 바다를 마주해요. 노캐디로 플레이하고 페어웨이에 카트가 들어가며, 하루 27홀 그린피와 카트가 포함돼요.'
+    ],
+    specs: [
+      { label: '위치', value: '말레이시아 코타키나발루 (공항 40분)' },
+      { label: '코스', value: '가남부나이CC 18홀' },
+      { label: '숙소', value: '넥서스 리조트 5성급 · 오션파노라마 프리미어' },
+      { label: '라운드', value: '하루 27홀 그린피+카트 포함' },
+      { label: '진행', value: '노캐디 · 페어웨이 카트 진입' }
+    ],
+    highlights: [
+      '세계 3대 석양의 휴양지',
+      '5성급 리조트 + 18홀 골프코스',
+      '오션파노라마 프리미어 객실',
+      '하루 27홀 · 노캐디로 현지 비용 부담 없음',
+      '프라이빗 비치와 스파'
+    ],
+    images: [
+      'assets/img/kotakinabalu/3.jpg', 'assets/img/kotakinabalu/1.jpg', 'assets/img/kotakinabalu/2.jpg',
+      'assets/img/kotakinabalu/4.jpg', 'assets/img/kotakinabalu/5.jpg', 'assets/img/kotakinabalu/6.jpg'
+    ],
+    source: {
+      title: '5성급리조트휴양지 노캐디골프로 여유있게 레이트체크아웃포함 호텔식포함 넥서스골프리조트',
+      url: 'https://blog.naver.com/s695374/224495617038',
+      date: '2026.11.28'
+    }
+  }
+];
+
+/* 홍보 영상 — assets/video/ 에 mp4를 넣고 경로를 적으면 그대로 재생됩니다. */
+const VIDEOS = [
+  {
+    id: 'vid-fuzhou',
+    title: '푸저우 시산온천 골프',
+    region: '중국',
+    duration: '47초',
+    desc: '일본보다 가깝고 저렴한 온천 골프. 푸저우 시산온천호텔과 3개 골프장을 담았어요.',
+    src: 'assets/video/juntour-fuzhou.mp4',
+    poster: 'assets/img/fuzhou_sisan/1.jpg',
+    courseId: 'fuzhou'
+  },
+  {
+    id: 'vid-kumamoto',
+    title: '겨울 구마모토 골프',
+    region: '일본',
+    duration: '54초',
+    desc: '비행 1시간 30분, 겨울에도 맑은 규슈에서 보내는 3박 4일 골프.',
+    src: 'assets/video/juntour-kumamoto.mp4',
+    poster: 'assets/img/kumamoto/2.jpg',
+    courseId: 'kumamoto'
+  }
+];
+
+/* 특별 기획 — 테마별 추천 코스 */
+const THEMES = [
+  {
+    id: 'onsen',
+    mark: '온천',
+    title: '온천 · 힐링 골프',
+    desc: '라운드가 끝나면 온천으로. 몸을 풀며 느긋하게 쉬고 싶은 분께.',
+    courses: ['kedoin', 'hainan', 'fuzhou', 'dynasty']
+  },
+  {
+    id: 'stay',
+    mark: '장박',
+    title: '장박 · 리조트 골프',
+    desc: '골프장과 숙소가 붙어 있어, 이동 없이 매일 라운드하는 여행이에요.',
+    courses: ['naraihill', 'dynasty', 'hainan', 'kotakinabalu']
+  },
+  {
+    id: 'close',
+    mark: '가성비',
+    title: '가까운 해외 골프',
+    desc: '짧은 비행으로 부담 없이 다녀오는 겨울 골프예요.',
+    courses: ['tanonview', 'fuzhou', 'kumamoto']
+  }
+];
