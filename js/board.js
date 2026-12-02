@@ -4,6 +4,8 @@
    ▶ 데이터 : Supabase (joontour-board 프로젝트)
    ▶ 회원가입 : 이름 + 이메일 + 비밀번호 (이메일 인증 없이 바로 가입)
    ▶ 글쓰기 : 로그인한 회원은 '고객후기'만 / 관리자(s695374@gmail.com, joontour1@gmail.com)는 '공지·특가'·'이벤트'도
+   ▶ 사진   : 글당 최대 5장. 올리기 전에 브라우저에서 1400px 이내로 줄이고 JPEG/WebP 0.82로 압축해
+              Supabase Storage 'board-images' 버킷(공개 읽기)에 올립니다. 주소는 posts.image_urls 에 저장.
    ▶ 관리자 이메일을 바꾸려면 Supabase 의 site_admins 표에 이메일을 넣으면 됩니다.
    ============================================================= */
 (function () {
@@ -12,6 +14,12 @@
   const SUPABASE_URL = 'https://lexomgfpawzxqoqbzrfp.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxleG9tZ2ZwYXd6eHFvcWJ6cmZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzk0NzYsImV4cCI6MjExMTcxNTQ3Nn0.bL-TJprbdzyIMvLMdZytcjaNebX-q2AG_EHWj4T-m6c';
   const PAGE_SIZE = 9;
+
+  const STORAGE_BUCKET = 'board-images';
+  const MAX_IMAGES = 5;          // 글 한 편에 붙일 수 있는 사진 수
+  const MAX_EDGE = 1400;         // 긴 쪽 최대 길이(px)
+  const IMG_QUALITY = 0.82;      // JPEG/WebP 품질
+  const MAX_PICK_BYTES = 25 * 1024 * 1024; // 고르는 원본 한 장의 상한(압축 전)
 
   const CATS = {
     notice: { label: '공지·특가' },
@@ -39,6 +47,8 @@
     authMode: 'login',
     editing: null,
     busy: false,
+    keepImages: [],   // 수정할 때 그대로 두는 기존 사진 URL
+    newFiles: [],     // 새로 고른 사진 { file, preview, compressed?: Blob, ext }
     lastFocused: null
   };
 
@@ -53,6 +63,11 @@
     const d = new Date(iso);
     const p = (n) => String(n).padStart(2, '0');
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
+  }
+
+  function imageList(post) {
+    const arr = post && post.image_urls;
+    return Array.isArray(arr) ? arr.filter(Boolean).slice(0, MAX_IMAGES) : [];
   }
 
   /* ---------------- 토스트 ---------------- */
@@ -83,8 +98,16 @@
   function cardHTML(p) {
     const cat = CATS[p.category] || { label: '' };
     const excerpt = String(p.content || '').replace(/\s+/g, ' ').trim();
+    const imgs = imageList(p);
+    const cover = imgs.length
+      ? '<span class="board-card__cover">' +
+          '<img src="' + esc(imgs[0]) + '" alt="" loading="lazy" decoding="async">' +
+          (imgs.length > 1 ? '<span class="board-card__photos">사진 ' + imgs.length + '장</span>' : '') +
+        '</span>'
+      : '';
     return '' +
-      '<button class="board-card" type="button" data-post="' + esc(p.id) + '">' +
+      '<button class="board-card' + (imgs.length ? ' board-card--photo' : '') + '" type="button" data-post="' + esc(p.id) + '">' +
+        cover +
         '<span class="board-card__top">' +
           '<span class="board-card__cat board-card__cat--' + esc(p.category) + '">' + esc(cat.label) + '</span>' +
           '<span class="board-card__date">' + fmtDate(p.created_at) + '</span>' +
@@ -127,7 +150,7 @@
     const from = state.loaded;
     const to = from + PAGE_SIZE - 1;
     let q = state.sb.from('posts')
-      .select('id, category, title, content, author_name, is_admin, created_at')
+      .select('id, category, title, content, author_name, is_admin, created_at, image_urls')
       .order('created_at', { ascending: false })
       .range(from, to);
     if (state.category !== 'all') q = q.eq('category', state.category);
@@ -198,6 +221,7 @@
   function closeBoardModal() {
     const modal = $('#boardModal');
     if (!modal || !modal.classList.contains('is-open')) return;
+    releasePreviews();
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
     modal.innerHTML = '';
@@ -205,15 +229,63 @@
     if (state.lastFocused && state.lastFocused.isConnected) state.lastFocused.focus();
   }
 
+  function releasePreviews() {
+    state.newFiles.forEach((f) => { if (f.preview) URL.revokeObjectURL(f.preview); });
+    state.newFiles = [];
+    state.keepImages = [];
+    state.editing = null;
+  }
+
+  /* ---------------- 사진 확대 보기 ---------------- */
+  function openLightbox(url) {
+    const modal = $('#boardModal');
+    if (!modal) return;
+    let box = $('.board-lightbox', modal);
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'board-lightbox';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-label', '사진 크게 보기');
+      box.innerHTML = '<button class="board-lightbox__close" type="button" aria-label="사진 크게 보기 닫기">닫기</button><img alt="">';
+      modal.appendChild(box);
+    }
+    const img = $('img', box);
+    img.src = url;
+    img.alt = '첨부 사진 크게 보기';
+    box.classList.add('is-open');
+    $('.board-lightbox__close', box).focus({ preventScroll: true });
+  }
+
+  function closeLightbox() {
+    const box = $('.board-lightbox');
+    if (!box || !box.classList.contains('is-open')) return false;
+    box.classList.remove('is-open');
+    const img = $('img', box);
+    if (img) img.removeAttribute('src');
+    return true;
+  }
+
   /* ---------------- 글 상세 ---------------- */
+  function galleryHTML(urls) {
+    if (!urls.length) return '';
+    return '<div class="board-gallery board-gallery--' + Math.min(urls.length, 5) + '">' +
+      urls.map((u, i) =>
+        '<button class="board-gallery__item" type="button" data-lightbox="' + esc(u) + '" aria-label="사진 ' + (i + 1) + ' 크게 보기">' +
+          '<img src="' + esc(u) + '" alt="첨부 사진 ' + (i + 1) + '" loading="lazy" decoding="async">' +
+        '</button>'
+      ).join('') +
+    '</div>';
+  }
+
   async function openDetail(id) {
     const { data, error } = await state.sb.from('posts')
-      .select('id, category, title, content, author_id, author_name, is_admin, created_at')
+      .select('id, category, title, content, author_id, author_name, is_admin, created_at, image_urls')
       .eq('id', id).single();
     if (error || !data) { toast('글을 열지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
     const cat = CATS[data.category] || { label: '' };
     const mine = state.user && data.author_id && state.user.id === data.author_id;
     const canEdit = mine || state.isAdmin;
+    const imgs = imageList(data);
     mountModal('' +
       '<div class="jm__panel board-modal__panel" role="dialog" aria-modal="true" aria-labelledby="boardPostTitle">' +
         '<button class="jm__close" type="button" data-close aria-label="닫기">닫기</button>' +
@@ -225,6 +297,7 @@
           '</div>' +
           '<h2 class="board-post__title" id="boardPostTitle">' + esc(data.title) + '</h2>' +
           '<div class="board-post__body">' + esc(data.content) + '</div>' +
+          galleryHTML(imgs) +
           (canEdit
             ? '<div class="board-post__actions">' +
                 '<button class="btn btn--ghost board-post__act" type="button" data-edit="' + esc(data.id) + '">수정</button>' +
@@ -237,9 +310,163 @@
     modal.dataset.post = JSON.stringify(data);
   }
 
+  /* ---------------- 사진 고르기 · 압축 ---------------- */
+  function photoCount() {
+    return state.keepImages.length + state.newFiles.length;
+  }
+
+  function renderPhotoPicker() {
+    const grid = $('#bfPhotoGrid');
+    const add = $('#bfPhotoAdd');
+    const count = $('#bfPhotoCount');
+    if (!grid) return;
+    const total = photoCount();
+    let html = '';
+    state.keepImages.forEach((url, i) => {
+      html += '<span class="board-photo__item">' +
+        '<img src="' + esc(url) + '" alt="첨부한 사진 ' + (i + 1) + '">' +
+        '<button class="board-photo__del" type="button" data-photo-del="keep:' + i + '" aria-label="사진 빼기">×</button>' +
+      '</span>';
+    });
+    state.newFiles.forEach((f, i) => {
+      html += '<span class="board-photo__item">' +
+        '<img src="' + esc(f.preview) + '" alt="고른 사진 ' + (i + 1) + '">' +
+        '<button class="board-photo__del" type="button" data-photo-del="new:' + i + '" aria-label="사진 빼기">×</button>' +
+      '</span>';
+    });
+    grid.innerHTML = html;
+    if (add) add.hidden = total >= MAX_IMAGES;
+    if (count) count.textContent = total + ' / ' + MAX_IMAGES;
+  }
+
+  function supportsWebp() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 1; c.height = 1;
+      return c.toDataURL('image/webp').indexOf('data:image/webp') === 0;
+    } catch (e) { return false; }
+  }
+  const WEBP_OK = supportsWebp();
+
+  function loadImageBitmap(file) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => loadImageEl(file));
+    }
+    return loadImageEl(file);
+  }
+
+  function loadImageEl(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode_failed')); };
+      img.src = url;
+    });
+  }
+
+  function scaledSize(w, h) {
+    const long = Math.max(w, h);
+    if (long <= MAX_EDGE) return { w: Math.round(w), h: Math.round(h) };
+    const k = MAX_EDGE / long;
+    return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+  }
+
+  /** 고른 사진 → 1400px 이내 · JPEG/WebP 0.82 Blob (GIF는 원본 유지) */
+  async function compressImage(file) {
+    if (file.type === 'image/gif') return { blob: file, ext: 'gif', contentType: 'image/gif' };
+    const bmp = await loadImageBitmap(file);
+    const srcW = bmp.width || bmp.naturalWidth;
+    const srcH = bmp.height || bmp.naturalHeight;
+    const big = Math.max(srcW, srcH);
+    // 이미 충분히 작고 가벼운 JPEG/WebP면 그대로 올린다(재인코딩 화질 손실 방지)
+    if (big <= MAX_EDGE && file.size <= 900 * 1024 && (file.type === 'image/jpeg' || file.type === 'image/webp')) {
+      return { blob: file, ext: file.type === 'image/png' ? 'png' : (file.type === 'image/webp' ? 'webp' : 'jpg'), contentType: file.type };
+    }
+    const size = scaledSize(srcW, srcH);
+    const canvas = document.createElement('canvas');
+    canvas.width = size.w;
+    canvas.height = size.h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas_failed');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    // 투명 PNG도 배경이 검게 나오지 않도록 흰 바탕을 깐다(JPEG로 저장될 때)
+    if (!WEBP_OK || file.type === 'image/png') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size.w, size.h);
+    }
+    ctx.drawImage(bmp, 0, 0, size.w, size.h);
+    if (bmp.close) bmp.close();
+
+    const type = WEBP_OK ? 'image/webp' : 'image/jpeg';
+    let blob = await new Promise((res) => canvas.toBlob(res, type, IMG_QUALITY));
+    if (!blob) blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', IMG_QUALITY));
+    if (!blob) throw new Error('encode_failed');
+    return { blob: blob, ext: blob.type === 'image/png' ? 'png' : (blob.type === 'image/webp' ? 'webp' : 'jpg'), contentType: blob.type };
+  }
+
+  function onPickPhotos(files) {
+    if (!files || !files.length) return;
+    const room = MAX_IMAGES - photoCount();
+    if (room <= 0) { toast('사진은 ' + MAX_IMAGES + '장까지 붙일 수 있어요.'); return; }
+    const picked = Array.from(files);
+    let added = 0;
+    for (const file of picked) {
+      if (added >= room) { toast('사진은 ' + MAX_IMAGES + '장까지 붙일 수 있어요.'); break; }
+      if (!/^image\//.test(file.type)) { toast('이미지 파일만 올릴 수 있어요.'); continue; }
+      if (file.size > MAX_PICK_BYTES) { toast('사진 한 장은 25MB까지 고를 수 있어요.'); continue; }
+      state.newFiles.push({ file: file, preview: URL.createObjectURL(file) });
+      added += 1;
+    }
+    renderPhotoPicker();
+  }
+
+  function storagePath(url) {
+    const mark = '/object/public/' + STORAGE_BUCKET + '/';
+    const i = String(url || '').indexOf(mark);
+    if (i < 0) return '';
+    return decodeURIComponent(String(url).slice(i + mark.length).split('?')[0]);
+  }
+
+  async function uploadImages() {
+    const out = [];
+    const total = state.newFiles.length;
+    for (let i = 0; i < total; i++) {
+      const item = state.newFiles[i];
+      const btn = $('.board-form__submit');
+      if (btn) btn.textContent = '사진 올리는 중 ' + (i + 1) + '/' + total + '…';
+      let packed;
+      try {
+        packed = await compressImage(item.file);
+      } catch (e) {
+        throw new Error('이 사진은 브라우저에서 열지 못했어요. 다른 사진으로 다시 시도해 주세요.');
+      }
+      const rnd = Math.random().toString(36).slice(2, 10);
+      const path = state.user.id + '/' + Date.now().toString(36) + '-' + rnd + '.' + packed.ext;
+      const up = await state.sb.storage.from(STORAGE_BUCKET).upload(path, packed.blob, {
+        contentType: packed.contentType,
+        cacheControl: '31536000',
+        upsert: false
+      });
+      if (up.error) throw new Error('사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.');
+      const pub = state.sb.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+      out.push(pub.data.publicUrl);
+    }
+    return out;
+  }
+
+  async function removeStoredImages(urls) {
+    const paths = (urls || []).map(storagePath).filter(Boolean);
+    if (!paths.length) return;
+    try { await state.sb.storage.from(STORAGE_BUCKET).remove(paths); } catch (e) { /* 무시 */ }
+  }
+
   /* ---------------- 글쓰기 / 수정 ---------------- */
   function openWrite(post) {
     state.editing = post || null;
+    state.keepImages = imageList(post);
+    state.newFiles = [];
     const isEdit = !!post;
     const catOptions = (state.isAdmin
       ? ['notice', 'event', 'review']
@@ -253,8 +480,8 @@
           '<p class="eyebrow">' + (isEdit ? 'EDIT' : 'WRITE') + '</p>' +
           '<h2 id="boardFormTitle">' + (isEdit ? '글 고치기' : '이야기 남기기') + '</h2>' +
           '<p class="board-form__lead">' + (state.isAdmin
-            ? '준투어 소식이나 특가, 이벤트를 올려 주세요.'
-            : '다녀오신 이야기를 편하게 적어 주세요. 사진은 카카오톡으로 보내주시면 제가 붙여 드릴게요.') + '</p>' +
+            ? '준투어 소식이나 특가, 이벤트를 사진과 함께 올려 주세요.'
+            : '다녀오신 이야기를 사진과 함께 편하게 적어 주세요.') + '</p>' +
           '<div class="board-field">' +
             '<label for="bfCat">분류</label>' +
             '<select id="bfCat"' + (state.isAdmin ? '' : ' disabled') + '>' + catOptions + '</select>' +
@@ -272,12 +499,45 @@
             '<label for="bfContent">내용</label>' +
             '<textarea id="bfContent" rows="9" maxlength="4000" required placeholder="다녀오신 골프장과 일정, 좋았던 점을 편하게 적어 주세요.">' + esc(post ? post.content : '') + '</textarea>' +
           '</div>' +
+          '<div class="board-field board-field--photo">' +
+            '<label for="bfImages">사진 <span class="board-photo__count" id="bfPhotoCount">0 / ' + MAX_IMAGES + '</span></label>' +
+            '<div class="board-photo">' +
+              '<div class="board-photo__grid" id="bfPhotoGrid"></div>' +
+              '<button class="board-photo__add" id="bfPhotoAdd" type="button">📷 사진 추가</button>' +
+            '</div>' +
+            '<input id="bfImages" type="file" accept="image/*" multiple hidden>' +
+            '<span class="board-field__hint">최대 ' + MAX_IMAGES + '장 · 고른 사진은 자동으로 가로세로 1400px 이내로 줄여 올려요.</span>' +
+          '</div>' +
           '<p class="board-form__err" id="bfErr" role="alert"></p>' +
           '<button class="btn btn--primary board-form__submit" type="submit">' + (isEdit ? '수정 저장' : '등록하기') + '</button>' +
         '</form>' +
       '</div>');
+
+    renderPhotoPicker();
     const form = $('#boardForm');
     form.addEventListener('submit', submitPost);
+
+    const pick = $('#bfImages');
+    if (pick) pick.addEventListener('change', (e) => {
+      onPickPhotos(e.target.files);
+      e.target.value = '';
+    });
+    const addBtn = $('#bfPhotoAdd');
+    if (addBtn) addBtn.addEventListener('click', () => { const p = $('#bfImages'); if (p) p.click(); });
+    const grid = $('#bfPhotoGrid');
+    if (grid) grid.addEventListener('click', (e) => {
+      if (e.target.closest('[data-photo-add]')) { const p = $('#bfImages'); if (p) p.click(); return; }
+      const del = e.target.closest('[data-photo-del]');
+      if (!del) return;
+      const [kind, idxRaw] = String(del.dataset.photoDel).split(':');
+      const idx = parseInt(idxRaw, 10);
+      if (kind === 'keep') state.keepImages.splice(idx, 1);
+      else if (kind === 'new') {
+        const item = state.newFiles.splice(idx, 1)[0];
+        if (item && item.preview) URL.revokeObjectURL(item.preview);
+      }
+      renderPhotoPicker();
+    });
   }
 
   function formError(msg) {
@@ -297,13 +557,29 @@
     if (content.length < 2) { formError('내용을 두 글자 이상 적어 주세요.'); return; }
     state.busy = true;
     const btn = $('.board-form__submit');
+    const idleLabel = state.editing ? '수정 저장' : '등록하기';
     if (btn) { btn.disabled = true; btn.textContent = '저장하는 중…'; }
+    formError('');
+
+    let uploaded = [];
+    try {
+      if (state.newFiles.length) uploaded = await uploadImages();
+    } catch (err) {
+      await removeStoredImages(uploaded);
+      state.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = idleLabel; }
+      formError(err && err.message ? err.message : '사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+
+    const imageUrls = state.keepImages.concat(uploaded).slice(0, MAX_IMAGES);
     const payload = {
       category: state.isAdmin ? cat : 'review',
       title: title,
       content: content,
       author_name: name,
-      is_admin: state.isAdmin
+      is_admin: state.isAdmin,
+      image_urls: imageUrls
     };
     let error = null;
     if (state.editing) {
@@ -314,13 +590,21 @@
       error = res.error;
     }
     state.busy = false;
-    if (btn) { btn.disabled = false; btn.textContent = state.editing ? '수정 저장' : '등록하기'; }
+    if (btn) { btn.disabled = false; btn.textContent = idleLabel; }
     if (error) {
+      await removeStoredImages(uploaded);
       formError('저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
       return;
     }
+
+    // 수정하며 뺀 기존 사진은 저장이 끝난 뒤 Storage에서 정리
+    if (state.editing) {
+      const before = imageList(state.editing);
+      const dropped = before.filter((u) => imageUrls.indexOf(u) < 0);
+      if (dropped.length) removeStoredImages(dropped);
+    }
+
     const wasEdit = !!state.editing;
-    state.editing = null;
     closeBoardModal();
     toast(wasEdit ? '글을 고쳤어요.' : '고맙습니다. 글이 등록되었어요.');
     if (state.category !== 'all' && payload.category !== state.category) {
@@ -332,8 +616,12 @@
 
   async function deletePost(id) {
     if (!window.confirm('이 글을 삭제할까요? 삭제한 글은 되돌릴 수 없어요.')) return;
+    const modal = $('#boardModal');
+    let post = null;
+    try { post = JSON.parse(modal.dataset.post || '{}'); } catch (e) { post = null; }
     const { error } = await state.sb.from('posts').delete().eq('id', id);
     if (error) { toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+    if (post && imageList(post).length) removeStoredImages(imageList(post));
     closeBoardModal();
     toast('글을 삭제했어요.');
     loadPosts(true);
@@ -461,7 +749,15 @@
     const modal = $('#boardModal');
     if (modal) {
       modal.addEventListener('click', (e) => {
+        if (e.target.closest('.board-lightbox')) {
+          if (e.target.closest('.board-lightbox__close') || e.target.tagName === 'IMG' || e.target === e.currentTarget.querySelector('.board-lightbox')) {
+            closeLightbox();
+          }
+          return;
+        }
         if (e.target.closest('[data-close]')) { closeBoardModal(); return; }
+        const zoom = e.target.closest('[data-lightbox]');
+        if (zoom) { openLightbox(zoom.dataset.lightbox); return; }
         const authSwitch = e.target.closest('[data-auth]');
         if (authSwitch) { openAuth(authSwitch.dataset.auth); return; }
         const edit = e.target.closest('[data-edit]');
@@ -476,7 +772,9 @@
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeBoardModal();
+      if (e.key !== 'Escape') return;
+      if (closeLightbox()) return;
+      closeBoardModal();
     });
 
     if (state.sb) {
