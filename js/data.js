@@ -526,6 +526,9 @@ const YOUTUBE = {
   thumbUrl: (id) => 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'
 };
 
+/* 2026-12-03 교체 — 유튜브 @joontour 쇼츠 인기순(조회수) TOP 4 +
+   대표 상품 영상 2편(방콕 시내 접근성 / 후아힌 타나랏CC 12만원 상품).
+   조회수는 YouTube Studio 기준(2026-12-03). */
 const VIDEOS = [
   {
     id: 'yt-kumamoto',
@@ -537,30 +540,29 @@ const VIDEOS = [
     courseId: 'kumamoto'
   },
   {
-    id: 'yt-siracha',
-    youtubeId: 'iNGrj-TM7Oc',
-    title: '태국 시라차 골프여행',
+    id: 'yt-ayutthaya',
+    youtubeId: '_pTK2sXHYTM',
+    title: '태국 아유타야 골프여행',
     region: '태국',
-    desc: '방콕에서 가까운 바닷가 골프, 시라차. 어떤 코스인지 영상으로 먼저 보세요.',
-    thumb: 'https://i.ytimg.com/vi/iNGrj-TM7Oc/oar2.jpg'
-  },
-  {
-    id: 'yt-kotakinabalu',
-    youtubeId: 'Kp5L2xvhcpw',
-    title: '코타키나발루 5성급 노캐디 휴양 골프',
-    region: '말레이시아',
-    desc: '세계 3대 석양의 휴양지에서, 5성급 리조트와 하루 27홀 노캐디 골프.',
-    thumb: 'https://i.ytimg.com/vi/Kp5L2xvhcpw/oar2.jpg',
-    courseId: 'kotakinabalu'
+    desc: '방콕 근교 고도 아유타야. 조용한 코스에서 여유롭게 도는 태국 골프여행.',
+    thumb: 'https://i.ytimg.com/vi/_pTK2sXHYTM/oar2.jpg'
   },
   {
     id: 'yt-dynasty',
-    youtubeId: 'zsbRQmCiRY8',
+    youtubeId: 'aoJW4f2qg74',
     title: '태국 골프리조트 다이너스티CC',
     region: '태국',
     desc: '코스도 조경도 한식도 좋은 골프리조트. 골프장과 숙소가 한자리에 있어요.',
-    thumb: 'https://i.ytimg.com/vi/zsbRQmCiRY8/oar2.jpg',
+    thumb: 'https://i.ytimg.com/vi/aoJW4f2qg74/oar2.jpg',
     courseId: 'dynasty'
+  },
+  {
+    id: 'yt-siracha',
+    youtubeId: 'OoybiJanuwE',
+    title: '태국 시라차 골프여행',
+    region: '태국',
+    desc: '방콕에서 가까운 바닷가 골프, 시라차. 어떤 코스인지 영상으로 먼저 보세요.',
+    thumb: 'https://i.ytimg.com/vi/OoybiJanuwE/oar2.jpg'
   },
   {
     id: 'yt-bangkok',
@@ -570,15 +572,17 @@ const VIDEOS = [
     desc: '방콕 시내에서 가까운 실속 골프장에서 매일 다른 코스로 라운드.',
     /* 유튜브에 세로 썸네일이 없어 16:9 커버를 세로로 잘라 로컬에 두었습니다. */
     thumb: 'assets/img/video/bangkok-shorts.jpg',
-    courseId: 'tanonview'
+    length: '1:07',
+    courseId: 'bangkok'
   },
   {
-    id: 'yt-thailand-entry',
-    youtubeId: 'eVbsuoT98TM',
-    title: '태국 입국 필수사항 · 전자담배 주의사항',
+    id: 'yt-hauhin',
+    youtubeId: 'PgtmlihSgp4',
+    title: '후아힌 타나랏CC 장박 골프 · 12만원',
     region: '태국',
-    desc: '출발 전에 꼭 확인해야 할 태국 입국 절차와 전자담배 반입 주의사항.',
-    thumb: 'https://i.ytimg.com/vi/eVbsuoT98TM/oar2.jpg'
+    desc: '겨울 성수기 12만원에 하루 27홀 그린피·카트, 한식 3식까지. 바다 앞 리조트 장박 골프.',
+    thumb: 'https://i.ytimg.com/vi/PgtmlihSgp4/oar2.jpg',
+    courseId: 'thanarat'
   }
 ];
 

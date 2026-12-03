@@ -233,7 +233,7 @@
           '<img class="video-card__bg" src="' + thumb + '" alt="" aria-hidden="true" loading="lazy" decoding="async">' +
           '<img class="video-card__thumb" src="' + thumb + '" alt="' + v.title + ' 영상 미리보기" loading="lazy" decoding="async">' +
           '<span class="video-card__play" aria-hidden="true"></span>' +
-          '<span class="video-card__duration">Shorts</span>' +
+          '<span class="video-card__duration">' + (v.length || 'Shorts') + '</span>' +
         '</button>' +
         '<figcaption class="video-card__body">' +
           '<span class="video-card__region">' + v.region + '</span>' +
