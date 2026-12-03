@@ -55,8 +55,8 @@
 .v3 .site-header__inner { height: var(--header-h); }
 
 /* ---------------- 헤더 로고 (JOON TOUR 워드마크 이미지) ---------------- */
-.v3 .logo { gap: 0; transition: opacity .2s ease; }
-.v3 .logo:hover { opacity: .85; }
+.v3 .site-header .logo { gap: 0; transition: opacity .2s ease; }
+.v3 .site-header .logo:hover { opacity: .85; }
 .v3 .logo__img {
   display: block; height: 48px; width: auto;
   /* 흰 배경을 지운 PNG — 크림(#faf5ec) 헤더 위에 그대로 얹힘 */
