@@ -58,11 +58,11 @@
 .v3 .logo { gap: 0; transition: opacity .2s ease; }
 .v3 .logo:hover { opacity: .85; }
 .v3 .logo__img {
-  display: block; height: 44px; width: auto;
+  display: block; height: 48px; width: auto;
   /* 흰 배경을 지운 PNG — 크림(#faf5ec) 헤더 위에 그대로 얹힘 */
 }
-@media (max-width: 980px) { .v3 .logo__img { height: 38px; } }
-@media (max-width: 480px) { .v3 .logo__img { height: 33px; } }
+@media (max-width: 980px) { .v3 .logo__img { height: 40px; } }
+@media (max-width: 480px) { .v3 .logo__img { height: 38px; } }
 .v3 .header-cta__phone {
   border: 0; background: var(--c-accent); color: #fff; border-radius: 999px; padding: 11px 22px; font-size: 13px;
 }
