@@ -345,6 +345,7 @@
 .v3 .board-modal__panel { width: min(720px, 100%); background: var(--c-surface); }
 .v3 .board-modal__panel--auth { width: min(460px, 100%); }
 .v3 .board-form { padding: 42px 42px 34px; }
+.v3 .board-form__scroll { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; scroll-padding-bottom: 24px; }
 .v3 .board-form .eyebrow { margin-bottom: 10px; }
 .v3 .board-form h2 { font-family: var(--font-serif); font-size: 25px; font-weight: 600; letter-spacing: -0.02em; }
 .v3 .board-form__lead { font-size: 13.5px; line-height: 1.75; color: var(--c-ink-soft); margin-top: 8px; }
@@ -386,7 +387,7 @@
   .v3 .board__actions { width: 100%; justify-content: space-between; }
   .v3 .board-card { min-height: 0; padding: 22px 20px 18px; border-radius: 16px; }
   .v3 .board-tab { padding: 9px 15px; font-size: 12.5px; }
-  .v3 .board-form { padding: 40px 22px 28px; }
+  .v3 .board-form { padding: 40px 22px calc(28px + env(safe-area-inset-bottom, 0px)); }
   .v3 .board-post { padding: 44px 22px 34px; }
 }
 

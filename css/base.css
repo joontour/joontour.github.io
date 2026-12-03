@@ -307,7 +307,8 @@ section[id] { scroll-margin-top: calc(var(--header-h, 84px) + 8px); }
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 .jm__panel {
   position: relative; z-index: 1; margin: 0 auto;
-  width: min(1040px, 100%); max-height: 94vh;
+  width: min(1040px, 100%);
+  max-height: 94vh; max-height: 94dvh;
   background: var(--c-modal-bg, #fff); color: var(--c-ink);
   border-radius: var(--modal-radius, 0); overflow: hidden;
   box-shadow: 0 40px 80px rgba(0,0,0,.35);
@@ -326,7 +327,11 @@ section[id] { scroll-margin-top: calc(var(--header-h, 84px) + 8px); }
 }
 .jm__close::before { transform: rotate(45deg); }
 .jm__close::after { transform: rotate(-45deg); }
-.jm__scroll { overflow-y: auto; overscroll-behavior: contain; }
+.jm__scroll {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
 .jm__hero { position: relative; aspect-ratio: 21 / 9; background: #0d1f19; overflow: hidden; }
 .jm__hero img { width: 100%; height: 100%; object-fit: cover; }
 .jm__herotext {
@@ -393,7 +398,7 @@ a.jm__vidlink::after { content: '↗'; font-size: 12px; opacity: .7; }
 
 @media (max-width: 860px) {
   .modal { padding: 0; }
-  .jm__panel { max-height: 100vh; height: 100%; border-radius: 0; width: 100%; }
+  .jm__panel { max-height: 100vh; max-height: 100dvh; height: 100%; border-radius: 0; width: 100%; }
   .jm__hero { aspect-ratio: 4 / 3; }
   .jm__herotext { padding: 44px 22px 20px; }
   .jm__thumbs { padding: 12px 22px 0; }
