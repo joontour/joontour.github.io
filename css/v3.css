@@ -291,8 +291,12 @@
 }
 
 /* ---------------- 푸터 ---------------- */
-.v3 .site-footer { background: var(--c-footer-bg); border-radius: 40px 40px 0 0; margin-top: 0; padding-top: 70px; }
-.v3 .site-footer .logo__mark { background: rgba(248, 243, 232, .12); color: #c7b795; }
+.v3 .site-footer { background: var(--c-footer-bg); border-radius: 40px 40px 0 0; margin-top: 0; padding-top: 44px; }
+.v3 .site-footer .footer-top { padding-bottom: 24px; }
+.v3 .site-footer .footer-info { padding-top: 18px; }
+.v3 .site-footer .footer-copy { margin-top: 16px; }
+.v3 .footer-logo__img { display: block; height: 44px; width: auto; }
+@media (max-width: 720px) { .v3 .footer-logo__img { height: 36px; } }
 .v3 .footer-info a { color: rgba(250, 245, 236, .7); }
 .v3 .footer-info a:hover { color: #fff; }
 
