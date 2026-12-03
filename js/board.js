@@ -539,6 +539,7 @@
     mountModal('' +
       '<div class="jm__panel board-modal__panel" role="dialog" aria-modal="true" aria-labelledby="boardFormTitle">' +
         '<button class="jm__close" type="button" data-close aria-label="닫기">닫기</button>' +
+        '<div class="jm__scroll board-form__scroll">' +
         '<form class="board-form" id="boardForm" novalidate>' +
           '<p class="eyebrow">' + (isEdit ? 'EDIT' : 'WRITE') + '</p>' +
           '<h2 id="boardFormTitle">' + (isEdit ? '글 고치기' : '이야기 남기기') + '</h2>' +
@@ -574,6 +575,7 @@
           '<p class="board-form__err" id="bfErr" role="alert"></p>' +
           '<button class="btn btn--primary board-form__submit" type="submit">' + (isEdit ? '수정 저장' : '등록하기') + '</button>' +
         '</form>' +
+        '</div>' +
         '<div class="board-drop" id="bfDrop" aria-hidden="true">' +
           '<div class="board-drop__inner">' +
             '<span class="board-drop__icon" aria-hidden="true">🖼️</span>' +
@@ -757,6 +759,7 @@
     mountModal('' +
       '<div class="jm__panel board-modal__panel board-modal__panel--auth" role="dialog" aria-modal="true" aria-labelledby="boardAuthTitle">' +
         '<button class="jm__close" type="button" data-close aria-label="닫기">닫기</button>' +
+        '<div class="jm__scroll board-form__scroll">' +
         '<form class="board-form" id="boardAuthForm" novalidate>' +
           '<p class="eyebrow">' + (isJoin ? 'JOIN' : 'SIGN IN') + '</p>' +
           '<h2 id="boardAuthTitle">' + (isJoin ? '회원가입' : '로그인') + '</h2>' +
@@ -774,6 +777,7 @@
             ? '이미 가입하셨나요? <button type="button" data-auth="login">로그인</button>'
             : '처음이신가요? <button type="button" data-auth="signup">회원가입</button>') + '</p>' +
         '</form>' +
+        '</div>' +
       '</div>');
     const form = $('#boardAuthForm');
     form.addEventListener('submit', submitAuth);
