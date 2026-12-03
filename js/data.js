@@ -25,7 +25,7 @@ const SITE = {
   blogName: '태국골프 내손안에',
   blogUrl: 'https://blog.naver.com/s695374',
   blogMobileUrl: 'https://m.blog.naver.com/s695374',
-  blogNeighbors: '이웃 2,899명',
+  blogNeighbors: '이웃 2,900명 이상',
   /* ▼ 사업자등록번호 — 2026-12-02 대표님 확인 번호 반영. 푸터에 '사업자등록번호 264-88-00432'로 표시됩니다.
      비어 있으면 푸터에 '사업자등록번호' 줄 자체가 나오지 않습니다. */
   businessNumber: '264-88-00432',
