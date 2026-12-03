@@ -15,6 +15,10 @@
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxleG9tZ2ZwYXd6eHFvcWJ6cmZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzk0NzYsImV4cCI6MjExMTcxNTQ3Nn0.bL-TJprbdzyIMvLMdZytcjaNebX-q2AG_EHWj4T-m6c';
   const PAGE_SIZE = 9;
 
+  /* 고정 글 — 게시판이 열릴 때 올린 오픈 공지를 항상 맨 앞 카드로 */
+  const POST_COLS = 'id, category, title, content, author_name, is_admin, created_at, image_urls';
+  const PINNED_TITLE = '준투어 소식 · 후기 게시판을 열었어요';
+
   const STORAGE_BUCKET = 'board-images';
   const MAX_IMAGES = 5;          // 글 한 편에 붙일 수 있는 사진 수
   const MAX_EDGE = 1400;         // 긴 쪽 최대 길이(px)
@@ -42,6 +46,7 @@
     isAdmin: false,
     category: 'all',
     posts: [],
+    pinned: null,     // 목록 맨 앞에 고정할 글
     loaded: 0,
     done: false,
     authMode: 'login',
@@ -68,6 +73,35 @@
   function imageList(post) {
     const arr = post && post.image_urls;
     return Array.isArray(arr) ? arr.filter(Boolean).slice(0, MAX_IMAGES) : [];
+  }
+
+  /* posts 테이블에 is_pinned 컬럼이 생기면 그것도 함께 존중하고,
+     아직 없으면 오픈 공지 제목으로 알아봅니다. */
+  function isPinned(p) {
+    return !!(p && (p.is_pinned || String(p.title || '').trim() === PINNED_TITLE));
+  }
+
+  /* 고정 글은 페이지와 상관없이 늘 1번 카드 — 따로 불러와 맨 앞에 붙이고 중복은 제거 */
+  function mergePinned(rows) {
+    const pin = state.pinned;
+    if (!pin) return rows;
+    const seen = {};
+    const out = [pin];
+    seen[pin.id] = true;
+    rows.forEach((p) => {
+      if (p && !seen[p.id]) { seen[p.id] = true; out.push(p); }
+    });
+    return out;
+  }
+
+  async function fetchPinned() {
+    if (state.category !== 'all' && state.category !== 'notice') return null;
+    const { data, error } = await state.sb.from('posts')
+      .select(POST_COLS)
+      .ilike('title', '%게시판을 열었어요%')
+      .limit(5);
+    if (error || !Array.isArray(data)) return null;
+    return data.find(isPinned) || null;
   }
 
   /* ---------------- 토스트 ---------------- */
@@ -110,6 +144,7 @@
         cover +
         '<span class="board-card__top">' +
           '<span class="board-card__cat board-card__cat--' + esc(p.category) + '">' + esc(cat.label) + '</span>' +
+          (isPinned(p) ? '<span class="board-card__pin">📌 고정</span>' : '') +
           '<span class="board-card__date">' + fmtDate(p.created_at) + '</span>' +
         '</span>' +
         '<span class="board-card__title">' + esc(p.title) + '</span>' +
@@ -135,7 +170,7 @@
     }
     list.innerHTML = state.posts.map(cardHTML).join('');
     const more = $('#boardMoreBtn');
-    if (more) more.hidden = state.done || state.posts.length < PAGE_SIZE;
+    if (more) more.hidden = state.done;
   }
 
   async function loadPosts(reset) {
@@ -143,14 +178,16 @@
     if (!list) return;
     if (reset) {
       state.posts = [];
+      state.pinned = null;
       state.loaded = 0;
       state.done = false;
       list.innerHTML = '<p class="board__empty">글을 불러오고 있어요…</p>';
+      state.pinned = await fetchPinned();
     }
     const from = state.loaded;
     const to = from + PAGE_SIZE - 1;
     let q = state.sb.from('posts')
-      .select('id, category, title, content, author_name, is_admin, created_at, image_urls')
+      .select(POST_COLS)
       .order('created_at', { ascending: false })
       .range(from, to);
     if (state.category !== 'all') q = q.eq('category', state.category);
@@ -159,9 +196,10 @@
       list.innerHTML = '<p class="board__empty">글을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.</p>';
       return;
     }
-    state.posts = state.posts.concat(data || []);
-    state.loaded = state.posts.length;
-    state.done = !data || data.length < PAGE_SIZE;
+    const rows = data || [];
+    state.loaded = from + rows.length;
+    state.done = rows.length < PAGE_SIZE;
+    state.posts = mergePinned(state.posts.concat(rows));
     renderList();
   }
 
