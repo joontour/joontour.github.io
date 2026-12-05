@@ -26,7 +26,9 @@
     q: '',
     authMode: 'login',
     menuId: null,
-    adding: false
+    adding: false,
+    view: 'sheet',
+    cal: null
   };
 
   /* ---------------- 공통 유틸 ---------------- */
@@ -221,6 +223,7 @@
       itinerary: r.itinerary || '',
       agency: r.agency || '',
       leader: leader,
+      customer: r.customer_name || '',
       pax: r.pax == null ? null : Number(r.pax),
       region: r.region || r.course || '',
       land: r.land_company || '',
@@ -301,6 +304,7 @@
     renderSummary(rows, base.length);
     renderSheet(rows);
     renderStatusbar(rows);
+    if (state.view === 'cal') renderCalendar();
   }
 
   function renderTabs() {
@@ -355,6 +359,246 @@
     $('#stPax').innerHTML = '인원 합계 <b>' + pax + '</b>명';
     $('#stTotal').innerHTML = '전체 여행요금 합계 <b>' + won(total) + '</b>원';
     $('#stDue').innerHTML = '미수 잔금 <b>' + won(due) + '</b>원';
+  }
+
+  /* =============================================================
+     달력 보기
+     ============================================================= */
+  const WEEK_KO = ['일', '월', '화', '수', '목', '금', '토'];
+
+  function paxText(r) { return r.pax ? r.pax + '명' : '인원 미정'; }
+  function leaderText(r) { return r.leader || '대표자 없음'; }
+  function calBadgeLabel(r) {
+    return leaderText(r) + ' · ' + paxText(r) + (r.region ? ' · ' + r.region : '');
+  }
+  function calBadgeTitle(r) {
+    return leaderText(r) + ' · ' + paxText(r) +
+      (r.itinerary ? ' · ' + r.itinerary : '') +
+      (r.region ? ' · ' + r.region : '') +
+      ' · ' + r.status + ' · 잔금 ' + won(dueOf(r)) + '원';
+  }
+
+  function calInitMonth() {
+    if (state.cal) return;
+    const t = todayKST();
+    state.cal = { y: +t.slice(0, 4), m: +t.slice(5, 7) - 1 };
+  }
+
+  function calShift(delta) {
+    calInitMonth();
+    const d = new Date(Date.UTC(state.cal.y, state.cal.m + delta, 1));
+    state.cal = { y: d.getUTCFullYear(), m: d.getUTCMonth() };
+    renderCalendar();
+  }
+
+  function calGoToday() {
+    state.cal = null;
+    calInitMonth();
+    renderCalendar();
+  }
+
+  function setAdminView(v) {
+    state.view = v === 'cal' ? 'cal' : 'sheet';
+    const isCal = state.view === 'cal';
+    const bSheet = $('#viewSheet'), bCal = $('#viewCal');
+    if (bSheet) { bSheet.classList.toggle('is-on', !isCal); bSheet.setAttribute('aria-selected', String(!isCal)); }
+    if (bCal) { bCal.classList.toggle('is-on', isCal); bCal.setAttribute('aria-selected', String(isCal)); }
+    const sheet = $('.xsheet'), fx = $('.xformula'), sb = $('.xstatusbar'), cal = $('#calPanel');
+    if (sheet) sheet.hidden = isCal;
+    if (fx) fx.hidden = isCal;
+    if (sb) sb.hidden = isCal;
+    if (cal) cal.hidden = !isCal;
+    if (isCal) { closeMenu(); closeCalModal(); renderCalendar(); }
+  }
+
+  function renderCalendar() {
+    calInitMonth();
+    const y = state.cal.y, m = state.cal.m;
+    const titleEl = $('#calTitle');
+    if (titleEl) titleEl.textContent = y + '년 ' + (m + 1) + '월';
+
+    const rows = visibleRows().filter(function (r) { return !!r.depart_date; });
+    const byDate = {};
+    rows.forEach(function (r) {
+      if (!byDate[r.depart_date]) byDate[r.depart_date] = [];
+      byDate[r.depart_date].push(r);
+    });
+
+    const prefix = y + '-' + pad(m + 1) + '-';
+    let teams = 0, pax = 0, due = 0;
+    Object.keys(byDate).forEach(function (d) {
+      if (d.indexOf(prefix) !== 0) return;
+      byDate[d].forEach(function (r) {
+        if (r.status === '취소') return;
+        teams += 1; pax += (r.pax || 0); due += dueOf(r);
+      });
+    });
+    const sumEl = $('#calSum');
+    if (sumEl) {
+      sumEl.innerHTML = '이 달 출발 <b>' + teams + '팀</b> · <b>' + pax + '명</b>' +
+        (due > 0 ? ' · 잔금 <b>' + won(due) + '원</b>' : '');
+    }
+
+    const undated = visibleRows().filter(function (r) { return !r.depart_date; }).length;
+    const footEl = $('#calFoot');
+    if (footEl) {
+      let legend = '';
+      STATUSES.forEach(function (s) {
+        legend += '<span class="calleg"><i data-st="' + esc(s) + '"></i>' + esc(s) + '</span>';
+      });
+      footEl.innerHTML = legend +
+        (undated ? '<span class="xcal__note">출발일 미정 <b>' + undated + '건</b>은 달력에 나오지 않습니다 · 표 보기에서 출발일을 넣어 주세요</span>' :
+          '<span class="xcal__note">날짜를 누르면 그날 출발 팀의 대표자 · 인원 · 일정 · 지역이 열립니다</span>');
+    }
+
+    const grid = $('#calGrid');
+    if (!grid) return;
+    const startDow = new Date(Date.UTC(y, m, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const cells = Math.ceil((startDow + daysInMonth) / 7) * 7;
+    const today = todayKST();
+
+    let html = '<div class="caldow">';
+    WEEK_KO.forEach(function (w, i) {
+      html += '<div class="' + (i === 0 ? 'is-sun' : (i === 6 ? 'is-sat' : '')) + '">' + w + '</div>';
+    });
+    html += '</div>';
+
+    for (let i = 0; i < cells; i++) {
+      const dt = new Date(Date.UTC(y, m, i - startDow + 1));
+      const iso = dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth() + 1) + '-' + pad(dt.getUTCDate());
+      const out = dt.getUTCMonth() !== m;
+      const dow = dt.getUTCDay();
+      const list = byDate[iso] || [];
+      const cls = ['calcell'];
+      if (out) cls.push('is-out');
+      if (dow === 0) cls.push('is-sun');
+      if (dow === 6) cls.push('is-sat');
+      if (iso === today) cls.push('is-today');
+      if (list.length) cls.push('is-has');
+      html += '<div class="' + cls.join(' ') + '" data-date="' + iso + '"' +
+        (list.length ? ' role="button" tabindex="0" aria-label="' + esc((+iso.slice(5, 7)) + '월 ' + (+iso.slice(8, 10)) + '일 출발 ' + list.length + '팀') + '"' : '') + '>';
+      html += '<div class="calcell__d"><span>' + dt.getUTCDate() + '</span>' +
+        (iso === today ? '<em>오늘</em>' : '') +
+        (list.length ? '<b>' + list.length + '</b>' : '') + '</div>';
+      if (list.length) {
+        html += '<div class="calcell__b">';
+        list.slice(0, 3).forEach(function (r) {
+          html += '<button type="button" class="calb" data-date="' + iso + '" data-st="' + esc(r.status) + '" title="' + esc(calBadgeTitle(r)) + '">' + esc(calBadgeLabel(r)) + '</button>';
+        });
+        if (list.length > 3) html += '<span class="calb__more">+' + (list.length - 3) + '</span>';
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    grid.innerHTML = html;
+  }
+
+  function calDayRows(iso) {
+    return visibleRows().filter(function (r) { return r.depart_date === iso; });
+  }
+
+  function closeCalModal() {
+    const m = $('#calModal');
+    if (!m) return;
+    m.hidden = true;
+  }
+
+  function openCalDay(iso) {
+    const list = calDayRows(iso);
+    if (!list.length) return;
+    const dt = new Date(iso + 'T00:00:00Z');
+    const today = todayKST();
+    const head = (iso.slice(0, 4) === today.slice(0, 4) ? '' : iso.slice(0, 4) + '년 ') +
+      (dt.getUTCMonth() + 1) + '월 ' + dt.getUTCDate() + '일 (' + WEEK_KO[dt.getUTCDay()] + ')';
+    $('#calModalTitle').textContent = head;
+
+    let pax = 0, due = 0;
+    list.forEach(function (r) { pax += (r.pax || 0); due += dueOf(r); });
+    $('#calModalSub').textContent = '출발 ' + list.length + '팀 · ' + pax + '명 · 잔금 ' + won(due) + '원';
+
+    let html = '';
+    list.forEach(function (r) {
+      let dl = '';
+      function row(label, value, cls) {
+        return '<div' + (cls ? ' class="' + cls + '"' : '') + '><dt>' + label + '</dt><dd>' + value + '</dd></div>';
+      }
+      dl += row('인원', r.pax ? '<b>' + r.pax + '</b>명' : '미정');
+      dl += row('일정', esc(r.itinerary || '—'));
+      dl += row('지역', esc(r.region || '—'));
+      dl += row('잔금', won(dueOf(r)) + '원', 'money');
+      dl += row('랜드', esc(r.land || '—'));
+      dl += row('여행사', esc(r.agency || '—'));
+      dl += row('예약일', r.reserved_at ? fmtLongDate(r.reserved_at) : '—');
+      if (r.customer && r.customer !== r.leader) dl += row('예약자', esc(r.customer));
+      if (r.memo) dl += row('메모', esc(r.memo), 'wide');
+
+      html += '<article class="caltm" data-st="' + esc(r.status) + '">' +
+        '<div class="caltm__head">' +
+          '<div class="caltm__who"><strong>' + esc(leaderText(r)) + '</strong>' +
+          '<span class="caltm__st" data-st="' + esc(r.status) + '">' + esc(r.status) + '</span></div>' +
+          '<span class="caltm__dday">' + ddayBadge(r) + '</span>' +
+        '</div>' +
+        '<dl class="caltm__dl">' + dl + '</dl>' +
+        '<div class="caltm__foot"><span class="caltm__meta">표에서 바로 고치기</span>' +
+          '<button class="xbtn" type="button" data-goto="' + esc(r.id) + '">표에서 보기</button></div>' +
+      '</article>';
+    });
+    $('#calModalBody').innerHTML = html;
+    $('#calModal').hidden = false;
+  }
+
+  function showRowInSheet(id) {
+    closeCalModal();
+    state.status = 'all';
+    if (state.q) { state.q = ''; const si = $('#searchInput'); if (si) si.value = ''; }
+    setAdminView('sheet');
+    render();
+    const tr = $('#rows tr[data-id="' + id + '"]');
+    if (!tr) { toast('표에서 행을 찾지 못했습니다', true); return; }
+    tr.scrollIntoView({ block: 'center' });
+    tr.classList.add('is-flash');
+    setTimeout(function () { tr.classList.remove('is-flash'); }, 1800);
+    focusCell(tr, 'leader');
+  }
+
+  function bindCalendar() {
+    const bSheet = $('#viewSheet'), bCal = $('#viewCal');
+    if (bSheet) bSheet.addEventListener('click', function () { setAdminView('sheet'); render(); });
+    if (bCal) bCal.addEventListener('click', function () { setAdminView('cal'); });
+
+    const prev = $('#calPrev'), next = $('#calNext'), todayBtn = $('#calToday');
+    if (prev) prev.addEventListener('click', function () { calShift(-1); });
+    if (next) next.addEventListener('click', function () { calShift(1); });
+    if (todayBtn) todayBtn.addEventListener('click', calGoToday);
+
+    const grid = $('#calGrid');
+    if (grid) {
+      grid.addEventListener('click', function (e) {
+        const hit = e.target.closest('[data-date]');
+        if (!hit) return;
+        openCalDay(hit.getAttribute('data-date'));
+      });
+      grid.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const cell = e.target.closest('.calcell[data-date]');
+        if (!cell) return;
+        e.preventDefault();
+        openCalDay(cell.getAttribute('data-date'));
+      });
+    }
+
+    const modal = $('#calModal');
+    if (modal) {
+      modal.addEventListener('click', function (e) {
+        if (e.target.closest('[data-cal-close]')) { closeCalModal(); return; }
+        const go = e.target.closest('[data-goto]');
+        if (go) { showRowInSheet(go.getAttribute('data-goto')); }
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeCalModal();
+    });
   }
 
   function ddayBadge(row) {
@@ -504,6 +748,7 @@
     const rows = base.filter(function (r) { return matchesTab(r, state.status); });
     renderSummary(rows, base.length);
     renderStatusbar(rows);
+    if (state.view === 'cal') renderCalendar();
   }
 
   function queuePatch(id, patch) {
@@ -1053,6 +1298,7 @@
     });
     bindAuth();
     bindSheet();
+    bindCalendar();
 
     state.sb.auth.onAuthStateChange(function (event, session) {
       if (event === 'PASSWORD_RECOVERY') { setView('reset'); return; }

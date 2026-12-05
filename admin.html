@@ -11,7 +11,7 @@
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261205a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261205b">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261205c">
 </head>
 <body>
 
@@ -177,6 +177,10 @@
     </section>
 
     <section class="xtool" aria-label="검색과 필터">
+      <div class="xview" role="tablist" aria-label="보기 방식">
+        <button class="xview__btn is-on" id="viewSheet" type="button" role="tab" aria-selected="true">📋 표 보기</button>
+        <button class="xview__btn" id="viewCal" type="button" role="tab" aria-selected="false">📅 달력 보기</button>
+      </div>
       <div class="xtabs" id="statusTabs" role="tablist" aria-label="진행 상태"></div>
       <span class="xtool__spacer"></span>
       <span class="xsave" id="saveState"><i></i><span id="saveStateText">저장됨</span></span>
@@ -248,6 +252,21 @@
       </div>
     </section>
 
+    <section class="xcal" id="calPanel" aria-label="출발 달력" hidden>
+      <div class="xcal__bar">
+        <button class="xbtn xcal__nav" id="calPrev" type="button" aria-label="이전 달">◀ 이전 달</button>
+        <strong class="xcal__title" id="calTitle">—</strong>
+        <button class="xbtn xcal__nav" id="calNext" type="button" aria-label="다음 달">다음 달 ▶</button>
+        <button class="xbtn" id="calToday" type="button">오늘</button>
+        <span class="xcal__spacer"></span>
+        <span class="xcal__sum" id="calSum"></span>
+      </div>
+      <div class="xcal__scroll">
+        <div class="xcal__grid" id="calGrid"></div>
+      </div>
+      <div class="xcal__foot" id="calFoot"></div>
+    </section>
+
     <div class="xstatusbar">
       <span id="stRows">행 <b>0</b>건</span>
       <span id="stPax">인원 합계 <b>0</b>명</span>
@@ -260,9 +279,26 @@
 </div>
 
 <div class="xmenu" id="rowMenu" hidden></div>
+
+<!-- ================= 달력 상세 (날짜 클릭) ================= -->
+<div class="calmodal" id="calModal" hidden>
+  <div class="calmodal__dim" data-cal-close></div>
+  <div class="calmodal__card" role="dialog" aria-modal="true" aria-labelledby="calModalTitle">
+    <div class="calmodal__head">
+      <div>
+        <h2 id="calModalTitle">—</h2>
+        <p id="calModalSub"></p>
+      </div>
+      <button class="calmodal__x" type="button" data-cal-close aria-label="닫기">✕</button>
+    </div>
+    <div class="calmodal__body" id="calModalBody"></div>
+    <div class="calmodal__foot"><button class="xbtn" type="button" data-cal-close>닫기</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261205d"></script>
+<script src="js/admin.js?v=20261205e"></script>
 </body>
 </html>

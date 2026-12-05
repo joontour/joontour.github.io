@@ -341,6 +341,190 @@ tr.xblank:hover td { background: #f4faf6; color: #55705f; }
 .xempty h3 { font-size: 14px; color: var(--ink); }
 .xempty p { font-size: 12px; margin-top: 6px; }
 
+/* ---------- 보기 전환 (표 · 달력) ---------- */
+.xview {
+  display: inline-flex; gap: 2px; padding: 2px;
+  border: 1px solid #cfd6d2; border-radius: 7px; background: #f2f5f3;
+}
+.xview__btn {
+  border: 0; background: transparent; border-radius: 5px;
+  padding: 4px 10px; font-size: 12px; line-height: 1.35; color: #55645c; white-space: nowrap;
+}
+.xview__btn:hover { color: var(--green); }
+.xview__btn.is-on {
+  background: #fff; color: var(--green); font-weight: 700;
+  box-shadow: 0 1px 3px rgba(30, 50, 40, .16);
+}
+
+/* ---------- 달력 ---------- */
+.xcal {
+  background: #fff; border: 1px solid #d9dedb; border-top: none;
+  border-radius: 0 0 9px 9px; box-shadow: 0 8px 24px rgba(40, 55, 47, .07);
+}
+.xcal__bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; border-bottom: 1px solid var(--line-soft);
+}
+.xcal__title {
+  min-width: 96px; text-align: center; font-size: 15px; font-weight: 700;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+.xcal__nav { padding: 4px 9px; font-size: 12px; }
+.xcal__spacer { flex: 1; }
+.xcal__sum { font-size: 11.5px; color: var(--ink-soft); }
+.xcal__sum b { color: #33413a; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xcal__scroll { overflow: auto; max-height: calc(100vh - 268px); }
+.xcal__grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 760px;
+}
+.caldow { display: contents; }
+.caldow > div {
+  background: #f7f8f7; border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid #ccd2ce;
+  text-align: center; padding: 6px 0;
+  font-size: 11px; font-weight: 700; color: #6f7c75;
+}
+.caldow > div:last-child { border-right: none; }
+.caldow > .is-sun { color: #b2371f; }
+.caldow > .is-sat { color: #1f4e79; }
+
+.calcell {
+  min-height: 94px; padding: 4px 5px 6px;
+  border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft);
+  background: #fff; display: flex; flex-direction: column; gap: 3px;
+  min-width: 0;
+}
+.calcell:nth-child(7n) { border-right: none; }
+.calcell.is-sat { border-right: none; }
+.calcell.is-out { background: #fafbfa; }
+.calcell.is-out .calcell__d { color: #b9c2bc; }
+.calcell.is-has { cursor: pointer; }
+.calcell.is-has:hover { background: #f7fbf9; }
+.calcell.is-today { background: #f1f8f4; box-shadow: inset 0 0 0 2px var(--green); }
+.calcell__d {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 700; color: #3d4b45;
+  font-variant-numeric: tabular-nums;
+}
+.calcell.is-sun .calcell__d { color: #b2371f; }
+.calcell.is-sat .calcell__d { color: #1f4e79; }
+.calcell.is-today .calcell__d > span {
+  background: var(--green); color: #fff; border-radius: 999px; padding: 0 6px;
+}
+.calcell__d em {
+  font-style: normal; font-size: 9px; font-weight: 700; color: var(--green);
+  border: 1px solid #bcd6c8; border-radius: 999px; padding: 0 4px; background: #fff;
+}
+.calcell__d b { margin-left: auto; font-size: 10px; font-weight: 600; color: #8a9791; }
+.calcell__b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.calb {
+  display: block; width: 100%; text-align: left;
+  border: 0; border-left: 3px solid #c8cfcb; border-radius: 4px;
+  background: #f4f6f5; color: #2f3d36;
+  font-size: 10.5px; line-height: 1.35; padding: 2px 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.calb:hover { filter: brightness(.97); }
+.calb[data-st="상담·가예약"] { border-left-color: #b9ad96; background: #f7f3ea; }
+.calb[data-st="계약금 입금"] { border-left-color: #57a37f; background: #edf7f2; }
+.calb[data-st="완납"] { border-left-color: #1b4d3e; background: #e6f1ec; }
+.calb[data-st="여행완료"] { border-left-color: #7c8aa5; background: #edf0f5; }
+.calb[data-st="취소"] { border-left-color: #c4552e; background: #fbeeea; color: #8a6a62; text-decoration: line-through; }
+.calb__more { font-size: 10px; color: #8a9791; padding-left: 4px; }
+
+.xcal__foot {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 6px 10px; border-top: 1px solid var(--line-soft);
+  background: #f7f8f7; border-radius: 0 0 9px 9px;
+  font-size: 10.5px; color: #6f7c75;
+}
+.calleg { display: inline-flex; align-items: center; gap: 4px; }
+.calleg i { width: 8px; height: 8px; border-radius: 2px; background: #c8cfcb; display: inline-block; }
+.calleg i[data-st="상담·가예약"] { background: #b9ad96; }
+.calleg i[data-st="계약금 입금"] { background: #57a37f; }
+.calleg i[data-st="완납"] { background: #1b4d3e; }
+.calleg i[data-st="여행완료"] { background: #7c8aa5; }
+.calleg i[data-st="취소"] { background: #c4552e; }
+.xcal__note { margin-left: auto; }
+.xcal__note b { color: #33413a; }
+
+/* ---------- 달력 날짜 상세 ---------- */
+.calmodal {
+  position: fixed; inset: 0; z-index: 120;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.calmodal[hidden] { display: none; }
+.calmodal__dim { position: absolute; inset: 0; background: rgba(16, 32, 25, .42); }
+.calmodal__card {
+  position: relative; width: min(560px, 100%); max-height: min(86vh, 780px);
+  background: #fff; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 24px 60px rgba(16, 32, 25, .3);
+  display: flex; flex-direction: column;
+}
+.calmodal__head {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 14px 16px 12px; border-bottom: 1px solid var(--line-soft);
+}
+.calmodal__head h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.calmodal__head p { font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
+.calmodal__x {
+  margin-left: auto; width: 28px; height: 28px; flex: 0 0 auto;
+  border: 0; border-radius: 8px; background: #f2f4f3; color: #6f7c75; font-size: 13px;
+}
+.calmodal__x:hover { background: #e8ecea; color: var(--green); }
+.calmodal__body {
+  padding: 10px 16px 6px; overflow: auto;
+  display: flex; flex-direction: column; gap: 9px;
+}
+.calmodal__foot {
+  display: flex; justify-content: flex-end;
+  padding: 10px 16px 14px; border-top: 1px solid var(--line-soft);
+}
+.caltm {
+  border: 1px solid #dfe4e1; border-left: 4px solid #c8cfcb;
+  border-radius: 10px; padding: 10px 12px; background: #fcfdfc;
+}
+.caltm[data-st="상담·가예약"] { border-left-color: #b9ad96; }
+.caltm[data-st="계약금 입금"] { border-left-color: #57a37f; }
+.caltm[data-st="완납"] { border-left-color: #1b4d3e; }
+.caltm[data-st="여행완료"] { border-left-color: #7c8aa5; }
+.caltm[data-st="취소"] { border-left-color: #c4552e; }
+.caltm__head { display: flex; align-items: center; gap: 8px; }
+.caltm__who { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
+.caltm__who strong { font-size: 15px; font-weight: 700; color: #1b4ea0; letter-spacing: -0.02em; }
+.caltm__st {
+  font-size: 10.5px; font-weight: 700; border-radius: 999px;
+  padding: 1px 7px; background: #eef1ef; color: #55645c; white-space: nowrap;
+}
+.caltm__st[data-st="상담·가예약"] { background: #f4efe4; color: #8a6f3f; }
+.caltm__st[data-st="계약금 입금"] { background: #e6f3ec; color: #2f7355; }
+.caltm__st[data-st="완납"] { background: #e2efe9; color: var(--green); }
+.caltm__st[data-st="여행완료"] { background: #eceff5; color: #5b6a85; }
+.caltm__st[data-st="취소"] { background: #fbeae4; color: #a6402f; }
+.caltm__dday { margin-left: auto; }
+.caltm__dl {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px; margin-top: 9px;
+}
+.caltm__dl > div { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; min-width: 0; }
+.caltm__dl dt { flex: 0 0 auto; font-size: 11px; color: #8a9791; min-width: 30px; }
+.caltm__dl dd { color: #2c3a33; min-width: 0; overflow-wrap: anywhere; }
+.caltm__dl dd b { font-weight: 700; }
+.caltm__dl .money dd { font-weight: 700; color: #a9631c; }
+.caltm__dl .wide { grid-column: 1 / -1; }
+.caltm__dl .wide dd { color: #4d5952; }
+.caltm__foot {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 9px; padding-top: 7px; border-top: 1px dashed #e6eae7;
+}
+.caltm__meta { font-size: 10.5px; color: #9aa5a0; }
+.caltm__foot .xbtn { margin-left: auto; padding: 3px 8px; font-size: 11px; }
+
+tr.is-flash td { animation: xflash 1.8s ease-out; }
+tr.is-flash th.xgutter { animation: xflash 1.8s ease-out; }
+@keyframes xflash { 0% { background: #fff4d8; } 100% { background: transparent; } }
+
 /* ---------- 반응형 ---------- */
 @media (max-width: 1080px) {
   .xsum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -355,4 +539,11 @@ tr.xblank:hover td { background: #f4faf6; color: #55705f; }
   .xsheet__scroll { max-height: none; }
   .xstatusbar { font-size: 10.5px; gap: 8px; }
   .xstatusbar .xkeys { display: none; }
+  .xcal__scroll { max-height: none; }
+  .xcal__grid { min-width: 680px; }
+  .calcell { min-height: 76px; }
+  .xcal__sum { width: 100%; }
+  .calmodal { padding: 10px; align-items: flex-end; }
+  .calmodal__card { max-height: 90vh; }
+  .caltm__dl { grid-template-columns: 1fr; }
 }
