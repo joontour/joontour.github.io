@@ -901,7 +901,7 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
     state.loading = true;
     if (!state.bookings.length) showBox('loadingBox');
     try {
-      var cols = 'status,total_amount,deposit_amount,balance_amount';
+      var cols = 'status,total_amount,extra_cost,deposit_amount,balance_amount';
       var res = await state.sb.from('bookings').select(cols);
       if (res.error && /JWT|token|401|expired/i.test(String(res.error.message || '') + ' ' + String(res.error.code || ''))) {
         try { await state.sb.auth.refreshSession(); } catch (e) {}
@@ -924,7 +924,7 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
     var live = rows.filter(function (r) { return r.status !== '취소'; });
     var total = 0, paid = 0, due = 0;
     live.forEach(function (r) {
-      var t = num(r.total_amount), p = num(r.deposit_amount) + num(r.balance_amount);
+      var t = num(r.total_amount) + num(r.extra_cost), p = num(r.deposit_amount) + num(r.balance_amount);
       total += t; paid += p; due += Math.max(0, t - p);
     });
     return { count: rows.length, liveCount: live.length, cancelCount: rows.length - live.length, total: total, paid: paid, due: due };

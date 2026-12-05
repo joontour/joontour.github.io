@@ -1,0 +1,358 @@
+/* =============================================================
+   준투어 — 엑셀형 예약관리 (admin.html 앱 화면 전용)
+   deep green #1b4d3e · 로그인/권한 화면은 admin.css 사용
+   ============================================================= */
+
+:root {
+  --green: #1b4d3e;
+  --green-deep: #14382d;
+  --green-mid: #2a6b57;
+  --ink: #24302a;
+  --ink-soft: #6f7a74;
+  --line: #dcdfe1;
+  --line-soft: #e9ebec;
+  --head: #f4f5f6;
+  --peach: #fbe2c8;
+  --peach-ink: #b9621a;
+  --blue: #dbe8f7;
+  --blue-ink: #1f4e79;
+  --calc: #f1f2f3;
+  --warm: #b98b46;
+}
+
+.x-body {
+  background: #eceeec;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ---------- 상단 앱바 ---------- */
+.xapp { min-height: 100vh; display: flex; flex-direction: column; }
+.xbar {
+  background: var(--green);
+  color: #f6f1e6;
+  border-bottom: 3px solid #0f2c23;
+  position: sticky; top: 0; z-index: 40;
+}
+.xbar__inner {
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 20px; height: 54px;
+}
+.xbar__mark {
+  width: 26px; height: 26px; border-radius: 7px;
+  background: #f3ead9; color: var(--green);
+  display: grid; place-items: center;
+  font-weight: 700; font-size: 14px; letter-spacing: 0;
+  flex: 0 0 auto;
+}
+.xbar__title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.xbar__title small {
+  display: block; font-size: 9px; font-weight: 500; letter-spacing: .14em;
+  color: rgba(247, 243, 236, .62); margin-top: 1px;
+}
+.xbar__spacer { flex: 1; }
+.xbar__user { font-size: 11.5px; color: rgba(247, 243, 236, .7); }
+.xbar__btn {
+  border: 1px solid rgba(247, 243, 236, .38); background: transparent;
+  color: #f7f3ec; border-radius: 7px; padding: 5px 11px; font-size: 12px;
+  text-decoration: none; white-space: nowrap;
+}
+.xbar__btn:hover { background: rgba(247, 243, 236, .12); }
+
+/* ---------- 페이지 ---------- */
+.xwrap { padding: 14px 16px 22px; flex: 1 1 auto; }
+.xhead {
+  display: flex; align-items: flex-end; gap: 14px; margin-bottom: 10px;
+}
+.xhead h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.03em; }
+.xhead h1 span {
+  font-size: 11px; font-weight: 500; color: var(--ink-soft);
+  border: 1px solid #cfd6d2; border-radius: 999px; padding: 2px 8px;
+  margin-left: 8px; vertical-align: 3px; background: #fff;
+}
+.xhead p { font-size: 11.5px; color: var(--ink-soft); margin-top: 3px; }
+.xhead__spacer { flex: 1; }
+
+/* ---------- 요약 바 ---------- */
+.xsum {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  margin-bottom: 10px;
+}
+.xsum__card {
+  background: #fff; border: 1px solid #d9dedb; border-radius: 9px;
+  padding: 9px 12px 10px; position: relative; overflow: hidden;
+}
+.xsum__card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--green); opacity: .85;
+}
+.xsum__card--due::before { background: var(--warm); }
+.xsum__card--soon::before { background: #c4552e; }
+.xsum__label { font-size: 10.5px; color: var(--ink-soft); letter-spacing: .01em; }
+.xsum__value {
+  font-size: 20px; font-weight: 700; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; margin-top: 1px;
+}
+.xsum__value small { font-size: 11px; font-weight: 500; color: var(--ink-soft); margin-left: 2px; }
+.xsum__sub { font-size: 10.5px; color: var(--ink-soft); margin-top: 2px; }
+.xsum__card--due .xsum__value { color: #a9631c; }
+.xsum__card--soon .xsum__value { color: #b2371f; }
+
+/* ---------- 툴바 ---------- */
+.xtool {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: #fff; border: 1px solid #d9dedb; border-bottom: none;
+  border-radius: 9px 9px 0 0; padding: 7px 9px;
+}
+.xtabs { display: flex; gap: 3px; flex-wrap: wrap; }
+.xtab {
+  border: 1px solid transparent; background: transparent; border-radius: 6px;
+  padding: 4px 9px; font-size: 12px; color: #4c5a53; white-space: nowrap;
+}
+.xtab b { font-weight: 700; margin-left: 4px; color: #8a9791; font-variant-numeric: tabular-nums; }
+.xtab.is-on {
+  background: #eaf1ed; border-color: #c4d6cd; color: var(--green); font-weight: 700;
+}
+.xtab.is-on b { color: var(--green-mid); }
+.xtool__spacer { flex: 1; }
+.xsave {
+  display: flex; align-items: center; gap: 5px; font-size: 11px; color: #55705f;
+  padding: 0 4px; white-space: nowrap;
+}
+.xsave i {
+  width: 6px; height: 6px; border-radius: 50%; background: #3f8f68; display: inline-block;
+}
+.xsave.is-saving i { background: #d09a3a; animation: xpulse 1s ease-in-out infinite; }
+.xsave.is-error { color: #a6402f; }
+.xsave.is-error i { background: #c4552e; }
+@keyframes xpulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+.xsearch { position: relative; }
+.xsearch input {
+  width: 190px; border: 1px solid #cfd6d2; border-radius: 6px;
+  padding: 5px 9px 5px 26px; font-size: 12px; background: #fcfdfc; outline: none;
+}
+.xsearch input:focus { border-color: var(--green); background: #fff; }
+.xsearch svg {
+  position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+  width: 12px; height: 12px; color: #93a09a;
+}
+
+.xbtn {
+  border-radius: 6px; border: 1px solid #cfd6d2; background: #fff;
+  padding: 5px 10px; font-size: 12px; white-space: nowrap; color: #33413a;
+}
+.xbtn:hover { border-color: #a9b6b0; background: #fafcfb; }
+.xbtn--primary {
+  background: var(--green); border-color: var(--green); color: #f7f3ec; font-weight: 500;
+}
+.xbtn--primary:hover { background: var(--green-deep); border-color: var(--green-deep); }
+
+/* ---------- 수식 입력줄 ---------- */
+.xformula {
+  display: flex; align-items: stretch; background: #fff;
+  border: 1px solid #d9dedb; border-bottom: none; font-size: 12px;
+}
+.xformula__ref {
+  width: 62px; display: grid; place-items: center; font-weight: 700;
+  color: #3d4b45; border-right: 1px solid var(--line-soft); background: #fafbfa;
+  font-variant-numeric: tabular-nums;
+}
+.xformula__fx {
+  width: 34px; display: grid; place-items: center; color: #7d8a84;
+  border-right: 1px solid var(--line-soft); font-style: italic; font-family: Georgia, serif;
+}
+.xformula__val {
+  padding: 5px 10px; color: #33413a; flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- 시트 ---------- */
+.xsheet {
+  background: #fff; border: 1px solid #d9dedb; border-radius: 0 0 9px 9px;
+  overflow: hidden; box-shadow: 0 8px 24px rgba(40, 55, 47, .07);
+}
+.xsheet__scroll {
+  overflow: auto;
+  max-height: calc(100vh - 268px);
+  min-height: 260px;
+}
+table.xgrid {
+  border-collapse: separate; border-spacing: 0;
+  width: 100%; min-width: 1560px; table-layout: fixed;
+}
+table.xgrid th, table.xgrid td {
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  padding: 0 7px; height: 34px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  vertical-align: middle;
+}
+table.xgrid th:last-child, table.xgrid td:last-child { border-right: none; }
+
+/* 열 문자 줄 (A~O) */
+tr.xletters th {
+  height: 15px; background: #fafbfa; color: #a3ada8;
+  font-size: 8.5px; font-weight: 500; letter-spacing: .06em; text-align: center;
+  border-bottom: 1px solid var(--line-soft);
+  position: sticky; top: 0; z-index: 5;
+}
+tr.xletters th.xgutter { background: #f4f5f4; }
+
+/* 머리글 */
+thead .xhead th {
+  height: 33px; background: var(--head); color: #2f3d36;
+  font-size: 12px; font-weight: 700; text-align: left; letter-spacing: -0.01em;
+  border-bottom: 1px solid #ccd2ce;
+  position: sticky; top: 15px; z-index: 4;
+}
+thead .xhead th.num { text-align: right; }
+thead .xhead th.ctr { text-align: center; }
+thead .xhead th .fx-dot {
+  font-size: 8px; color: #97a39d; font-weight: 500; margin-left: 3px;
+  border: 1px solid #c3ccc7; border-radius: 3px; padding: 0 2px; vertical-align: 2px;
+  font-style: italic; font-family: Georgia, serif;
+}
+thead .xhead th.xgutter { background: #eef0ee; width: 38px; }
+tbody th.xgutter {
+  background: #f6f7f6; color: #9aa5a0; font-size: 11px; font-weight: 500;
+  text-align: center; width: 38px; font-variant-numeric: tabular-nums;
+  border-right: 1px solid #dfe3e0;
+  position: sticky; left: 0; z-index: 2;
+}
+tr.xletters th.xgutter, thead .xhead th.xgutter { position: sticky; left: 0; z-index: 6; }
+
+tbody tr:hover td { background: #f8fbf9; }
+tbody tr:hover th.xgutter { background: #eff4f1; color: #55705f; }
+
+/* 셀 */
+table.xgrid td { font-size: 12.5px; color: #2c3a33; font-variant-numeric: tabular-nums; }
+td.xnum { text-align: right; }
+td.xpax { background: var(--peach); }
+td.xregion { background: var(--blue); }
+td.xleader .cellin { color: #1b4ea0; font-weight: 700; }
+td.xcalc { background: var(--calc); color: #5f6b66; text-align: right; }
+td.xcalc strong { font-weight: 700; color: #46524c; }
+td.xmemo { color: #4d5952; }
+td.xdday { text-align: center; }
+
+/* 셀 입력 */
+.cellin {
+  width: 100%; border: 0; background: transparent; outline: none;
+  font: inherit; color: inherit; padding: 0; margin: 0;
+  text-align: inherit; font-variant-numeric: inherit;
+  height: 32px;
+}
+td.xnum .cellin { text-align: right; }
+td.xdday .cellin { text-align: center; }
+.cellin::placeholder { color: #b6c0ba; }
+td:focus-within {
+  box-shadow: inset 0 0 0 2px var(--green);
+  background: #fff !important;
+  position: relative; z-index: 3;
+}
+td:focus-within .cellin { color: #1f2c25; }
+
+/* DDAY 배지 */
+.dday {
+  display: inline-block; min-width: 46px; text-align: center; border-radius: 999px;
+  padding: 1px 6px; font-size: 11px; font-weight: 700;
+}
+.dday--soon { background: #fbe4dc; color: #b23a1c; }
+.dday--near { background: #fdf0dd; color: #ad620e; }
+.dday--far  { background: #f0f2f1; color: #66736d; font-weight: 500; }
+.dday--done { background: #e9ecea; color: #8b958f; font-weight: 500; }
+.dday--none { background: #f4f5f4; color: #a3ada8; font-weight: 500; }
+
+/* 출발일 미정 구분선 */
+tr.xsplit td {
+  background: #f7f8f7; color: #8a958f; font-size: 11px; height: 24px;
+  padding: 0 10px; letter-spacing: .02em; border-bottom: 1px solid #e2e6e3;
+}
+
+/* 상태 색 띠 */
+tbody th.xgutter { border-left: 3px solid transparent; }
+tbody tr[data-st="상담·가예약"] th.xgutter { border-left-color: #b9ad96; }
+tbody tr[data-st="계약금 입금"] th.xgutter { border-left-color: #57a37f; }
+tbody tr[data-st="완납"] th.xgutter { border-left-color: #1b4d3e; }
+tbody tr[data-st="여행완료"] th.xgutter { border-left-color: #7c8aa5; }
+tbody tr[data-st="취소"] th.xgutter { border-left-color: #c4552e; }
+tbody tr[data-st="취소"] td { color: #9aa5a0; }
+tbody tr[data-st="취소"] td.xpax, tbody tr[data-st="취소"] td.xregion { background: #f4f5f4; }
+
+/* 행 메뉴 버튼 */
+td.xact { text-align: center; padding: 0; }
+.xact__btn {
+  border: 0; background: transparent; color: #aab4ae; font-size: 15px; line-height: 1;
+  padding: 6px 8px; border-radius: 5px;
+}
+.xact__btn:hover { background: #eef2ef; color: var(--green); }
+tr:hover .xact__btn { color: #6d7a74; }
+
+/* 빈 행 */
+tr.xblank td { color: #b6c0ba; font-size: 11.5px; }
+tr.xblank { cursor: pointer; }
+tr.xblank:hover td { background: #f4faf6; color: #55705f; }
+
+/* ---------- 상태바 ---------- */
+.xstatusbar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  background: #f7f8f7; border: 1px solid #d9dedb; border-top: none;
+  border-radius: 0 0 9px 9px; padding: 5px 12px;
+  font-size: 11px; color: #6f7c75;
+}
+.xstatusbar b { color: #33413a; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xstatusbar__spacer { flex: 1; }
+.xstatusbar kbd {
+  font-family: inherit; font-size: 10px; border: 1px solid #c8cfcb; border-bottom-width: 2px;
+  border-radius: 3px; padding: 0 4px; background: #fff; color: #556059;
+}
+
+/* ---------- 행 메뉴 ---------- */
+.xmenu {
+  position: fixed; z-index: 90; min-width: 176px;
+  background: #fff; border: 1px solid #d9dedb; border-radius: 9px;
+  box-shadow: 0 14px 34px rgba(30, 50, 40, .18);
+  padding: 5px; font-size: 12.5px;
+}
+.xmenu__title {
+  font-size: 10px; letter-spacing: .08em; color: #97a39d;
+  padding: 5px 8px 3px; text-transform: uppercase;
+}
+.xmenu button {
+  display: flex; width: 100%; align-items: center; gap: 7px;
+  border: 0; background: transparent; text-align: left;
+  padding: 6px 8px; border-radius: 5px; font-size: 12.5px; color: #2f3d36;
+}
+.xmenu button:hover { background: #f2f7f4; }
+.xmenu button.is-on { font-weight: 700; color: var(--green); }
+.xmenu button.is-on::after { content: '✓'; margin-left: auto; color: var(--green); }
+.xmenu__dot { width: 7px; height: 7px; border-radius: 50%; background: #c8cfcb; }
+.xmenu__dot[data-st="상담·가예약"] { background: #b9ad96; }
+.xmenu__dot[data-st="계약금 입금"] { background: #57a37f; }
+.xmenu__dot[data-st="완납"] { background: #1b4d3e; }
+.xmenu__dot[data-st="여행완료"] { background: #7c8aa5; }
+.xmenu__dot[data-st="취소"] { background: #c4552e; }
+.xmenu__sep { height: 1px; background: #eef0ee; margin: 4px 2px; }
+.xmenu .is-danger { color: #a6402f; }
+
+/* 빈 상태 */
+.xempty { padding: 46px 20px 50px; text-align: center; color: var(--ink-soft); }
+.xempty h3 { font-size: 14px; color: var(--ink); }
+.xempty p { font-size: 12px; margin-top: 6px; }
+
+/* ---------- 반응형 ---------- */
+@media (max-width: 1080px) {
+  .xsum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .xwrap { padding: 10px 10px 18px; }
+  .xbar__inner { padding: 0 12px; height: 50px; }
+  .xbar__user { display: none; }
+  .xhead h1 { font-size: 16px; }
+  .xsum__value { font-size: 16px; }
+  .xsearch input { width: 140px; }
+  .xsheet__scroll { max-height: none; }
+  .xstatusbar { font-size: 10.5px; gap: 8px; }
+  .xstatusbar .xkeys { display: none; }
+}

@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>준투어 관리자 — 예약·입금</title>
+<title>준투어 관리자 — 예약관리</title>
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="googlebot" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1b4d3e">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/admin.css?v=20261202a">
+<link rel="stylesheet" href="css/admin.css?v=20261205a">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261205a">
 </head>
 <body>
 
@@ -26,7 +27,7 @@
     </div>
 
     <h1 class="gate__title" id="authTitle">관리자 로그인</h1>
-    <p class="gate__desc" id="authDesc">예약·입금 관리는 관리자 계정으로만 열립니다.</p>
+    <p class="gate__desc" id="authDesc">예약 관리는 관리자 계정으로만 열립니다.</p>
 
     <div class="gate__body">
       <form id="loginForm" autocomplete="on">
@@ -132,189 +133,136 @@
 </div>
 
 <!-- ================= 관리자 화면 ================= -->
-<div class="app" id="viewApp" hidden>
-  <header class="topbar">
-    <div class="topbar__inner">
-      <span class="topbar__mark" aria-hidden="true">J</span>
-      <span class="topbar__title">예약·입금 관리<small>JOON TOUR</small></span>
-      <span class="topbar__spacer"></span>
-      <span class="topbar__user" id="appUser"></span>
-      <button class="btn btn--outline" id="logoutBtn" type="button">로그아웃</button>
+<div class="xapp x-body" id="viewApp" hidden>
+  <header class="xbar">
+    <div class="xbar__inner">
+      <span class="xbar__mark" aria-hidden="true">J</span>
+      <span class="xbar__title">예약 관리<small>JOON TOUR ADMIN</small></span>
+      <span class="xbar__spacer"></span>
+      <a class="xbar__btn" href="https://joontour.com/hq.html" title="비서실 HQ">비서실</a>
+      <span class="xbar__user" id="appUser"></span>
+      <button class="xbar__btn" id="logoutBtn" type="button">로그아웃</button>
     </div>
   </header>
 
-  <main class="wrap">
-    <div class="page-head">
+  <main class="xwrap">
+    <div class="xhead">
       <div>
-        <h1>예약 · 입금</h1>
-        <p id="listNote">출발일 기준으로 정리됩니다.</p>
-      </div>
-      <div class="page-head__actions">
-        <button class="btn btn--ghost" id="csvBtn" type="button">엑셀(CSV) 저장</button>
-        <button class="btn btn--primary" id="newBtn" type="button">+ 새 예약</button>
+        <h1>예약 관리 <span>엑셀형</span></h1>
+        <p>출발일 기준 오름차순 · 셀을 눌러 바로 입력하면 자동 저장됩니다.</p>
       </div>
     </div>
 
-    <section class="summary" aria-label="합계 요약">
-      <div class="sum-card">
-        <div class="sum-card__label">총 예약</div>
-        <div class="sum-card__value" id="sumCount">0<small>건</small></div>
-        <div class="sum-card__sub" id="sumCountSub">전체</div>
+    <section class="xsum" aria-label="합계 요약">
+      <div class="xsum__card">
+        <div class="xsum__label">총 예약 · 인원</div>
+        <div class="xsum__value" id="sumCount">0<small>건</small></div>
+        <div class="xsum__sub" id="sumCountSub">전체 0건 중 표시 0건</div>
       </div>
-      <div class="sum-card">
-        <div class="sum-card__label">총 계약금액</div>
-        <div class="sum-card__value" id="sumTotal">0<small>원</small></div>
-        <div class="sum-card__sub" id="sumPax">여행 인원 0명</div>
+      <div class="xsum__card">
+        <div class="xsum__label">총 매출 (전체 여행요금)</div>
+        <div class="xsum__value" id="sumTotal">0<small>원</small></div>
+        <div class="xsum__sub" id="sumExtra">추가비용 0원 별도</div>
       </div>
-      <div class="sum-card sum-card--paid">
-        <div class="sum-card__label">입금 합계 (계약금+잔금)</div>
-        <div class="sum-card__value" id="sumPaid">0<small>원</small></div>
-        <div class="sum-card__sub" id="sumPaidSub">계약금 0 · 잔금 0</div>
+      <div class="xsum__card xsum__card--due">
+        <div class="xsum__label">총 미수 잔금</div>
+        <div class="xsum__value" id="sumDue">0<small>원</small></div>
+        <div class="xsum__sub" id="sumDueSub">미수 없음</div>
       </div>
-      <div class="sum-card sum-card--due is-zero" id="dueCard">
-        <div class="sum-card__label">미수금 (잔금)</div>
-        <div class="sum-card__value" id="sumDue">0<small>원</small></div>
-        <div class="sum-card__sub" id="sumDueSub">미수금 없음</div>
-      </div>
-    </section>
-
-    <section class="toolbar" aria-label="검색과 필터">
-      <div class="tabs" id="statusTabs" role="tablist" aria-label="진행 상태"></div>
-      <div class="toolbar__right">
-        <select class="select" id="monthFilter" aria-label="출발 월"></select>
-        <div class="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input class="input" id="searchInput" type="search" placeholder="고객명 · 연락처 · 골프장 · 메모" aria-label="검색어">
-        </div>
+      <div class="xsum__card xsum__card--soon">
+        <div class="xsum__label">출발 임박 (D-15 이내)</div>
+        <div class="xsum__value" id="sumSoon">0<small>건</small></div>
+        <div class="xsum__sub" id="sumSoonSub">예정된 출발 없음</div>
       </div>
     </section>
 
-    <section class="table-card">
-      <div class="table-scroll" id="tableWrap">
-        <table class="bookings">
+    <section class="xtool" aria-label="검색과 필터">
+      <div class="xtabs" id="statusTabs" role="tablist" aria-label="진행 상태"></div>
+      <span class="xtool__spacer"></span>
+      <span class="xsave" id="saveState"><i></i><span id="saveStateText">저장됨</span></span>
+      <div class="xsearch">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="searchInput" type="search" placeholder="대표자 · 지역 · 메모 검색" aria-label="검색어">
+      </div>
+      <button class="xbtn" id="csvBtn" type="button">엑셀(CSV) 저장</button>
+      <button class="xbtn xbtn--primary" id="newBtn" type="button">+ 행 추가</button>
+    </section>
+
+    <div class="xformula">
+      <span class="xformula__ref" id="cellRef">A1</span>
+      <span class="xformula__fx">fx</span>
+      <span class="xformula__val" id="cellVal">셀을 누르면 내용이 여기에 보입니다.</span>
+    </div>
+
+    <section class="xsheet">
+      <div class="xsheet__scroll" id="sheetScroll">
+        <table class="xgrid" id="grid">
+          <colgroup>
+            <col style="width:38px">
+            <col style="width:84px">
+            <col style="width:90px">
+            <col style="width:104px">
+            <col style="width:92px">
+            <col style="width:80px">
+            <col style="width:48px">
+            <col style="width:70px">
+            <col style="width:96px">
+            <col style="width:100px">
+            <col style="width:108px">
+            <col style="width:84px">
+            <col style="width:88px">
+            <col style="width:98px">
+            <col style="width:78px">
+            <col style="width:240px">
+            <col style="width:40px">
+          </colgroup>
           <thead>
-            <tr>
-              <th style="width:96px">출발일</th>
-              <th style="width:118px">상태</th>
-              <th style="width:104px">고객명</th>
-              <th style="width:124px">연락처</th>
-              <th>골프장 / 지역</th>
-              <th style="width:52px">인원</th>
-              <th style="width:112px" class="num">총 금액</th>
-              <th style="width:112px" class="num">입금</th>
-              <th style="width:112px" class="num">미수금</th>
-              <th style="width:190px">메모</th>
-              <th style="width:96px"></th>
+            <tr class="xletters">
+              <th class="xgutter"></th>
+              <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
+              <th>H</th><th>I</th><th>J</th><th>K</th><th>L</th><th>M</th><th>N</th><th>O</th>
+              <th></th>
+            </tr>
+            <tr class="xhead">
+              <th class="xgutter">#</th>
+              <th>예약일</th>
+              <th>출발일</th>
+              <th>일정(몇박며칠)</th>
+              <th>여행사</th>
+              <th>대표자</th>
+              <th class="ctr">인원</th>
+              <th>지역</th>
+              <th>랜드</th>
+              <th class="num">1인 여행요금</th>
+              <th class="num">전체 여행요금 <span class="fx-dot">fx</span></th>
+              <th class="num">추가비용</th>
+              <th class="num">예약금</th>
+              <th class="num">잔금 <span class="fx-dot">fx</span></th>
+              <th class="ctr">DDAY <span class="fx-dot">fx</span></th>
+              <th>메모</th>
+              <th><span class="visually-hidden"></span></th>
             </tr>
           </thead>
-          <tbody id="tableBody"></tbody>
+          <tbody id="rows"></tbody>
         </table>
       </div>
-      <div class="cards" id="cardList"></div>
-      <div id="emptyBox"></div>
     </section>
+
+    <div class="xstatusbar">
+      <span id="stRows">행 <b>0</b>건</span>
+      <span id="stPax">인원 합계 <b>0</b>명</span>
+      <span id="stTotal">전체 여행요금 합계 <b>0</b>원</span>
+      <span id="stDue">미수 잔금 <b>0</b>원</span>
+      <span class="xstatusbar__spacer"></span>
+      <span class="xkeys"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Esc</kbd> 입력 취소</span>
+    </div>
   </main>
 </div>
 
-<!-- ================= 예약 입력/수정 모달 ================= -->
-<div class="modal" id="modal" hidden>
-  <div class="modal__backdrop" data-close="1"></div>
-  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal__head">
-      <h2 id="modalTitle">새 예약</h2>
-      <button class="modal__close" type="button" id="modalClose" aria-label="닫기">✕</button>
-    </div>
-    <form class="modal__body" id="bookingForm">
-      <div class="form-grid">
-        <div class="field">
-          <label for="fStatus">예약 상태</label>
-          <select class="select" id="fStatus">
-            <option value="상담·가예약">상담·가예약</option>
-            <option value="계약금 입금">계약금 입금</option>
-            <option value="완납">완납</option>
-            <option value="여행완료">여행완료</option>
-            <option value="취소">취소</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="fName">고객명 <span style="color:#a6402f">*</span></label>
-          <input class="input" id="fName" type="text" maxlength="60" required placeholder="예) 김준투">
-        </div>
-        <div class="field">
-          <label for="fPhone">연락처</label>
-          <input class="input" id="fPhone" type="tel" maxlength="40" inputmode="tel" placeholder="010-0000-0000">
-        </div>
-        <div class="field">
-          <label for="fPax">인원 (명)</label>
-          <input class="input" id="fPax" type="number" min="1" max="200" step="1" placeholder="4">
-        </div>
-        <div class="field">
-          <label for="fDepart">출발일</label>
-          <input class="input" id="fDepart" type="date">
-        </div>
-        <div class="field">
-          <label for="fReturn">귀국일</label>
-          <input class="input" id="fReturn" type="date">
-        </div>
-        <div class="field span-2">
-          <label for="fCourse">골프장 / 지역</label>
-          <input class="input" id="fCourse" type="text" maxlength="120" placeholder="예) 태국 방콕 · 나라이힐CC">
-        </div>
-      </div>
-
-      <div class="form-section">금액 · 입금</div>
-      <div class="form-grid">
-        <div class="field">
-          <label for="fTotal">총 금액 (원)</label>
-          <input class="input js-money" id="fTotal" type="text" inputmode="numeric" placeholder="0">
-        </div>
-        <div class="field">
-          <label for="fDepositor">입금자명</label>
-          <input class="input" id="fDepositor" type="text" maxlength="60" placeholder="실제 입금자 이름">
-        </div>
-        <div class="field">
-          <label for="fDeposit">계약금 입금액 (원)</label>
-          <input class="input js-money" id="fDeposit" type="text" inputmode="numeric" placeholder="0">
-        </div>
-        <div class="field">
-          <label for="fDepositDate">계약금 입금일</label>
-          <input class="input" id="fDepositDate" type="date">
-        </div>
-        <div class="field">
-          <label for="fBalance">잔금 입금액 (원)</label>
-          <input class="input js-money" id="fBalance" type="text" inputmode="numeric" placeholder="0">
-        </div>
-        <div class="field">
-          <label for="fBalanceDate">잔금 입금일</label>
-          <input class="input" id="fBalanceDate" type="date">
-        </div>
-      </div>
-
-      <div class="due-box" id="dueBox">
-        <span>미수금</span>
-        <strong id="dueValue">0원</strong>
-        <span id="dueHint">총 금액 − (계약금 + 잔금)</span>
-      </div>
-
-      <div class="form-section">메모</div>
-      <div class="field">
-        <label for="fMemo">항공 · 숙소 · 특이사항</label>
-        <textarea class="textarea" id="fMemo" maxlength="4000" placeholder="예) 대한항공 12/20 KE651 08:55 / 센타라 그랜드 3박 / 2인 1카트 요청"></textarea>
-      </div>
-
-      <div class="modal__foot">
-        <button class="btn btn--danger btn--sm" id="deleteBtn" type="button" hidden>삭제</button>
-        <span class="spacer"></span>
-        <button class="btn btn--ghost" id="cancelBtn" type="button">취소</button>
-        <button class="btn btn--primary" id="saveBtn" type="submit">저장</button>
-      </div>
-    </form>
-  </div>
-</div>
-
+<div class="xmenu" id="rowMenu" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261202a"></script>
+<script src="js/admin.js?v=20261205a"></script>
 </body>
 </html>

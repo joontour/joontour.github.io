@@ -1,9 +1,10 @@
 /* =============================================================
-   준투어 — 내부 예약·입금 관리 (admin.html)
+   준투어 — 엑셀형 예약관리 (admin.html)
    -------------------------------------------------------------
-   ▶ 데이터 : Supabase (joontour-board 프로젝트 · public.bookings)
-   ▶ 권한  : site_admins 에 등록된 관리자 이메일만 읽기/쓰기 (RLS 로 서버에서 차단)
-   ▶ 공개 메뉴에는 이 페이지 링크를 넣지 않습니다. robots.txt 에서도 막습니다.
+   ▶ 데이터 : Supabase (joontour-board · public.bookings)
+   ▶ 권한  : site_admins 에 등록된 관리자 이메일만 읽기/쓰기 (RLS)
+   ▶ 셀 클릭 → 바로 입력 → Enter/Tab/포커스 아웃 시 자동 저장
+   ▶ 계산 : 전체 여행요금 = 1인 × 인원 / 잔금 = 전체 + 추가비용 − 예약금
    ============================================================= */
 (function () {
   'use strict';
@@ -11,17 +12,10 @@
   const SUPABASE_URL = 'https://lexomgfpawzxqoqbzrfp.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxleG9tZ2ZwYXd6eHFvcWJ6cmZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzk0NzYsImV4cCI6MjExMTcxNTQ3Nn0.bL-TJprbdzyIMvLMdZytcjaNebX-q2AG_EHWj4T-m6c';
 
-  const STATUSES = [
-    { key: '상담·가예약', cls: 'st-consult' },
-    { key: '계약금 입금', cls: 'st-deposit' },
-    { key: '완납', cls: 'st-paid' },
-    { key: '여행완료', cls: 'st-done' },
-    { key: '취소', cls: 'st-cancel' }
-  ];
-  const STATUS_CLS = STATUSES.reduce(function (m, s) { m[s.key] = s.cls; return m; }, {});
+  const STATUSES = ['상담·가예약', '계약금 입금', '완납', '여행완료', '취소'];
 
-  const $ = function (sel) { return document.querySelector(sel); };
-  const $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  const $ = function (s) { return document.querySelector(s); };
+  const $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
   const state = {
     sb: null,
@@ -29,11 +23,10 @@
     isAdmin: false,
     rows: [],
     status: 'all',
-    month: 'all',
     q: '',
-    editing: null,
-    busy: false,
-    authMode: 'login'
+    authMode: 'login',
+    menuId: null,
+    adding: false
   };
 
   /* ---------------- 공통 유틸 ---------------- */
@@ -42,23 +35,67 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  function num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
+  function num(v) { const n = Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')); return isFinite(n) ? n : 0; }
+  function digits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
   function won(v) { return num(v).toLocaleString('ko-KR'); }
   function pad(n) { return String(n).padStart(2, '0'); }
-  function fmtDate(v) {
-    if (!v) return '';
-    const parts = String(v).split('-');
-    if (parts.length < 3) return v;
-    return parts[0] + '.' + parts[1] + '.' + parts[2];
+
+  function todayKST() {
+    // en-CA → YYYY-MM-DD
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   }
-  function monthOf(v) { return v ? String(v).slice(0, 7) : ''; }
-  function monthLabel(m) {
-    const p = m.split('-');
-    return p[0] + '년 ' + Number(p[1]) + '월';
+  function nowHM() {
+    const d = new Date();
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
-  function paidOf(r) { return num(r.deposit_amount) + num(r.balance_amount); }
-  function dueOf(r) { return Math.max(0, num(r.total_amount) - paidOf(r)); }
-  function digits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+  function daysFromToday(iso) {
+    if (!iso) return null;
+    const t = todayKST();
+    const a = Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
+    const b = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+    if (!isFinite(a) || !isFinite(b)) return null;
+    return Math.round((b - a) / 86400000);
+  }
+
+  /* 날짜 입력 해석: 261225 / 2026-12-25 / 26-12-25 / 26.12.25 / 12/25 / 12월 25일
+     → 'YYYY-MM-DD' · 빈값은 null · 못 알아보면 undefined */
+  function parseDateInput(raw) {
+    let s = String(raw == null ? '' : raw).trim();
+    if (!s) return null;
+    s = s.replace(/\s+/g, '');
+    let y = 0, mo = 0, d = 0, m;
+    if (/^\d{8}$/.test(s)) {
+      y = +s.slice(0, 4); mo = +s.slice(4, 6); d = +s.slice(6, 8);
+    } else if (/^\d{6}$/.test(s)) {
+      y = 2000 + (+s.slice(0, 2)); mo = +s.slice(2, 4); d = +s.slice(4, 6);
+    } else if ((m = s.match(/^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\.?$/))) {
+      y = +m[1]; mo = +m[2]; d = +m[3];
+    } else if ((m = s.match(/^(\d{2})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\.?$/))) {
+      y = 2000 + (+m[1]); mo = +m[2]; d = +m[3];
+    } else if ((m = s.match(/^(\d{1,2})[.\-\/](\d{1,2})\.?$/))) {
+      y = +todayKST().slice(0, 4); mo = +m[1]; d = +m[2];
+    } else if ((m = s.match(/^(\d{1,2})월(\d{1,2})일?$/))) {
+      y = +todayKST().slice(0, 4); mo = +m[1]; d = +m[2];
+    } else {
+      return undefined;
+    }
+    if (!(mo >= 1 && mo <= 12) || !(d >= 1 && d <= 31)) return undefined;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return undefined;
+    if (y < 1990 || y > 2100) return undefined;
+    return y + '-' + pad(mo) + '-' + pad(d);
+  }
+
+  function fmtCellDate(iso) {
+    if (!iso) return '';
+    const p = String(iso).split('-');
+    if (p.length < 3) return iso;
+    return p[0].slice(2) + '.' + p[1] + '.' + p[2];
+  }
+  function fmtLongDate(iso) {
+    if (!iso) return '';
+    return iso.slice(0, 4) + '.' + iso.slice(5, 7) + '.' + iso.slice(8, 10);
+  }
 
   let toastTimer = null;
   function toast(msg, isError) {
@@ -76,7 +113,6 @@
     $('#viewReset').hidden = name !== 'reset';
     $('#viewDenied').hidden = name !== 'denied';
     $('#viewApp').hidden = name !== 'app';
-    if (name !== 'app') { $('#modal').hidden = true; }
     window.scrollTo(0, 0);
   }
 
@@ -101,7 +137,7 @@
       ? '관리자로 등록된 이메일로만 계정을 만들 수 있습니다.'
       : isRecover
         ? '가입한 이메일로 재설정 링크를 보내 드립니다.'
-        : '예약·입금 관리는 관리자 계정으로만 열립니다.';
+        : '예약 관리는 관리자 계정으로만 열립니다.';
     $('#authSwitch').hidden = isRecover;
     $('#recoverSwitch').hidden = !isLogin;
     $('#switchText').textContent = isSignup ? '이미 계정이 있으신가요?' : '처음이신가요?';
@@ -173,305 +209,518 @@
   }
 
   /* ---------------- 데이터 ---------------- */
-  async function loadBookings() {
-    const tbody = $('#tableBody');
-    tbody.innerHTML = '<tr><td colspan="11" class="loading">예약을 불러오는 중…</td></tr>';
-    $('#cardList').innerHTML = '<div class="loading">예약을 불러오는 중…</div>';
-    $('#emptyBox').innerHTML = '';
+  function normalizeRow(r) {
+    const leader = r.leader_name
+      ? r.leader_name
+      : (r.customer_name && r.customer_name !== '미입력' ? r.customer_name : '');
+    return {
+      id: r.id,
+      status: r.status || '상담·가예약',
+      reserved_at: r.reserved_at || (r.created_at ? String(r.created_at).slice(0, 10) : null),
+      depart_date: r.depart_date || null,
+      itinerary: r.itinerary || '',
+      agency: r.agency || '',
+      leader: leader,
+      pax: r.pax == null ? null : Number(r.pax),
+      region: r.region || r.course || '',
+      land: r.land_company || '',
+      price: Number(r.price_per_person || 0),
+      extra: Number(r.extra_cost || 0),
+      deposit: Number(r.deposit_amount || 0),
+      legacyTotal: Number(r.total_amount || 0),
+      memo: r.memo || '',
+      created_at: r.created_at || ''
+    };
+  }
 
-    const res = await state.sb.from('bookings').select('*').order('created_at', { ascending: false });
+  function effPax(row) {
+    if (row.pax && row.pax > 0) return row.pax;
+    return 1;
+  }
+  function totalOf(row) {
+    if (row.price > 0) return row.price * effPax(row);
+    return row.legacyTotal || 0;
+  }
+  function extraOf(row) { return row.extra || 0; }
+  function dueOf(row) { return Math.max(0, totalOf(row) + extraOf(row) - (row.deposit || 0)); }
+  function ddayOf(row) { return daysFromToday(row.depart_date); }
+
+  function sortRows() {
+    state.rows.sort(function (a, b) {
+      const ad = a.depart_date || '';
+      const bd = b.depart_date || '';
+      if (ad && bd && ad !== bd) return ad < bd ? -1 : 1;
+      if (ad && !bd) return -1;
+      if (!ad && bd) return 1;
+      return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+    });
+  }
+
+  async function loadBookings() {
+    const tbody = $('#rows');
+    tbody.innerHTML = '<tr><td colspan="17" style="text-align:center;color:#6f7a74;padding:34px">예약을 불러오는 중…</td></tr>';
+    const res = await state.sb.from('bookings').select('*');
     if (res.error) {
       tbody.innerHTML = '';
-      $('#cardList').innerHTML = '';
-      $('#emptyBox').innerHTML = '<div class="empty"><div class="empty__mark">!</div><h3>예약을 불러오지 못했습니다</h3><p>' + esc(res.error.message) + '</p></div>';
+      $('#rows').innerHTML = '<tr><td colspan="17" style="text-align:center;color:#a6402f;padding:34px">예약을 불러오지 못했습니다 · ' + esc(res.error.message) + '</td></tr>';
       toast('목록을 불러오지 못했습니다', true);
       return;
     }
-    state.rows = (res.data || []).slice().sort(function (a, b) {
-      const ad = a.depart_date || '';
-      const bd = b.depart_date || '';
-      if (ad && bd && ad !== bd) return ad < bd ? 1 : -1;
-      if (ad && !bd) return -1;
-      if (!ad && bd) return 1;
-      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
-    });
-    renderMonthOptions();
+    state.rows = (res.data || []).map(normalizeRow);
+    sortRows();
     render();
+    markSaved();
   }
 
-  function scopedByMonthAndQuery() {
+  /* ---------------- 필터·검색 ---------------- */
+  function passesSearch(r) {
     const q = state.q.trim().toLowerCase();
-    return state.rows.filter(function (r) {
-      if (state.month !== 'all' && monthOf(r.depart_date) !== state.month) return false;
-      if (!q) return true;
-      const hay = [
-        r.customer_name, r.phone, r.course, r.memo, r.depositor, r.status
-      ].join(' ').toLowerCase();
-      return hay.indexOf(q) >= 0;
-    });
+    if (!q) return true;
+    const hay = [r.leader, r.region, r.land, r.agency, r.memo, r.itinerary, r.status].join(' ').toLowerCase();
+    return hay.indexOf(q) >= 0;
   }
 
-  function visibleRows() {
-    const base = scopedByMonthAndQuery();
-    if (state.status === 'all') return base;
-    return base.filter(function (r) { return r.status === state.status; });
+  function matchesTab(r, tab) {
+    const d = ddayOf(r);
+    const closed = r.status === '여행완료' || r.status === '취소';
+    if (tab === 'all') return true;
+    if (tab === 'upcoming') return !closed && (d === null || d >= 0);
+    if (tab === 'soon') return d !== null && d >= 0 && d <= 15 && r.status !== '취소';
+    if (tab === 'done') return closed || (d !== null && d < 0);
+    return true;
   }
 
-  function renderMonthOptions() {
-    const sel = $('#monthFilter');
-    const months = {};
-    state.rows.forEach(function (r) { const m = monthOf(r.depart_date); if (m) months[m] = true; });
-    const list = Object.keys(months).sort().reverse();
-    if (state.month !== 'all' && list.indexOf(state.month) < 0) state.month = 'all';
-    let html = '<option value="all">전체 월</option>';
-    list.forEach(function (m) {
-      html += '<option value="' + m + '"' + (state.month === m ? ' selected' : '') + '>' + monthLabel(m) + '</option>';
-    });
-    sel.innerHTML = html;
-  }
+  function baseRows() { return state.rows.filter(passesSearch); }
+  function visibleRows() { return baseRows().filter(function (r) { return matchesTab(r, state.status); }); }
 
+  /* ---------------- 렌더 ---------------- */
   function render() {
     renderTabs();
-    const base = scopedByMonthAndQuery();
-    const rows = visibleRows();
+    const base = baseRows();
+    const rows = base.filter(function (r) { return matchesTab(r, state.status); });
     renderSummary(rows, base.length);
-    renderList(rows);
+    renderSheet(rows);
+    renderStatusbar(rows);
   }
 
   function renderTabs() {
-    const base = scopedByMonthAndQuery();
-    const counts = { all: base.length };
-    STATUSES.forEach(function (s) { counts[s.key] = 0; });
-    base.forEach(function (r) { if (counts[r.status] != null) counts[r.status] += 1; });
-
-    let html = '<button class="tab' + (state.status === 'all' ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (state.status === 'all') + '" data-status="all">전체<span class="tab__n">' + counts.all + '</span></button>';
-    STATUSES.forEach(function (s) {
-      html += '<button class="tab' + (state.status === s.key ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (state.status === s.key) + '" data-status="' + esc(s.key) + '">' + esc(s.key) + '<span class="tab__n">' + counts[s.key] + '</span></button>';
+    const base = baseRows();
+    const tabs = [
+      { key: 'all', label: '전체' },
+      { key: 'upcoming', label: '출발 예정' },
+      { key: 'soon', label: 'D-15 이내' },
+      { key: 'done', label: '완료' }
+    ];
+    let html = '';
+    tabs.forEach(function (t) {
+      const n = base.filter(function (r) { return matchesTab(r, t.key); }).length;
+      html += '<button class="xtab' + (state.status === t.key ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (state.status === t.key) + '" data-tab="' + t.key + '">' + t.label + ' <b>' + n + '</b></button>';
     });
     $('#statusTabs').innerHTML = html;
   }
 
   function renderSummary(rows, baseCount) {
-    let total = 0, paid = 0, due = 0, deposit = 0, balance = 0, pax = 0;
+    let paxSum = 0, total = 0, extra = 0, due = 0, dueCount = 0, paidCount = 0, soon = 0, nearest = null;
+    const today = todayKST();
     rows.forEach(function (r) {
-      total += num(r.total_amount);
-      deposit += num(r.deposit_amount);
-      balance += num(r.balance_amount);
-      paid += paidOf(r);
-      due += dueOf(r);
-      pax += num(r.pax);
+      paxSum += (r.pax || 0);
+      total += totalOf(r);
+      extra += extraOf(r);
+      const d = dueOf(r);
+      due += d;
+      if (d > 0) dueCount += 1; else paidCount += 1;
+      const dd = ddayOf(r);
+      if (dd !== null && dd >= 0 && dd <= 15 && r.status !== '취소') {
+        soon += 1;
+        if (nearest === null || dd < nearest.dd) nearest = { dd: dd, date: r.depart_date };
+      }
     });
 
-    $('#sumCount').innerHTML = rows.length + '<small>건</small>';
-    const scopeLabel = state.status === 'all' ? '전체' : state.status;
-    $('#sumCountSub').textContent = scopeLabel + (state.month === 'all' ? ' · 전체 월' : ' · ' + monthLabel(state.month)) + (state.q.trim() ? ' · 검색 적용' : '');
+    $('#sumCount').innerHTML = rows.length + '<small>건</small> <span style="font-size:13px;color:#8a9791;font-weight:500">/</span> ' + paxSum + '<small>명</small>';
+    $('#sumCountSub').textContent = '전체 ' + baseCount + '건 중 표시 ' + rows.length + '건';
     $('#sumTotal').innerHTML = won(total) + '<small>원</small>';
-    $('#sumPax').textContent = '여행 인원 ' + pax + '명';
-    $('#sumPaid').innerHTML = won(paid) + '<small>원</small>';
-    $('#sumPaidSub').textContent = '계약금 ' + won(deposit) + ' · 잔금 ' + won(balance);
+    $('#sumExtra').textContent = extra > 0 ? '추가비용 ' + won(extra) + '원 별도' : '추가비용 없음';
     $('#sumDue').innerHTML = won(due) + '<small>원</small>';
-    $('#dueCard').classList.toggle('is-zero', due <= 0);
-    $('#sumDueSub').textContent = due > 0 ? rows.filter(function (r) { return dueOf(r) > 0; }).length + '건 미수' : '미수금 없음';
-
-    $('#listNote').textContent = baseCount + '건 중 ' + rows.length + '건 표시 · 출발일 기준 정리';
+    $('#sumDueSub').textContent = due > 0 ? dueCount + '건 미수 · 완납 ' + paidCount + '건' : '미수 없음';
+    $('#sumSoon').innerHTML = soon + '<small>건</small>';
+    $('#sumSoonSub').textContent = nearest
+      ? '가장 빠른 출발 D-' + nearest.dd + ' · ' + nearest.date.slice(5, 7) + '/' + nearest.date.slice(8, 10)
+      : (today ? '예정된 출발 없음' : '');
   }
 
-  function statusSelect(r) {
-    let html = '<select class="status-select ' + (STATUS_CLS[r.status] || '') + '" data-id="' + esc(r.id) + '" aria-label="' + esc(r.customer_name) + ' 상태 변경">';
-    STATUSES.forEach(function (s) {
-      html += '<option value="' + esc(s.key) + '"' + (r.status === s.key ? ' selected' : '') + '>' + esc(s.key) + '</option>';
-    });
-    html += '</select>';
-    return html;
+  function renderStatusbar(rows) {
+    let pax = 0, total = 0, due = 0;
+    rows.forEach(function (r) { pax += (r.pax || 0); total += totalOf(r); due += dueOf(r); });
+    $('#stRows').innerHTML = '행 <b>' + rows.length + '</b>건';
+    $('#stPax').innerHTML = '인원 합계 <b>' + pax + '</b>명';
+    $('#stTotal').innerHTML = '전체 여행요금 합계 <b>' + won(total) + '</b>원';
+    $('#stDue').innerHTML = '미수 잔금 <b>' + won(due) + '</b>원';
   }
 
-  function renderList(rows) {
-    const tbody = $('#tableBody');
-    const cards = $('#cardList');
-    const empty = $('#emptyBox');
+  function ddayBadge(row) {
+    const d = ddayOf(row);
+    if (d === null) return '<span class="dday dday--none">미정</span>';
+    if (d < 0) return '<span class="dday dday--done">D+' + Math.abs(d) + '</span>';
+    if (d === 0) return '<span class="dday dday--soon">D-DAY</span>';
+    const cls = d <= 7 ? 'dday--soon' : (d <= 15 ? 'dday--near' : 'dday--far');
+    return '<span class="dday ' + cls + '">D-' + d + '</span>';
+  }
 
+  const COL_META = {
+    reserved_at: { letter: 'A' },
+    depart_date: { letter: 'B' },
+    itinerary: { letter: 'C' },
+    agency: { letter: 'D' },
+    leader: { letter: 'E' },
+    pax: { letter: 'F' },
+    region: { letter: 'G' },
+    land: { letter: 'H' },
+    price: { letter: 'I' },
+    total_amount: { letter: 'J' },
+    extra: { letter: 'K' },
+    deposit: { letter: 'L' },
+    due_amount: { letter: 'M' },
+    dday: { letter: 'N' },
+    memo: { letter: 'O' }
+  };
+
+  function inputCell(col, value, opts) {
+    const o = opts || {};
+    return '<td class="' + (o.td || '') + '">' +
+      '<input class="cellin" data-col="' + col + '" type="text" autocomplete="off" spellcheck="false"' +
+      (o.inputmode ? ' inputmode="' + o.inputmode + '"' : '') +
+      (o.maxlength ? ' maxlength="' + o.maxlength + '"' : '') +
+      ' value="' + esc(value) + '"' +
+      (o.title ? ' title="' + esc(o.title) + '"' : '') +
+      ' aria-label="' + esc(o.label || col) + '">' +
+      '</td>';
+  }
+
+  function renderSheet(rows) {
+    const tbody = $('#rows');
     if (!rows.length) {
-      tbody.innerHTML = '';
-      cards.innerHTML = '';
       const hasAny = state.rows.length > 0;
-      empty.innerHTML = hasAny
-        ? '<div class="empty"><div class="empty__mark">⌕</div><h3>조건에 맞는 예약이 없습니다</h3><p>상태·월·검색어를 바꿔 보세요.</p></div>'
-        : '<div class="empty"><div class="empty__mark">＋</div><h3>아직 등록된 예약이 없습니다</h3><p>상담이 들어오면 <b>새 예약</b>으로 한 건씩 쌓아 두세요.<br>계약금·잔금을 적으면 미수금이 자동으로 계산됩니다.</p><button class="btn btn--primary" type="button" data-new="1">첫 예약 등록하기</button></div>';
+      tbody.innerHTML = '<tr><td colspan="17" style="text-align:center;padding:34px;color:#6f7a74">' +
+        (hasAny ? '조건에 맞는 예약이 없습니다. 필터나 검색어를 바꿔 보세요.' : '아직 등록된 예약이 없습니다. <b>+ 행 추가</b>로 첫 예약을 넣어 보세요.') +
+        '</td></tr>';
       return;
     }
-    empty.innerHTML = '';
 
-    let tr = '';
-    let card = '';
-    rows.forEach(function (r) {
+    const dated = rows.filter(function (r) { return !!r.depart_date; });
+    const undated = rows.filter(function (r) { return !r.depart_date; });
+    let n = 0;
+    let html = '';
+
+    function rowHtml(r) {
+      n += 1;
+      const total = totalOf(r);
       const due = dueOf(r);
-      const dueCls = due > 0 ? 'due' : 'due is-zero';
-      const memo = r.memo ? String(r.memo).replace(/\s+/g, ' ') : '';
-      tr += '<tr>' +
-        '<td>' + (r.depart_date ? fmtDate(r.depart_date) + (r.return_date ? '<div class="muted">~ ' + fmtDate(r.return_date) + '</div>' : '') : '<span class="muted">미정</span>') + '</td>' +
-        '<td>' + statusSelect(r) + '</td>' +
-        '<td class="name">' + esc(r.customer_name) + '</td>' +
-        '<td>' + (r.phone ? '<a href="tel:' + esc(digits(r.phone)) + '">' + esc(r.phone) + '</a>' : '<span class="muted">—</span>') + '</td>' +
-        '<td>' + (r.course ? esc(r.course) : '<span class="muted">—</span>') + '</td>' +
-        '<td class="num">' + (r.pax ? esc(r.pax) : '<span class="muted">—</span>') + '</td>' +
-        '<td class="num">' + won(r.total_amount) + '</td>' +
-        '<td class="num">' + won(paidOf(r)) + '</td>' +
-        '<td class="num ' + (due > 0 ? 'due' : 'due is-zero') + '">' + won(due) + '</td>' +
-        '<td class="memo-cell"><span title="' + esc(memo) + '">' + (memo ? esc(memo) : '<span class="muted">—</span>') + '</span></td>' +
-        '<td><div class="row-actions"><button class="btn btn--ghost btn--sm" type="button" data-edit="' + esc(r.id) + '">수정</button></div></td>' +
+      const blankCalc = (r.price <= 0 && !r.extra && !r.deposit);
+      return '<tr data-id="' + esc(r.id) + '" data-st="' + esc(r.status) + '">' +
+        '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
+        inputCell('reserved_at', fmtCellDate(r.reserved_at), { td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '예약일', title: fmtLongDate(r.reserved_at) }) +
+        inputCell('depart_date', fmtCellDate(r.depart_date), { td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '출발일', title: fmtLongDate(r.depart_date) }) +
+        inputCell('itinerary', r.itinerary, { maxlength: 40, label: '일정' }) +
+        inputCell('agency', r.agency, { maxlength: 60, label: '여행사' }) +
+        inputCell('leader', r.leader, { td: 'xleader', maxlength: 60, label: '대표자' }) +
+        inputCell('pax', r.pax ? String(r.pax) : '', { td: 'xpax', inputmode: 'numeric', maxlength: 3, label: '인원' }) +
+        inputCell('region', r.region, { td: 'xregion', maxlength: 40, label: '지역' }) +
+        inputCell('land', r.land, { maxlength: 60, label: '랜드' }) +
+        inputCell('price', r.price ? won(r.price) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '1인 여행요금' }) +
+        '<td class="xcalc" data-calc="total">' + (blankCalc ? '' : '<strong>' + won(total) + '</strong>') + '</td>' +
+        inputCell('extra', r.extra ? won(r.extra) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '추가비용' }) +
+        inputCell('deposit', r.deposit ? won(r.deposit) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '예약금' }) +
+        '<td class="xcalc" data-calc="due">' + (blankCalc ? '' : '<strong>' + won(due) + '</strong>') + '</td>' +
+        '<td class="xdday" data-calc="dday">' + ddayBadge(r) + '</td>' +
+        inputCell('memo', r.memo, { td: 'xmemo', maxlength: 2000, label: '메모', title: r.memo }) +
+        '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-menu="' + esc(r.id) + '" aria-label="행 메뉴">⋯</button></td>' +
         '</tr>';
-
-      card += '<article class="bcard">' +
-        '<div class="bcard__top">' + statusSelect(r) +
-        '<span class="bcard__name">' + esc(r.customer_name) + '</span>' +
-        '<span class="bcard__date">' + (r.depart_date ? fmtDate(r.depart_date) : '출발일 미정') + '</span></div>' +
-        '<div class="bcard__meta">' +
-        (r.course ? '<span>' + esc(r.course) + '</span>' : '') +
-        (r.pax ? '<span>' + esc(r.pax) + '명</span>' : '') +
-        (r.phone ? '<span>' + esc(r.phone) + '</span>' : '') +
-        '</div>' +
-        '<div class="bcard__money">' +
-        '<div>총 금액<strong>' + won(r.total_amount) + '</strong></div>' +
-        '<div>입금<strong>' + won(paidOf(r)) + '</strong></div>' +
-        '<div class="' + dueCls + '">미수금<strong>' + won(due) + '</strong></div>' +
-        '</div>' +
-        (memo ? '<div class="bcard__memo">' + esc(memo) + '</div>' : '') +
-        '<div class="bcard__actions"><button class="btn btn--ghost btn--sm" type="button" data-edit="' + esc(r.id) + '">수정</button></div>' +
-        '</article>';
-    });
-
-    tbody.innerHTML = tr;
-    cards.innerHTML = card;
-  }
-
-  /* ---------------- 모달 ---------------- */
-  function moneyInput(el) {
-    const d = digits(el.value);
-    el.value = d ? Number(d).toLocaleString('ko-KR') : '';
-  }
-
-  function updateDue() {
-    const total = num(digits($('#fTotal').value));
-    const paid = num(digits($('#fDeposit').value)) + num(digits($('#fBalance').value));
-    const due = Math.max(0, total - paid);
-    $('#dueValue').textContent = won(due) + '원';
-    $('#dueBox').classList.toggle('is-due', due > 0);
-    $('#dueHint').textContent = total === 0
-      ? '총 금액을 적으면 미수금이 계산됩니다'
-      : '총 ' + won(total) + '원 − 입금 ' + won(paid) + '원';
-  }
-
-  function openModal(row) {
-    state.editing = row || null;
-    $('#modalTitle').textContent = row ? '예약 수정' : '새 예약';
-    $('#deleteBtn').hidden = !row;
-
-    $('#fStatus').value = row ? row.status : '상담·가예약';
-    $('#fName').value = row ? (row.customer_name || '') : '';
-    $('#fPhone').value = row ? (row.phone || '') : '';
-    $('#fPax').value = row && row.pax != null ? row.pax : '';
-    $('#fDepart').value = row && row.depart_date ? row.depart_date : '';
-    $('#fReturn').value = row && row.return_date ? row.return_date : '';
-    $('#fCourse').value = row ? (row.course || '') : '';
-    $('#fTotal').value = row && num(row.total_amount) ? won(row.total_amount) : '';
-    $('#fDeposit').value = row && num(row.deposit_amount) ? won(row.deposit_amount) : '';
-    $('#fBalance').value = row && num(row.balance_amount) ? won(row.balance_amount) : '';
-    $('#fDepositor').value = row ? (row.depositor || '') : '';
-    $('#fDepositDate').value = row && row.deposit_date ? row.deposit_date : '';
-    $('#fBalanceDate').value = row && row.balance_date ? row.balance_date : '';
-    $('#fMemo').value = row ? (row.memo || '') : '';
-    updateDue();
-
-    $('#modal').hidden = false;
-    document.body.style.overflow = 'hidden';
-    setTimeout(function () { try { $('#fName').focus(); } catch (e) {} }, 60);
-  }
-
-  function closeModal() {
-    $('#modal').hidden = true;
-    document.body.style.overflow = '';
-    state.editing = null;
-  }
-
-  async function saveBooking(e) {
-    e.preventDefault();
-    if (state.busy) return;
-    const name = $('#fName').value.trim();
-    if (!name) { toast('고객명을 적어 주세요', true); $('#fName').focus(); return; }
-
-    const payload = {
-      status: $('#fStatus').value,
-      customer_name: name,
-      phone: $('#fPhone').value.trim(),
-      depart_date: $('#fDepart').value || null,
-      return_date: $('#fReturn').value || null,
-      course: $('#fCourse').value.trim(),
-      pax: $('#fPax').value ? Number($('#fPax').value) : null,
-      total_amount: num(digits($('#fTotal').value)),
-      deposit_amount: num(digits($('#fDeposit').value)),
-      balance_amount: num(digits($('#fBalance').value)),
-      depositor: $('#fDepositor').value.trim(),
-      deposit_date: $('#fDepositDate').value || null,
-      balance_date: $('#fBalanceDate').value || null,
-      memo: $('#fMemo').value.trim()
-    };
-
-    if (payload.depart_date && payload.return_date && payload.return_date < payload.depart_date) {
-      toast('귀국일이 출발일보다 빠릅니다', true);
-      $('#fReturn').focus();
-      return;
     }
 
-    const btn = $('#saveBtn');
-    const isEdit = !!state.editing;
-    state.busy = true;
-    busy(btn, true, '저장 중…');
-    try {
-      let res;
-      if (isEdit) {
-        res = await state.sb.from('bookings').update(payload).eq('id', state.editing.id).select();
-      } else {
-        res = await state.sb.from('bookings').insert(payload).select();
+    dated.forEach(function (r) { html += rowHtml(r); });
+    if (undated.length) {
+      if (dated.length) html += '<tr class="xsplit"><td colspan="17">출발일 미정 · ' + undated.length + '건</td></tr>';
+      undated.forEach(function (r) { html += rowHtml(r); });
+    }
+    if (state.status === 'all' && !state.q.trim()) {
+      html += '<tr class="xblank" data-add="1"><td></td><td colspan="16">+ 새 예약 — 이 줄을 누르면 한 줄이 추가됩니다</td></tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  /* ---------------- 셀 계산 ---------------- */
+  function readVal(tr, col) {
+    const el = tr.querySelector('input[data-col="' + col + '"]');
+    return el ? el.value : '';
+  }
+
+  function recalcRow(tr) {
+    const price = num(digits(readVal(tr, 'price')));
+    const paxRaw = digits(readVal(tr, 'pax'));
+    const pax = paxRaw ? Number(paxRaw) : 0;
+    const extra = num(digits(readVal(tr, 'extra')));
+    const dep = num(digits(readVal(tr, 'deposit')));
+    const total = price > 0 ? price * (pax > 0 ? pax : 1) : 0;
+    const due = Math.max(0, total + extra - dep);
+    const blank = (price <= 0 && extra <= 0 && dep <= 0);
+
+    const tdTotal = tr.querySelector('[data-calc="total"]');
+    const tdDue = tr.querySelector('[data-calc="due"]');
+    if (tdTotal) tdTotal.innerHTML = blank ? '' : '<strong>' + won(total) + '</strong>';
+    if (tdDue) tdDue.innerHTML = blank ? '' : '<strong>' + won(due) + '</strong>';
+
+    const depart = tr.querySelector('input[data-col="depart_date"]');
+    const iso = depart ? parseDateInput(depart.value) : null;
+    const ddCell = tr.querySelector('[data-calc="dday"]');
+    if (ddCell) ddCell.innerHTML = ddayBadge({ depart_date: iso && iso !== undefined ? iso : null });
+    return { total: total, due: due };
+  }
+
+  /* ---------------- 저장 큐 ---------------- */
+  const queues = new Map();
+
+  function markSaving() {
+    const el = $('#saveState');
+    if (!el) return;
+    el.className = 'xsave is-saving';
+    $('#saveStateText').textContent = '저장 중…';
+  }
+  function markSaved() {
+    const el = $('#saveState');
+    if (!el) return;
+    el.className = 'xsave';
+    $('#saveStateText').textContent = '저장됨 · ' + nowHM();
+  }
+  function markError() {
+    const el = $('#saveState');
+    if (!el) return;
+    el.className = 'xsave is-error';
+    $('#saveStateText').textContent = '저장 실패';
+  }
+
+  function queuePatch(id, patch) {
+    const item = queues.get(id) || { data: {}, busy: false };
+    Object.assign(item.data, patch);
+    queues.set(id, item);
+    if (!item.busy) runQueue(id);
+  }
+
+  async function runQueue(id) {
+    const item = queues.get(id);
+    if (!item || item.busy) return;
+    item.busy = true;
+    markSaving();
+    while (Object.keys(item.data).length) {
+      const data = item.data;
+      item.data = {};
+      let res = await state.sb.from('bookings').update(data).eq('id', id);
+      if (res.error && /JWT|token|401/i.test(String(res.error.message || '') + ' ' + String(res.error.code || ''))) {
+        try { await state.sb.auth.refreshSession(); } catch (e) {}
+        res = await state.sb.from('bookings').update(data).eq('id', id);
       }
       if (res.error) {
         toast('저장하지 못했습니다: ' + res.error.message, true);
+        markError();
+        Object.assign(item.data, data, item.data);
+        break;
+      }
+    }
+    item.busy = false;
+    if (!Object.keys(item.data).length) markSaved();
+  }
+
+  /* ---------------- 셀 커밋 ---------------- */
+  function findRow(id) {
+    for (let i = 0; i < state.rows.length; i++) if (state.rows[i].id === id) return state.rows[i];
+    return null;
+  }
+
+  function fieldValue(row, col) {
+    if (col === 'pax') return row.pax == null ? '' : String(row.pax);
+    if (col === 'price' || col === 'extra' || col === 'deposit') return String(row[col] || 0);
+    if (col === 'leader') return row.leader || '';
+    return row[col] == null ? '' : String(row[col]);
+  }
+
+  function commitCell(input) {
+    const td = input.closest('td');
+    const tr = input.closest('tr');
+    if (!td || !tr || !tr.dataset.id) return;
+    const row = findRow(tr.dataset.id);
+    if (!row) return;
+    const col = input.dataset.col;
+    const raw = input.value;
+    const prev = input.dataset.prev != null ? input.dataset.prev : fieldValue(row, col);
+    const patch = {};
+    let next = '';
+
+    if (col === 'reserved_at' || col === 'depart_date') {
+      const iso = parseDateInput(raw);
+      if (iso === undefined) {
+        toast('날짜를 알아보지 못했습니다 · 예) 261225 / 2026-12-25', true);
+        input.value = fmtCellDate(row[col]);
+        recalcRow(tr);
         return;
       }
-      closeModal();
-      toast(isEdit ? '예약을 수정했습니다' : '예약을 등록했습니다');
-      await loadBookings();
+      next = iso || '';
+      row[col] = iso;
+      input.value = fmtCellDate(iso);
+      if (next !== prev) patch[col] = iso;
+    } else if (col === 'pax') {
+      const d = digits(raw);
+      let v = d ? Number(d) : null;
+      if (v && v > 200) { toast('인원은 200명까지 넣을 수 있습니다', true); v = 200; }
+      next = v == null ? '' : String(v);
+      row.pax = v;
+      input.value = next;
+      if (next !== prev) patch.pax = v;
+    } else if (col === 'price' || col === 'extra' || col === 'deposit') {
+      const v = num(digits(raw));
+      next = String(v);
+      row[col] = v;
+      input.value = v ? won(v) : '';
+      if (next !== prev) patch[col] = v;
+    } else {
+      const v = String(raw || '').trim();
+      next = v;
+      if (col === 'leader') {
+        row.leader = v;
+        input.value = v;
+        if (next !== prev) { patch.leader_name = v; patch.customer_name = v || '미입력'; }
+      } else {
+        row[col] = v;
+        input.value = v;
+        if (next !== prev) patch[col] = v;
+      }
+    }
+
+    input.dataset.prev = next;
+    const calc = recalcRow(tr);
+
+    if (col === 'price' || col === 'pax' || col === 'extra' || col === 'deposit') {
+      row.legacyTotal = calc.total;
+      if (Object.keys(patch).length) patch.total_amount = calc.total;
+    }
+
+    if (col === 'depart_date' && Object.keys(patch).length) state.dirtySort = true;
+
+    // 바뀐 게 없으면 저장하지 않음
+    if (!Object.keys(patch).length) return;
+    queuePatch(row.id, patch);
+  }
+
+  /* ---------------- 셀 이동 ---------------- */
+  function visibleTrs() {
+    return $$('#rows tr[data-id]');
+  }
+
+  function focusCell(tr, col, atEnd) {
+    if (!tr) return;
+    const el = tr.querySelector('input[data-col="' + col + '"]');
+    if (!el) return;
+    el.focus();
+    if (atEnd) {
+      const len = el.value.length;
+      try { el.setSelectionRange(len, len); } catch (e) {}
+    } else {
+      try { el.select(); } catch (e) {}
+    }
+  }
+
+  function moveVertical(input, dir) {
+    const tr = input.closest('tr');
+    const col = input.dataset.col;
+    const list = visibleTrs();
+    const i = list.indexOf(tr);
+    if (i < 0) return false;
+    const next = list[i + dir];
+    if (!next) return false;
+    focusCell(next, col);
+    return true;
+  }
+
+  /* ---------------- 행 추가·삭제·상태 ---------------- */
+  function resortNow() {
+    state.dirtySort = false;
+    sortRows();
+    render();
+  }
+
+  async function addRow() {
+    if (state.adding) return;
+    state.adding = true;
+    const btn = $('#newBtn');
+    busy(btn, true, '추가 중…');
+    try {
+      const res = await state.sb.from('bookings').insert({
+        customer_name: '미입력',
+        status: '상담·가예약',
+        reserved_at: todayKST()
+      }).select().single();
+      if (res.error) { toast('행을 추가하지 못했습니다: ' + res.error.message, true); return; }
+      const row = normalizeRow(res.data);
+      state.rows.push(row);
+      sortRows();
+      render();
+      const tr = $('#rows tr[data-id="' + row.id + '"]');
+      if (tr) {
+        tr.scrollIntoView({ block: 'nearest' });
+        focusCell(tr, 'leader');
+      }
+      markSaved();
     } finally {
-      state.busy = false;
+      state.adding = false;
       busy(btn, false);
     }
   }
 
-  async function quickStatus(id, value) {
-    const prev = state.rows.find(function (r) { return r.id === id; });
-    const res = await state.sb.from('bookings').update({ status: value }).eq('id', id);
-    if (res.error) {
-      toast('상태를 바꾸지 못했습니다', true);
-      await loadBookings();
-      return;
-    }
-    if (prev) prev.status = value;
+  async function deleteRow(row) {
+    const label = (row.leader || '대표자 없음') + (row.depart_date ? ' · ' + fmtLongDate(row.depart_date) : '');
+    if (!window.confirm('이 예약 행을 삭제할까요?\n\n' + label + '\n\n삭제하면 되돌릴 수 없습니다.')) return;
+    const res = await state.sb.from('bookings').delete().eq('id', row.id);
+    if (res.error) { toast('삭제하지 못했습니다: ' + res.error.message, true); return; }
+    state.rows = state.rows.filter(function (r) { return r.id !== row.id; });
     render();
-    toast('상태를 "' + value + '"(으)로 바꿨습니다');
+    toast('행을 삭제했습니다');
   }
 
-  async function deleteBooking() {
-    if (!state.editing) return;
-    const row = state.editing;
-    const label = row.customer_name + (row.depart_date ? ' · ' + fmtDate(row.depart_date) : '');
-    if (!window.confirm('이 예약을 삭제할까요?\n\n' + label + '\n\n삭제하면 되돌릴 수 없습니다.')) return;
-    const btn = $('#deleteBtn');
-    busy(btn, true, '삭제 중…');
-    const res = await state.sb.from('bookings').delete().eq('id', row.id);
-    busy(btn, false);
-    if (res.error) { toast('삭제하지 못했습니다: ' + res.error.message, true); return; }
-    closeModal();
-    toast('예약을 삭제했습니다');
-    await loadBookings();
+  async function setStatus(row, status) {
+    const res = await state.sb.from('bookings').update({ status: status }).eq('id', row.id);
+    if (res.error) { toast('상태를 바꾸지 못했습니다: ' + res.error.message, true); return; }
+    row.status = status;
+    render();
+    toast('상태를 "' + status + '"(으)로 바꿨습니다');
+  }
+
+  /* ---------------- 행 메뉴 ---------------- */
+  function closeMenu() {
+    const m = $('#rowMenu');
+    m.hidden = true;
+    m.innerHTML = '';
+    state.menuId = null;
+  }
+
+  function openMenu(rowId, anchor) {
+    const row = findRow(rowId);
+    if (!row) return;
+    state.menuId = rowId;
+    const m = $('#rowMenu');
+    let html = '<div class="xmenu__title">상태 바꾸기</div>';
+    STATUSES.forEach(function (s) {
+      html += '<button type="button" data-set-status="' + esc(s) + '" class="' + (row.status === s ? 'is-on' : '') + '"><span class="xmenu__dot" data-st="' + esc(s) + '"></span>' + esc(s) + '</button>';
+    });
+    html += '<div class="xmenu__sep"></div><button type="button" class="is-danger" data-del="1">이 행 삭제</button>';
+    m.innerHTML = html;
+    m.hidden = false;
+
+    const r = anchor.getBoundingClientRect();
+    const w = m.offsetWidth, h = m.offsetHeight;
+    let left = Math.min(r.right - w, window.innerWidth - w - 8);
+    if (left < 8) left = 8;
+    let top = r.bottom + 4;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+    m.style.left = left + 'px';
+    m.style.top = top + 'px';
   }
 
   /* ---------------- CSV ---------------- */
@@ -483,31 +732,28 @@
   function downloadCsv() {
     const rows = visibleRows();
     if (!rows.length) { toast('내려받을 예약이 없습니다', true); return; }
-
-    const head = ['상태', '고객명', '연락처', '출발일', '귀국일', '골프장/지역', '인원',
-      '총금액', '계약금', '계약금 입금일', '잔금', '잔금 입금일', '입금합계', '미수금',
-      '입금자명', '메모', '등록일'];
-    let total = 0, paid = 0, due = 0;
+    const head = ['예약일', '출발일', '일정(몇박며칠)', '여행사', '대표자', '인원', '지역', '랜드',
+      '1인 여행요금', '전체 여행요금', '추가비용', '예약금', '잔금', 'DDAY', '메모', '상태'];
     const lines = [head.map(csvCell).join(',')];
+    let total = 0, due = 0, pax = 0;
     rows.forEach(function (r) {
-      total += num(r.total_amount); paid += paidOf(r); due += dueOf(r);
+      total += totalOf(r); due += dueOf(r); pax += (r.pax || 0);
+      const d = ddayOf(r);
       lines.push([
-        r.status, r.customer_name, r.phone,
-        r.depart_date || '', r.return_date || '', r.course || '',
-        r.pax == null ? '' : r.pax,
-        num(r.total_amount), num(r.deposit_amount), r.deposit_date || '',
-        num(r.balance_amount), r.balance_date || '',
-        paidOf(r), dueOf(r), r.depositor || '', r.memo || '',
-        r.created_at ? String(r.created_at).slice(0, 10) : ''
+        r.reserved_at || '', r.depart_date || '', r.itinerary, r.agency, r.leader,
+        r.pax == null ? '' : r.pax, r.region, r.land,
+        r.price || 0, totalOf(r), extraOf(r), r.deposit || 0, dueOf(r),
+        d === null ? '미정' : (d < 0 ? 'D+' + Math.abs(d) : 'D-' + d),
+        r.memo, r.status
       ].map(csvCell).join(','));
     });
     lines.push('');
-    lines.push(['합계', rows.length + '건', '', '', '', '', '', total, '', '', '', '', paid, due, '', '', ''].map(csvCell).join(','));
+    lines.push(['합계', rows.length + '건', '', '', '', pax, '', '', '', total, '', '', due, '', '', ''].map(csvCell).join(','));
 
     const csv = '\ufeff' + lines.join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const d = new Date();
-    const name = '준투어_예약입금_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.csv';
+    const name = '준투어_예약관리_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.csv';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -517,8 +763,36 @@
     toast(rows.length + '건을 CSV로 저장했습니다');
   }
 
+  /* ---------------- 수식 입력줄 ---------------- */
+  function setFormula(ref, val) {
+    const r = $('#cellRef'), v = $('#cellVal');
+    if (r) r.textContent = ref;
+    if (v) v.textContent = val;
+  }
+
+  function refOf(input) {
+    const tr = input.closest('tr');
+    const td = input.closest('td');
+    if (!tr || !td) return '';
+    const list = visibleTrs();
+    const rowIdx = list.indexOf(tr);
+    let colIdx = -1, i = 0;
+    const cells = tr.children;
+    for (i = 0; i < cells.length; i++) { if (cells[i] === td) { colIdx = i - 1; break; } }
+    if (colIdx < 0) return '';
+    const letter = String.fromCharCode(65 + colIdx);
+    return letter + (rowIdx + 3);
+  }
+
+  function showFormulaFor(input) {
+    const ref = refOf(input);
+    const col = input.dataset.col;
+    const v = input.value.trim();
+    setFormula(ref, v || '(빈 셀)');
+  }
+
   /* ---------------- 이벤트 ---------------- */
-  function bindEvents() {
+  function bindAuth() {
     $('#loginForm').addEventListener('submit', async function (e) {
       e.preventDefault();
       authMsg('');
@@ -546,10 +820,7 @@
       const res = await state.sb.auth.signUp({ email: email, password: pw });
       busy(btn, false);
       if (res.error) { authMsg(authErrorText(res.error)); return; }
-      if (res.data.session) {
-        await handleSession(res.data.session);
-        return;
-      }
+      if (res.data.session) { await handleSession(res.data.session); return; }
       authMsg('가입이 접수되었습니다. 메일 확인 후 로그인해 주세요.', true);
       setAuthMode('login');
     });
@@ -589,22 +860,141 @@
       setAuthMode(state.authMode === 'signup' ? 'login' : 'signup');
     });
     $('#recoverBtnLink').addEventListener('click', function () { setAuthMode('recover'); });
-
     $('#logoutBtn').addEventListener('click', signOut);
     $('#deniedLogout').addEventListener('click', signOut);
+  }
 
+  function bindSheet() {
+    const tbody = $('#rows');
+
+    tbody.addEventListener('focusin', function (e) {
+      const input = e.target;
+      if (!input.classList || !input.classList.contains('cellin')) return;
+      const tr0 = input.closest('tr');
+      const row0 = tr0 && tr0.dataset.id ? findRow(tr0.dataset.id) : null;
+      input.dataset.prev = row0 ? fieldValue(row0, input.dataset.col) : input.value;
+      try { input.select(); } catch (err) {}
+      showFormulaFor(input);
+    });
+
+    tbody.addEventListener('input', function (e) {
+      const input = e.target;
+      if (!input.classList || !input.classList.contains('cellin')) return;
+      const col = input.dataset.col;
+      if (col === 'price' || col === 'extra' || col === 'deposit' || col === 'pax') {
+        const d = digits(input.value);
+        if (input.value !== d) input.value = d;
+      }
+      const tr = input.closest('tr');
+      if (col === 'price' || col === 'pax' || col === 'extra' || col === 'deposit' || col === 'depart_date') recalcRow(tr);
+      showFormulaFor(input);
+    });
+
+    tbody.addEventListener('focusout', function (e) {
+      const input = e.target;
+      if (!input.classList || !input.classList.contains('cellin')) return;
+      commitCell(input);
+      if (state.dirtySort) {
+        const to = e.relatedTarget;
+        if (!to || !(to.closest && to.closest('#rows'))) resortNow();
+      }
+    });
+
+    tbody.addEventListener('keydown', function (e) {
+      const input = e.target;
+      if (!input.classList || !input.classList.contains('cellin')) return;
+      const key = e.key;
+
+      if (key === 'Enter') {
+        e.preventDefault();
+        commitCell(input);
+        const tr = input.closest('tr');
+        const col = input.dataset.col;
+        if (e.shiftKey) {
+          const list = visibleTrs();
+          const i = list.indexOf(tr);
+          if (i > 0) focusCell(list[i - 1], col);
+        } else {
+          moveVertical(input, 1);
+        }
+        return;
+      }
+
+      if (key === 'Escape') {
+        e.preventDefault();
+        const tr = input.closest('tr');
+        const row = tr && tr.dataset.id ? findRow(tr.dataset.id) : null;
+        const col = input.dataset.col;
+        if (row) {
+          if (col === 'reserved_at' || col === 'depart_date') input.value = fmtCellDate(row[col]);
+          else if (col === 'pax') input.value = row.pax ? String(row.pax) : '';
+          else if (col === 'price' || col === 'extra' || col === 'deposit') input.value = row[col] ? won(row[col]) : '';
+          else input.value = row[col] || '';
+          recalcRow(tr);
+        }
+        input.blur();
+        return;
+      }
+
+      if (key === 'ArrowDown') { e.preventDefault(); moveVertical(input, 1); return; }
+      if (key === 'ArrowUp') { e.preventDefault(); moveVertical(input, -1); return; }
+
+      const moneyish = (input.dataset.col === 'price' || input.dataset.col === 'extra' || input.dataset.col === 'deposit');
+      const pos = input.selectionStart;
+      const len = (input.value || '').length;
+      if (key === 'ArrowLeft' && !moneyish && pos === 0) {
+        const tr = input.closest('tr');
+        const prevTd = input.closest('td').previousElementSibling;
+        const prev = prevTd && prevTd.querySelector('input.cellin');
+        if (prev) { e.preventDefault(); prev.focus(); const l = prev.value.length; try { prev.setSelectionRange(l, l); } catch (err) {} }
+        return;
+      }
+      if (key === 'ArrowRight' && !moneyish && pos === len) {
+        const tr = input.closest('tr');
+        const nextTd = input.closest('td').nextElementSibling;
+        const next = nextTd && nextTd.querySelector('input.cellin');
+        if (next) { e.preventDefault(); next.focus(); try { next.setSelectionRange(0, 0); } catch (err) {} }
+      }
+    });
+
+    // 계산 셀·DDAY 클릭 → 수식 보기
+    tbody.addEventListener('click', function (e) {
+      const menuBtn = e.target.closest('[data-menu]');
+      if (menuBtn) {
+        e.stopPropagation();
+        openMenu(menuBtn.getAttribute('data-menu'), menuBtn);
+        return;
+      }
+      const blank = e.target.closest('tr[data-add]');
+      if (blank) { addRow(); return; }
+
+      const calcTd = e.target.closest('td[data-calc]');
+      if (calcTd) {
+        const tr = calcTd.closest('tr');
+        const list = visibleTrs();
+        const rowIdx = list.indexOf(tr);
+        const cells = tr.children;
+        let colIdx = 0;
+        for (let i = 0; i < cells.length; i++) { if (cells[i] === calcTd) { colIdx = i - 1; break; } }
+        const letter = String.fromCharCode(65 + colIdx);
+        const ref = letter + (rowIdx + 3);
+        const kind = calcTd.getAttribute('data-calc');
+        const f = 'F' + (rowIdx + 3), i = 'I' + (rowIdx + 3), j = 'J' + (rowIdx + 3), k = 'K' + (rowIdx + 3), l = 'L' + (rowIdx + 3), b = 'B' + (rowIdx + 3);
+        if (kind === 'total') setFormula(ref, '= ' + i + ' × ' + f + '   (1인 여행요금 × 인원)');
+        else if (kind === 'due') setFormula(ref, '= ' + j + ' + ' + k + ' − ' + l + '   (전체 + 추가비용 − 예약금)');
+        else if (kind === 'dday') setFormula(ref, '= ' + b + ' − 오늘   (출발일까지 남은 날)');
+      }
+    });
+
+    // 탭
     $('#statusTabs').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-status]');
+      const btn = e.target.closest('[data-tab]');
       if (!btn) return;
-      state.status = btn.getAttribute('data-status');
+      state.status = btn.getAttribute('data-tab');
       render();
     });
 
-    $('#monthFilter').addEventListener('change', function (e) {
-      state.month = e.target.value;
-      render();
-    });
-
+    // 검색
     let qTimer = null;
     $('#searchInput').addEventListener('input', function (e) {
       const v = e.target.value;
@@ -612,41 +1002,35 @@
       qTimer = setTimeout(function () { state.q = v; render(); }, 160);
     });
 
+    $('#newBtn').addEventListener('click', addRow);
     $('#csvBtn').addEventListener('click', downloadCsv);
-    $('#newBtn').addEventListener('click', function () { openModal(null); });
-    $('#modalClose').addEventListener('click', closeModal);
-    $('#cancelBtn').addEventListener('click', closeModal);
-    $('#modal').addEventListener('click', function (e) {
-      if (e.target.closest('[data-close]')) closeModal();
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !$('#modal').hidden) closeModal();
-    });
 
-    $('#bookingForm').addEventListener('submit', saveBooking);
-    $('#deleteBtn').addEventListener('click', deleteBooking);
-
-    $$('.js-money').forEach(function (el) {
-      el.addEventListener('input', function () { moneyInput(el); updateDue(); });
-      el.addEventListener('blur', function () { moneyInput(el); updateDue(); });
-    });
-
-    // 표·카드 공통 클릭 위임
-    document.addEventListener('click', function (e) {
-      const editBtn = e.target.closest('[data-edit]');
-      if (editBtn) {
-        const row = state.rows.find(function (r) { return r.id === editBtn.getAttribute('data-edit'); });
-        if (row) openModal(row);
+    // 행 메뉴 동작
+    $('#rowMenu').addEventListener('click', function (e) {
+      const stBtn = e.target.closest('[data-set-status]');
+      if (stBtn) {
+        const row = findRow(state.menuId);
+        closeMenu();
+        if (row) setStatus(row, stBtn.getAttribute('data-set-status'));
         return;
       }
-      const newBtn = e.target.closest('[data-new]');
-      if (newBtn) { openModal(null); }
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        const row = findRow(state.menuId);
+        closeMenu();
+        if (row) deleteRow(row);
+      }
     });
 
-    document.addEventListener('change', function (e) {
-      const sel = e.target.closest('.status-select');
-      if (sel) quickStatus(sel.getAttribute('data-id'), sel.value);
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('#rowMenu') && !e.target.closest('[data-menu]')) closeMenu();
+      if (state.dirtySort && !e.target.closest('#rows')) resortNow();
     });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeMenu();
+    });
+    $('#sheetScroll').addEventListener('scroll', closeMenu);
+    window.addEventListener('resize', closeMenu);
   }
 
   /* ---------------- 시작 ---------------- */
@@ -658,16 +1042,12 @@
     state.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
-    bindEvents();
+    bindAuth();
+    bindSheet();
 
     state.sb.auth.onAuthStateChange(function (event, session) {
-      if (event === 'PASSWORD_RECOVERY') {
-        setView('reset');
-        return;
-      }
-      if (event === 'SIGNED_OUT') {
-        handleSession(null);
-      }
+      if (event === 'PASSWORD_RECOVERY') { setView('reset'); return; }
+      if (event === 'SIGNED_OUT') handleSession(null);
     });
 
     const hash = location.hash || '';
