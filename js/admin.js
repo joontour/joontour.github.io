@@ -515,7 +515,7 @@
 
     let pax = 0, due = 0;
     list.forEach(function (r) { pax += (r.pax || 0); due += dueOf(r); });
-    $('#calModalSub').textContent = '출발 ' + list.length + '팀 · ' + pax + '명 · 잔금 ' + won(due) + '원';
+    $('#calModalSub').textContent = '출발 ' + list.length + '팀 · ' + (pax > 0 ? pax + '명' : '인원 미정') + ' · 잔금 ' + won(due) + '원';
 
     let html = '';
     list.forEach(function (r) {

@@ -399,6 +399,7 @@ tr.xblank:hover td { background: #f4faf6; color: #55705f; }
 .calcell.is-sat { border-right: none; }
 .calcell.is-out { background: #fafbfa; }
 .calcell.is-out .calcell__d { color: #b9c2bc; }
+.calcell.is-out .calb { opacity: .55; }
 .calcell.is-has { cursor: pointer; }
 .calcell.is-has:hover { background: #f7fbf9; }
 .calcell.is-today { background: #f1f8f4; box-shadow: inset 0 0 0 2px var(--green); }
