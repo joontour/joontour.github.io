@@ -498,6 +498,14 @@
     $('#saveStateText').textContent = '저장 실패';
   }
 
+  function refreshTotals() {
+    renderTabs();
+    const base = baseRows();
+    const rows = base.filter(function (r) { return matchesTab(r, state.status); });
+    renderSummary(rows, base.length);
+    renderStatusbar(rows);
+  }
+
   function queuePatch(id, patch) {
     const item = queues.get(id) || { data: {}, busy: false };
     Object.assign(item.data, patch);
@@ -524,6 +532,7 @@
         Object.assign(item.data, data, item.data);
         break;
       }
+      refreshTotals();
     }
     item.busy = false;
     if (!Object.keys(item.data).length) markSaved();
