@@ -175,7 +175,7 @@
 .xsheet__scroll {
   overflow: auto;
   max-height: calc(100vh - 268px);
-  min-height: 260px;
+  min-height: 140px;
 }
 table.xgrid {
   border-collapse: separate; border-spacing: 0;
@@ -200,27 +200,27 @@ tr.xletters th {
 tr.xletters th.xgutter { background: #f4f5f4; }
 
 /* 머리글 */
-thead .xhead th {
+thead .xcols th {
   height: 33px; background: var(--head); color: #2f3d36;
   font-size: 12px; font-weight: 700; text-align: left; letter-spacing: -0.01em;
   border-bottom: 1px solid #ccd2ce;
   position: sticky; top: 15px; z-index: 4;
 }
-thead .xhead th.num { text-align: right; }
-thead .xhead th.ctr { text-align: center; }
-thead .xhead th .fx-dot {
+thead .xcols th.num { text-align: right; }
+thead .xcols th.ctr { text-align: center; }
+thead .xcols th .fx-dot {
   font-size: 8px; color: #97a39d; font-weight: 500; margin-left: 3px;
   border: 1px solid #c3ccc7; border-radius: 3px; padding: 0 2px; vertical-align: 2px;
   font-style: italic; font-family: Georgia, serif;
 }
-thead .xhead th.xgutter { background: #eef0ee; width: 38px; }
+thead .xcols th.xgutter { background: #eef0ee; width: 38px; }
 tbody th.xgutter {
   background: #f6f7f6; color: #9aa5a0; font-size: 11px; font-weight: 500;
   text-align: center; width: 38px; font-variant-numeric: tabular-nums;
   border-right: 1px solid #dfe3e0;
   position: sticky; left: 0; z-index: 2;
 }
-tr.xletters th.xgutter, thead .xhead th.xgutter { position: sticky; left: 0; z-index: 6; }
+tr.xletters th.xgutter, thead .xcols th.xgutter { position: sticky; left: 0; z-index: 6; }
 
 tbody tr:hover td { background: #f8fbf9; }
 tbody tr:hover th.xgutter { background: #eff4f1; color: #55705f; }
