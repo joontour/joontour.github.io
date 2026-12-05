@@ -411,6 +411,9 @@ tr.xblank:hover td { background: #f4faf6; color: #55705f; }
 }
 .calcell.is-sun .calcell__d { color: #b2371f; }
 .calcell.is-sat .calcell__d { color: #1f4e79; }
+.calcell.is-out .calcell__d,
+.calcell.is-out.is-sun .calcell__d,
+.calcell.is-out.is-sat .calcell__d { color: #b9c2bc; }
 .calcell.is-today .calcell__d > span {
   background: var(--green); color: #fff; border-radius: 999px; padding: 0 6px;
 }
