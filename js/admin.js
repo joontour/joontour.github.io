@@ -752,7 +752,7 @@
         r.reserved_at || '', r.depart_date || '', r.itinerary, r.agency, r.leader,
         r.pax == null ? '' : r.pax, r.region, r.land,
         r.price || 0, totalOf(r), extraOf(r), r.deposit || 0, dueOf(r),
-        d === null ? '미정' : (d < 0 ? 'D+' + Math.abs(d) : 'D-' + d),
+        d === null ? '미정' : (d < 0 ? 'D+' + Math.abs(d) : (d === 0 ? 'D-DAY' : 'D-' + d)),
         r.memo, r.status
       ].map(csvCell).join(','));
     });
