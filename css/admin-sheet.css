@@ -380,9 +380,10 @@ tr.xblank:hover td { background: #f4faf6; color: #55705f; }
 }
 .caldow { display: contents; }
 .caldow > div {
+  height: 30px; display: flex; align-items: center; justify-content: center;
   background: #f7f8f7; border-right: 1px solid var(--line-soft);
   border-bottom: 1px solid #ccd2ce;
-  text-align: center; padding: 6px 0;
+  text-align: center;
   font-size: 11px; font-weight: 700; color: #6f7c75;
 }
 .caldow > div:last-child { border-right: none; }
