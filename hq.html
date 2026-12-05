@@ -192,6 +192,31 @@ button{font-family:inherit;color:inherit}
 .chip--need{color:#f6b9ab;background:rgba(231,152,138,.11);border:1px solid rgba(231,152,138,.32)}
 .chip--done{color:#cbd6e4;background:rgba(255,255,255,.07);border:1px solid var(--line)}
 
+/* ---------- 할 일 메모 ---------- */
+.memo .card__head{margin-bottom:4px}
+.memo__group{padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}
+.memo__group:first-of-type{padding-top:0;margin-top:0;border-top:0}
+.memo__label{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:13px;font-weight:700;color:var(--text);letter-spacing:-.01em}
+.memo__label span[aria-hidden]{font-size:13px;line-height:1}
+.memo__count{margin-left:auto;padding:1px 8px;border-radius:999px;font-size:10.5px;font-weight:600;
+  color:var(--text-3);background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.memo__list{list-style:none;margin:0;padding:0}
+.memo__item{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed rgba(237,242,247,.08)}
+.memo__item:last-child{border-bottom:0;padding-bottom:0}
+.memo__tick{flex:0 0 auto;width:23px;height:23px;border-radius:8px;display:grid;place-items:center;margin-top:1px;
+  font-size:12px;font-weight:700;color:var(--mint);
+  background:rgba(110,219,184,.11);border:1px solid rgba(110,219,184,.3)}
+.memo__date{flex:0 0 auto;width:58px;padding:4px 3px;border-radius:9px;text-align:center;margin-top:1px;
+  font-size:11.5px;font-weight:700;line-height:1.25;color:#1b2534;
+  background:linear-gradient(150deg,#f0d698,#d4af6a)}
+.memo__date small{display:block;margin-top:1px;font-size:9.5px;font-weight:600;letter-spacing:-.01em;color:rgba(27,37,52,.78);white-space:nowrap}
+.memo__wait{flex:0 0 auto;width:46px;padding:3px 0;border-radius:8px;text-align:center;margin-top:1px;
+  font-size:10.5px;font-weight:700;letter-spacing:.02em;color:#f2cd9b;
+  background:rgba(212,175,106,.12);border:1px solid rgba(212,175,106,.3)}
+.memo__body{min-width:0;flex:1}
+.memo__title{display:block;font-size:13.5px;font-weight:600;color:var(--text-2);line-height:1.45}
+.memo__meta{display:block;margin-top:1px;font-size:11.5px;color:var(--text-3);line-height:1.5}
+
 /* ---------- 통계 ---------- */
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .stat{
@@ -368,6 +393,132 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
             <p class="hero__title">강선장 비서실</p>
           </div>
           <span class="hero__live">LIVE</span>
+        </div>
+      </div>
+
+      <!-- ===== 오늘의 할 일 메모 ===== -->
+      <div class="card memo">
+        <div class="card__head">
+          <h2 class="card__title">📝 할 일 메모 <small>12/05(토) 기준</small></h2>
+        </div>
+
+        <div class="memo__group">
+          <p class="memo__label"><span aria-hidden="true">✅</span>오늘 요청 · 완료 및 세팅된 일<span class="memo__count">5</span></p>
+          <ul class="memo__list">
+            <li class="memo__item">
+              <span class="memo__tick" aria-hidden="true">✓</span>
+              <div class="memo__body">
+                <span class="memo__title">엑셀형 예약관리(admin.html) 개편 완료</span>
+                <span class="memo__meta">출발일 기준 오름차순 · 261225 같은 6자리 날짜 입력 · 15열 자동 계산</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__tick" aria-hidden="true">✓</span>
+              <div class="memo__body">
+                <span class="memo__title">예약관리 월간 달력 보기</span>
+                <span class="memo__meta">admin.html 예약 데이터와 실시간 연동되는 달력 추가</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__tick" aria-hidden="true">✓</span>
+              <div class="memo__body">
+                <span class="memo__title">출발 보름 전(D-15) 잔금 알림</span>
+                <span class="memo__meta">매일 오전 9시 자동 확인 시작</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__tick" aria-hidden="true">✓</span>
+              <div class="memo__body">
+                <span class="memo__title">평일(공휴일 제외) 업로드 알람</span>
+                <span class="memo__meta">10:00 블로그·네이버 클립 / 11:00 인스타 / 18:00 유튜브</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__tick" aria-hidden="true">✓</span>
+              <div class="memo__body">
+                <span class="memo__title">티스토리 개편 · 발행</span>
+                <span class="memo__meta">PC 필기체 가독성 · 모바일 골프장 커버 적용, 롭부리13CC(/14) 공개 발행</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="memo__group">
+          <p class="memo__label"><span aria-hidden="true">📌</span>다가오는 할 일 · 예정 알람<span class="memo__count">5</span></p>
+          <ul class="memo__list">
+            <li class="memo__item">
+              <span class="memo__date">12/6<small>일 10:00</small></span>
+              <div class="memo__body">
+                <span class="memo__title">티스토리 ‘나라이힐CC’ 자동 발행</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__date">12/6<small>일 11:00</small></span>
+              <div class="memo__body">
+                <span class="memo__title">인스타 ‘태국 캐디피·캐디팁’ 글 업로드 알람</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__date">12/7<small>월 10:00</small></span>
+              <div class="memo__body">
+                <span class="memo__title">티스토리 ‘방콕 대표 상품’ 자동 발행</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__date">12/7<small>월 15:00</small></span>
+              <div class="memo__body">
+                <span class="memo__title">준투어 내부 정산 페이지 만들기</span>
+                <span class="memo__meta">기존 정산 엑셀 파일을 받아 입금·출금·수익 자동 계산 구현</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__date">12/8<small>화 09:30</small></span>
+              <div class="memo__body">
+                <span class="memo__title">joontour.com 검색 노출 확인</span>
+                <span class="memo__meta">네이버 · 구글 · 다음 · 빙</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="memo__group">
+          <p class="memo__label"><span aria-hidden="true">⏳</span>결정 · 대기 중인 일<span class="memo__count">5</span></p>
+          <ul class="memo__list">
+            <li class="memo__item">
+              <span class="memo__wait">결정</span>
+              <div class="memo__body">
+                <span class="memo__title">새 명함 시안 4종 선택</span>
+                <span class="memo__meta">1~4안 중 확정 후 인쇄용 파일 제작</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__wait">결정</span>
+              <div class="memo__body">
+                <span class="memo__title">예약관리 엑셀 Ctrl+C / Ctrl+V 열 순서</span>
+                <span class="memo__meta">써 보신 뒤 열 순서 확정</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__wait">대기</span>
+              <div class="memo__body">
+                <span class="memo__title">주말 Suno BGM 직접 만들어 보기</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__wait">대기</span>
+              <div class="memo__body">
+                <span class="memo__title">아시아나 마일리지 확인</span>
+                <span class="memo__meta">12/16 마감 전</span>
+              </div>
+            </li>
+            <li class="memo__item">
+              <span class="memo__wait">대기</span>
+              <div class="memo__body">
+                <span class="memo__title">공공기관 퀴즈 발표 확인</span>
+                <span class="memo__meta">12/18 · 12/24</span>
+              </div>
+            </li>
+          </ul>
         </div>
       </div>
 
