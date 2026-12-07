@@ -44,6 +44,7 @@
     parsed: [],
     q: '',
     dirty: false,
+    edited: false,
     busy: false
   };
 
@@ -109,10 +110,13 @@
 
   function setDirty(on) {
     state.dirty = !!on;
+    if (!on) state.edited = false;
     const s = $('#saveState');
     s.classList.toggle('is-dirty', state.dirty);
     $('#saveStateText').textContent = state.dirty ? '저장 안 됨' : '저장됨';
   }
+  /* 사용자가 실제로 고친 경우 — 예약에서 불러오기만 한 상태와 구별한다 */
+  function markEdited() { state.edited = true; setDirty(true); }
 
   /* =============================================================
      로그인 게이트
@@ -521,7 +525,7 @@
           if (nextAir) nextAir.textContent = won(airTotal());
         }
         recalc();
-        setDirty(true);
+        markEdited();
         return;
       }
       if (k === 'item') {
@@ -533,12 +537,12 @@
         const again = paper.querySelector('input[data-t="wd"][data-k="item"][data-i="' + i + '"]');
         if (again) { again.focus(); try { again.setSelectionRange(sel, sel); } catch (err) {} }
         recalc();
-        setDirty(true);
+        markEdited();
         return;
       }
       const obj = (el.dataset.t === 'dep' ? state.dep : state.wd)[+el.dataset.i];
       if (obj) obj[k] = el.value;
-      if (k === 'name' || k === 'memo') setDirty(true);
+      if (k === 'name' || k === 'memo') markEdited();
     });
 
     paper.addEventListener('blur', function (e) {
@@ -571,7 +575,7 @@
         if (!arr.length) arr.push(t === 'dep' ? { date: '', name: '', nh: null, kb: null, memo: '' } : { item: '', nh: null, kb: null, memo: '' });
         renderRows();
         recalc();
-        setDirty(true);
+        markEdited();
       }
     });
 
@@ -582,7 +586,7 @@
       el.addEventListener('input', function () {
         const d = digits(el.value);
         if (el.value !== d) el.value = d;
-        recalc(); setDirty(true);
+        recalc(); markEdited();
       });
       el.addEventListener('blur', function () {
         const d = digits(el.value);
@@ -593,20 +597,25 @@
     $('#fNights').addEventListener('input', function () {
       const d = digits($('#fNights').value);
       if ($('#fNights').value !== d) $('#fNights').value = d;
-      setDirty(true);
+      markEdited();
     });
     ['#fLeader', '#fRegion', '#fManager', '#fNights'].forEach(function (id) {
-      $(id).addEventListener('input', function () { setDirty(true); });
+      $(id).addEventListener('input', function () { markEdited(); });
+    });
+    $('#fDepart').addEventListener('focusin', function () {
+      const el = $('#fDepart');
+      el.dataset.orig = el.value;
     });
     $('#fDepart').addEventListener('blur', function () {
       const el = $('#fDepart');
       const raw = el.value.trim();
-      if (!raw) { el.classList.remove('is-bad'); setDirty(true); return; }
+      const orig = el.dataset.orig || '';
+      if (!raw) { el.classList.remove('is-bad'); if (orig !== '') markEdited(); return; }
       const iso = parseDateInput(raw);
       if (iso === undefined) { el.classList.add('is-bad'); return; }
       el.classList.remove('is-bad');
       el.value = isoToShort(iso);
-      setDirty(true);
+      if (el.value !== orig) markEdited();
     });
     $('#fDepart').addEventListener('input', function () { $('#fDepart').classList.remove('is-bad'); });
   }
@@ -739,7 +748,7 @@
     }
     renderDep();
     recalc();
-    setDirty(true);
+    markEdited();
     $('#bankPaste').value = '';
     state.parsed = [];
     renderParsed();
@@ -941,7 +950,7 @@
 
     $('#addDep').addEventListener('click', function () {
       state.dep.push({ date: '', name: '', nh: null, kb: null, memo: '' });
-      renderDep(); recalc(); setDirty(true);
+      renderDep(); recalc(); markEdited();
       const rows = $('#depRows').querySelectorAll('tr');
       const last = rows[rows.length - 1];
       const inp = last && last.querySelector('input[data-k="date"]');
@@ -949,14 +958,14 @@
     });
     $('#addWd').addEventListener('click', function () {
       state.wd.push({ item: '', nh: null, kb: null, memo: '' });
-      renderWd(); recalc(); setDirty(true);
+      renderWd(); recalc(); markEdited();
       const rows = $('#wdRows').querySelectorAll('tr');
       const last = rows[rows.length - 1];
       const inp = last && last.querySelector('input[data-k="item"]');
       if (inp) inp.focus();
     });
     $('#newBtn').addEventListener('click', function () {
-      if (state.dirty && !window.confirm('저장하지 않은 변경이 있습니다. 새로 시작할까요?')) return;
+      if (state.edited && !window.confirm('저장하지 않은 변경이 있습니다. 새로 시작할까요?')) return;
       newDoc();
     });
     $('#saveBtn').addEventListener('click', function () { save(false); });
@@ -971,7 +980,7 @@
       const openBtn = e.target.closest('[data-open]');
       const bookBtn = e.target.closest('[data-booking]');
       if (!openBtn && !bookBtn) return;
-      if (state.dirty && !window.confirm('저장하지 않은 변경이 있습니다. 다른 정산서를 열까요?')) return;
+      if (state.edited && !window.confirm('저장하지 않은 변경이 있습니다. 다른 정산서를 열까요?')) return;
       if (openBtn) {
         const row = findRow(openBtn.getAttribute('data-open'));
         if (row) openRow(row);
@@ -982,7 +991,7 @@
     $('#bookingPick').addEventListener('change', async function (e) {
       const v = e.target.value;
       if (!v) return;
-      if (state.dirty && !window.confirm('저장하지 않은 변경이 있습니다. 예약 정보로 채울까요?')) { e.target.value = ''; return; }
+      if (state.edited && !window.confirm('저장하지 않은 변경이 있습니다. 예약 정보로 채울까요?')) { e.target.value = ''; return; }
       await openBooking(v);
       e.target.value = '';
     });
@@ -1037,7 +1046,7 @@
       }
     });
     window.addEventListener('beforeunload', function (e) {
-      if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
+      if (state.edited) { e.preventDefault(); e.returnValue = ''; }
     });
   }
 
