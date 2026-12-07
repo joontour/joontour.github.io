@@ -297,7 +297,8 @@
      표 렌더
      ============================================================= */
   function moneyCell(kind, i, k, v) {
-    return '<input class="cell num" data-t="' + kind + '" data-i="' + i + '" data-k="' + k + '" inputmode="numeric" autocomplete="off" value="' + (v == null ? '' : won(v)) + '">';
+    const shown = (v == null || Number(v) === 0) ? '' : won(v);
+    return '<input class="cell num" data-t="' + kind + '" data-i="' + i + '" data-k="' + k + '" inputmode="numeric" autocomplete="off" value="' + shown + '">';
   }
   function textCell(kind, i, k, v, cls, ph) {
     return '<input class="cell ' + (cls || '') + '" data-t="' + kind + '" data-i="' + i + '" data-k="' + k + '" autocomplete="off" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '">';
