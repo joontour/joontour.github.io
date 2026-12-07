@@ -836,6 +836,22 @@
     $('#logoutBtn').addEventListener('click', signOut);
     $('#deniedLogout').addEventListener('click', signOut);
 
+    $('#addDep').addEventListener('click', function () {
+      state.dep.push({ date: '', name: '', nh: null, kb: null, memo: '' });
+      renderDep(); recalc(); setDirty(true);
+      const rows = $('#depRows').querySelectorAll('tr');
+      const last = rows[rows.length - 1];
+      const inp = last && last.querySelector('input[data-k="date"]');
+      if (inp) inp.focus();
+    });
+    $('#addWd').addEventListener('click', function () {
+      state.wd.push({ item: '', nh: null, kb: null, memo: '' });
+      renderWd(); recalc(); setDirty(true);
+      const rows = $('#wdRows').querySelectorAll('tr');
+      const last = rows[rows.length - 1];
+      const inp = last && last.querySelector('input[data-k="item"]');
+      if (inp) inp.focus();
+    });
     $('#newBtn').addEventListener('click', function () {
       if (state.dirty && !window.confirm('저장하지 않은 변경이 있습니다. 새로 시작할까요?')) return;
       newDoc();
