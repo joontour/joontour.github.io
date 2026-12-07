@@ -310,10 +310,10 @@
       html += '<tr>'
         + '<td class="no">' + (i + 1) + '<button type="button" class="rowdel" data-del="dep" data-i="' + i + '" title="이 행 삭제" aria-label="행 삭제">✕</button></td>'
         + '<td>' + textCell('dep', i, 'date', isoToShort(d.date), 'ctr', '26.11.10') + '</td>'
-        + '<td>' + textCell('dep', i, 'name', d.name, 'ctr', '입금자') + '</td>'
+        + '<td>' + textCell('dep', i, 'name', d.name, 'ctr') + '</td>'
         + '<td>' + moneyCell('dep', i, 'nh', d.nh) + '</td>'
         + '<td>' + moneyCell('dep', i, 'kb', d.kb) + '</td>'
-        + '<td>' + textCell('dep', i, 'memo', d.memo, '', '메모') + '</td>'
+        + '<td>' + textCell('dep', i, 'memo', d.memo) + '</td>'
         + '</tr>';
     });
     if (!state.dep.length) {
@@ -338,7 +338,7 @@
         + '<td>' + textCell('wd', i, 'item', w.item, '', '항목') + '</td>'
         + '<td>' + moneyCell('wd', i, 'nh', w.nh) + '</td>'
         + '<td>' + moneyCell('wd', i, 'kb', w.kb) + '</td>'
-        + '<td>' + textCell('wd', i, 'memo', w.memo, '', '메모') + '</td>'
+        + '<td>' + textCell('wd', i, 'memo', w.memo) + '</td>'
         + '</tr>';
       const isAir = String(w.item || '').indexOf('항공') >= 0;
       const nextAir = rows[i + 1] && String(rows[i + 1].item || '').indexOf('항공') >= 0;
@@ -376,6 +376,7 @@
     const air = $('[data-airsub]');
     if (air) air.textContent = won(airTotal());
     $('#contractVal').textContent = won(s.contract);
+    $('#contractWrap').hidden = !(s.contract > 0);
     $('#inVal').textContent = won(s.inT);
     $('#outVal').textContent = won(s.outT);
     $('#profitVal').textContent = won(s.profit);
