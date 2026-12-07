@@ -327,13 +327,13 @@ tbody tr[data-st="취소"] td.xpax, tbody tr[data-st="취소"] td.xregion { back
 /* 취소 — 출발일과 무관하게 가장 어두운 채우기 (남색·연노랑보다 우선) */
 .xgrid tbody tr[data-tone="cancel"] > td,
 .xgrid tbody tr[data-tone="cancel"] > th.xgutter {
-  background-color: #1f2937 !important;
+  background-color: #111827 !important;
   color: #f2f5f8;
   border-bottom-color: rgba(255, 255, 255, .16);
   border-right-color: rgba(255, 255, 255, .16);
 }
 .xgrid tbody tr[data-tone="cancel"] > th.xgutter {
-  background-color: #111827 !important; color: #9aa6b5; border-left-color: #f08a70;
+  background-color: #0a0f18 !important; color: #9aa6b5; border-left-color: #f08a70;
 }
 .xgrid tbody tr[data-tone="cancel"] .cellin { color: #f2f5f8; }
 .xgrid tbody tr[data-tone="cancel"] .cellin::placeholder { color: #7b8794; }
@@ -346,12 +346,12 @@ tbody tr[data-st="취소"] td.xpax, tbody tr[data-st="취소"] td.xregion { back
   background: rgba(255, 255, 255, .16); color: #ffffff;
 }
 .xgrid tbody tr[data-tone="cancel"] .dday {
-  background: rgba(255, 255, 255, .92); color: #111827; font-weight: 700;
+  background: rgba(255, 255, 255, .92); color: #0a0f18; font-weight: 700;
 }
-.xgrid tbody tr[data-tone="cancel"]:hover > td { background-color: #2a3546 !important; }
-.xgrid tbody tr[data-tone="cancel"]:hover > th.xgutter { background-color: #19212e !important; }
+.xgrid tbody tr[data-tone="cancel"]:hover > td { background-color: #1c2534 !important; }
+.xgrid tbody tr[data-tone="cancel"]:hover > th.xgutter { background-color: #111a26 !important; }
 .xgrid tbody tr[data-tone="cancel"] > td:focus-within {
-  background-color: #1f2937 !important;
+  background-color: #111827 !important;
   box-shadow: inset 0 0 0 2px #9fc4f0;
 }
 .xgrid tbody tr[data-tone="cancel"] > td:focus-within .cellin { color: #ffffff; }
