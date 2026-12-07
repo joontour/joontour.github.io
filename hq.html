@@ -14,9 +14,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#243044">
 <meta name="format-detection" content="telephone=no">
-<link rel="manifest" href="hq.webmanifest">
-<link rel="icon" href="assets/img/hq-icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="manifest" href="hq.webmanifest?v=20261207">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=20261207">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=20261207">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <style>
 :root{
@@ -65,11 +68,9 @@ button{font-family:inherit;color:inherit}
 /* ---------- 헤더 ---------- */
 .hq-head{display:flex;align-items:center;gap:12px;padding:2px 2px 16px}
 .hq-mark{
-  flex:0 0 auto;width:46px;height:46px;border-radius:14px;
-  display:grid;place-items:center;
-  font-family:'Noto Serif KR',Georgia,serif;font-size:24px;font-weight:700;color:#1b2534;
-  background:linear-gradient(150deg,#f3dcaa,#d4af6a 58%,#b8904c);
-  box-shadow:0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6);
+  flex:0 0 auto;width:46px;height:46px;border-radius:12px;
+  display:block;object-fit:contain;background:#fff;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
 }
 .hq-head__text{min-width:0;flex:1 1 auto}
 .hq-head__title{
@@ -353,7 +354,7 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
 
   <!-- ================= 헤더 ================= -->
   <header class="hq-head">
-    <div class="hq-mark" aria-hidden="true">J</div>
+    <img class="hq-mark" src="assets/img/favicon-192.png?v=20261207" alt="" width="46" height="46" aria-hidden="true">
     <div class="hq-head__text">
       <h1 class="hq-head__title">상훈님 비서실 HQ</h1>
       <p class="hq-head__sub">JOON TOUR · Secretary HQ</p>

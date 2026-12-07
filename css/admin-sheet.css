@@ -39,10 +39,9 @@
   padding: 0 20px; height: 54px;
 }
 .xbar__mark {
-  width: 26px; height: 26px; border-radius: 7px;
-  background: #f3ead9; color: var(--green);
-  display: grid; place-items: center;
-  font-weight: 700; font-size: 14px; letter-spacing: 0;
+  width: 26px; height: 26px; border-radius: 6px;
+  background: #fff;
+  display: block; object-fit: contain;
   flex: 0 0 auto;
 }
 .xbar__title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
