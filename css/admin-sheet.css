@@ -279,6 +279,66 @@ tbody tr[data-st="취소"] th.xgutter { border-left-color: #c4552e; }
 tbody tr[data-st="취소"] td { color: #9aa5a0; }
 tbody tr[data-st="취소"] td.xpax, tbody tr[data-st="취소"] td.xregion { background: #f4f5f4; }
 
+/* ---------- 출발일 기준 행 채우기 (남색 = 출발 지남 · 연노랑 = D-15 이내) ----------
+   인원(주황)·지역(파랑)·계산(fx 회색) 등 개별 셀 배경보다 우선해
+   행 전체가 한 색으로 끊김 없이 이어지게 한다. */
+.xgrid tbody tr[data-tone] > td,
+.xgrid tbody tr[data-tone] > th.xgutter { border-bottom-color: rgba(0, 0, 0, .06); }
+
+/* 이미 출발 — 남색 채우기 */
+.xgrid tbody tr[data-tone="past"] > td,
+.xgrid tbody tr[data-tone="past"] > th.xgutter {
+  background-color: #1b365d !important;
+  border-bottom-color: rgba(255, 255, 255, .14);
+  border-right-color: rgba(255, 255, 255, .14);
+}
+.xgrid tbody tr[data-tone="past"] > td { color: #e6eef8; }
+.xgrid tbody tr[data-tone="past"] > th.xgutter {
+  background-color: #152c4e !important; color: #a9bed6;
+}
+.xgrid tbody tr[data-tone="past"] .cellin { color: #eaf2fb; }
+.xgrid tbody tr[data-tone="past"] .cellin::placeholder { color: #7f97b3; }
+.xgrid tbody tr[data-tone="past"] td.xleader .cellin { color: #a9d1ff; }
+.xgrid tbody tr[data-tone="past"] td.xcalc { color: #b9cde3; }
+.xgrid tbody tr[data-tone="past"] td.xcalc strong { color: #ffffff; }
+.xgrid tbody tr[data-tone="past"] td.xmemo { color: #c8d7e8; }
+.xgrid tbody tr[data-tone="past"] td.xact .xact__btn { color: #93aecd; }
+.xgrid tbody tr[data-tone="past"] td.xact .xact__btn:hover {
+  background: rgba(255, 255, 255, .14); color: #ffffff;
+}
+/* 남색 위 DDAY 배지 — 밝은 알약으로 반전 */
+.xgrid tbody tr[data-tone="past"] .dday {
+  background: rgba(255, 255, 255, .9); color: #1b365d; font-weight: 700;
+}
+/* 남색 위 상태 색 띠 — 어두운 기본색 대신 밝은 톤 */
+.xgrid tbody tr[data-tone="past"][data-st="상담·가예약"] > th.xgutter { border-left-color: #d9c9a7; }
+.xgrid tbody tr[data-tone="past"][data-st="계약금 입금"] > th.xgutter { border-left-color: #8fd3b0; }
+.xgrid tbody tr[data-tone="past"][data-st="완납"] > th.xgutter { border-left-color: #8fd3b0; }
+.xgrid tbody tr[data-tone="past"][data-st="여행완료"] > th.xgutter { border-left-color: #a9b8d4; }
+.xgrid tbody tr[data-tone="past"][data-st="취소"] > th.xgutter { border-left-color: #e79b83; }
+.xgrid tbody tr[data-tone="past"]:hover > td { background-color: #24446f !important; }
+.xgrid tbody tr[data-tone="past"]:hover > th.xgutter { background-color: #1a3559 !important; }
+.xgrid tbody tr[data-tone="past"] > td:focus-within {
+  background-color: #1b365d !important;
+  box-shadow: inset 0 0 0 2px #8fc0ff;
+}
+.xgrid tbody tr[data-tone="past"] > td:focus-within .cellin { color: #ffffff; }
+
+/* 출발 D-15 이내 — 옅은 노랑 채우기 */
+.xgrid tbody tr[data-tone="soon"] > td,
+.xgrid tbody tr[data-tone="soon"] > th.xgutter {
+  background-color: #fef9c3 !important;
+  border-bottom-color: #f2e7a0;
+  border-right-color: #f2e7a0;
+}
+.xgrid tbody tr[data-tone="soon"] > th.xgutter { background-color: #fbf1b0 !important; color: #7a6a2a; }
+.xgrid tbody tr[data-tone="soon"]:hover > td { background-color: #fdf3a6 !important; }
+.xgrid tbody tr[data-tone="soon"]:hover > th.xgutter { background-color: #f8eea2 !important; }
+.xgrid tbody tr[data-tone="soon"] > td:focus-within {
+  background-color: #fef9c3 !important;
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+
 /* 행 메뉴 버튼 */
 td.xact { text-align: center; padding: 0; }
 .xact__btn {

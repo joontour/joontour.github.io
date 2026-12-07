@@ -248,6 +248,16 @@
   function dueOf(row) { return Math.max(0, totalOf(row) + extraOf(row) - (row.deposit || 0)); }
   function ddayOf(row) { return daysFromToday(row.depart_date); }
 
+  /* 출발일 기준 행 채우기 구분
+     past = 이미 출발(남색) · soon = 오늘~D-15(연노랑) · '' = 기본 배경 */
+  function rowTone(iso) {
+    const d = daysFromToday(iso || null);
+    if (d === null) return '';
+    if (d < 0) return 'past';
+    if (d <= 15) return 'soon';
+    return '';
+  }
+
   function sortRows() {
     state.rows.sort(function (a, b) {
       const ad = a.depart_date || '';
@@ -675,8 +685,10 @@
       n += 1;
       const total = totalOf(r);
       const due = dueOf(r);
+      const tone = rowTone(r.depart_date);
       const blankCalc = (r.price <= 0 && !r.extra && !r.deposit);
-      return '<tr data-id="' + esc(r.id) + '" data-st="' + esc(r.status) + '">' +
+      return '<tr data-id="' + esc(r.id) + '" data-st="' + esc(r.status) + '"' +
+        (tone ? ' data-tone="' + tone + '"' : '') + '>' +
         '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
         inputCell('reserved_at', fmtCellDate(r.reserved_at), { td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '예약일', title: fmtLongDate(r.reserved_at) }) +
         inputCell('depart_date', fmtCellDate(r.depart_date), { td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '출발일', title: fmtLongDate(r.depart_date) }) +
@@ -733,6 +745,10 @@
     const iso = depart ? parseDateInput(depart.value) : null;
     const ddCell = tr.querySelector('[data-calc="dday"]');
     if (ddCell) ddCell.innerHTML = ddayBadge({ depart_date: iso && iso !== undefined ? iso : null });
+    // 출발일을 고치면 행 채우기 색도 바로 따라간다
+    const tone = rowTone(iso && iso !== undefined ? iso : null);
+    if (tone) tr.setAttribute('data-tone', tone);
+    else tr.removeAttribute('data-tone');
     return { total: total, due: due };
   }
 
