@@ -14,8 +14,8 @@
   const SUPABASE_URL = 'https://lexomgfpawzxqoqbzrfp.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxleG9tZ2ZwYXd6eHFvcWJ6cmZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzk0NzYsImV4cCI6MjExMTcxNTQ3Nn0.bL-TJprbdzyIMvLMdZytcjaNebX-q2AG_EHWj4T-m6c';
 
+  /* 기본 출금 행 — 항공 2줄(소계 포함) · 지상비 · 잔금 · 비자 · 보험 */
   const DEFAULT_WD = [
-    { item: '항공', nh: null, kb: null, memo: '' },
     { item: '항공', nh: null, kb: null, memo: '' },
     { item: '항공', nh: null, kb: null, memo: '' },
     { item: '지상비', nh: null, kb: null, memo: '' },
@@ -23,6 +23,42 @@
     { item: '비자', nh: null, kb: null, memo: '' },
     { item: '보험', nh: null, kb: null, memo: '' }
   ];
+
+  /* 기본 입금 행 — 빈 5줄 */
+  function defaultDep() {
+    const rows = [];
+    for (let i = 0; i < 5; i++) rows.push({ date: '', name: '', nh: null, kb: null, memo: '' });
+    return rows;
+  }
+
+  /* 박수 — itinerary("5박"·"14박"·"5+1박")에서 표시용 문자열을 뽑는다.
+     "5+1박"처럼 더하기가 붙은 값도 잘리지 않게 통째로 읽는다. */
+  const NIGHTS_MEMO = '박수 ';
+  function nightsFromItinerary(it) {
+    const s = String(it == null ? '' : it);
+    const m = s.match(/(\d+(?:\s*\+\s*\d+)*)\s*박/) || s.match(/(\d+)\s*[Nn](?:\s|$)/);
+    if (!m) return null;
+    return m[1].replace(/\s+/g, '');
+  }
+  /* 표시용 박수 → DB integer nights ("5" → 5, "5+1" → 6) */
+  function nightsNumber(label) {
+    const s = String(label == null ? '' : label).replace(/\s+/g, '');
+    if (!s) return null;
+    if (/^\d+$/.test(s)) return Number(s);
+    if (/^\d+(?:\+\d+)+$/.test(s)) return s.split('+').reduce(function (a, b) { return a + Number(b); }, 0);
+    return null;
+  }
+  /* 저장된 행에서 박수 표시값 — "5+1"처럼 정수가 아닌 값은 memo(박수 …)에 보관한다 */
+  function nightsLabelOf(row) {
+    if (!row) return '';
+    const memo = String(row.memo || '');
+    if (memo.indexOf(NIGHTS_MEMO) === 0) {
+      const lab = memo.slice(NIGHTS_MEMO.length).trim();
+      if (lab) return lab;
+    }
+    if (row.nights_label) return String(row.nights_label);
+    return row.nights ? String(row.nights) : '';
+  }
 
   const BANK_STOP = ['폰카카오', '카카오뱅크', '인터넷', '모바일', 'ATM', '자동이체', '자동', '창구',
     '급여', '이체', '입금', '출금', '농협', '농은', '국민', '신한', '하나', '우리', '기업', '토스',
@@ -39,6 +75,7 @@
     bookingId: null,
     list: [],
     bookings: null,
+    memoBase: '',
     dep: [],
     wd: [],
     parsed: [],
@@ -350,7 +387,7 @@
     $('#fLeader').value = row.leader_name || '';
     $('#fPax').value = row.pax ? String(row.pax) : '';
     $('#fPrice').value = row.price_per_person ? won(row.price_per_person) : '';
-    $('#fNights').value = row.nights ? String(row.nights) : '';
+    $('#fNights').value = nightsLabelOf(row);
     $('#fRegion').value = row.region || '';
     $('#fManager').value = row.manager || '';
     $('#fExtra').value = row.extra_cost ? won(row.extra_cost) : '';
@@ -366,9 +403,11 @@
   function openRow(row) {
     if (!row) return;
     state.id = row.id;
+    state.memoBase = String(row.memo || '').indexOf('박수 ') === 0 ? '' : String(row.memo || '');
     state.bookingId = row.booking_id || null;
     fillFields(row);
-    state.dep = (Array.isArray(row.deposits) ? row.deposits : []).map(function (d) {
+    const depSrc = Array.isArray(row.deposits) && row.deposits.length ? row.deposits : defaultDep();
+    state.dep = depSrc.map(function (d) {
       return { date: d.date || '', name: d.name || '', nh: d.nh == null ? null : num(d.nh), kb: d.kb == null ? null : num(d.kb), memo: d.memo || '' };
     });
     const wdSrc = Array.isArray(row.withdrawals) && row.withdrawals.length ? row.withdrawals : DEFAULT_WD;
@@ -386,8 +425,9 @@
   function newDoc() {
     state.id = null;
     state.bookingId = null;
+    state.memoBase = '';
     clearFields();
-    state.dep = [{ date: '', name: '', nh: null, kb: null, memo: '' }];
+    state.dep = defaultDep();
     state.wd = DEFAULT_WD.map(function (w) { return { item: w.item, nh: null, kb: null, memo: '' }; });
     renderRows();
     recalc();
@@ -595,8 +635,10 @@
       });
     });
     $('#fNights').addEventListener('input', function () {
-      const d = digits($('#fNights').value);
-      if ($('#fNights').value !== d) $('#fNights').value = d;
+      const el = $('#fNights');
+      // "5" 뿐 아니라 "5+1" 같은 표기도 그대로 두고 숫자·+ 만 남긴다
+      const v = el.value.replace(/[^0-9+]/g, '');
+      if (el.value !== v) el.value = v;
       markEdited();
     });
     ['#fLeader', '#fRegion', '#fManager', '#fNights'].forEach(function (id) {
@@ -739,12 +781,12 @@
       });
       added += 1;
     });
-    // 빈 기본 행 정리
-    if (state.dep.length > added) {
-      state.dep = state.dep.filter(function (d, i) {
-        if (i === 0 && !d.date && !d.name && d.nh == null && d.kb == null && !d.memo) return false;
-        return true;
+    // 빈 기본 행 정리 — 붙여넣은 줄을 넣은 뒤 남은 빈 줄은 지운다
+    if (added) {
+      state.dep = state.dep.filter(function (d) {
+        return (d.date && d.date.trim()) || (d.name && d.name.trim()) || d.nh != null || d.kb != null || (d.memo && d.memo.trim());
       });
+      if (!state.dep.length) state.dep = defaultDep();
     }
     renderDep();
     recalc();
@@ -773,7 +815,12 @@
       leader_name: ($('#fLeader').value || '').trim(),
       pax: numOrNull($('#fPax').value),
       price_per_person: numOrNull($('#fPrice').value) || 0,
-      nights: numOrNull($('#fNights').value),
+      nights: nightsNumber($('#fNights').value),
+      memo: (function () {
+        const lab = String($('#fNights').value || '').replace(/\s+/g, '');
+        if (lab && !/^\d+$/.test(lab)) return NIGHTS_MEMO + lab;
+        return state.memoBase || '';
+      })(),
       region: ($('#fRegion').value || '').trim(),
       manager: ($('#fManager').value || '').trim(),
       extra_cost: numOrNull($('#fExtra').value) || 0,
@@ -854,11 +901,6 @@
     return state.bookings;
   }
 
-  function nightsFromItinerary(it) {
-    const m = String(it || '').match(/(\d+)\s*박/);
-    return m ? Number(m[1]) : null;
-  }
-
   async function openBooking(bookingId) {
     if (!bookingId) return;
     const exist = state.list.filter(function (r) { return r.booking_id === bookingId; })[0];
@@ -872,11 +914,13 @@
     }
     state.id = null;
     state.bookingId = bookingId;
-    state.dep = [{ date: '', name: '', nh: null, kb: null, memo: '' }];
+    state.memoBase = '';
+    state.dep = defaultDep();
     state.wd = DEFAULT_WD.map(function (w) { return { item: w.item, nh: null, kb: null, memo: '' }; });
     fillFields({
       depart_date: b.depart_date, leader_name: bookingLeader(b), pax: b.pax,
-      price_per_person: b.price_per_person, nights: nightsFromItinerary(b.itinerary),
+      price_per_person: b.price_per_person,
+      nights_label: nightsFromItinerary(b.itinerary), nights: nightsNumber(nightsFromItinerary(b.itinerary)),
       region: bookingRegion(b), manager: b.land_company || b.agency || '', extra_cost: b.extra_cost
     });
     renderRows();
