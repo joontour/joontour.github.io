@@ -613,10 +613,10 @@
   const COL_META = {
     reserved_at: { letter: 'A' },
     depart_date: { letter: 'B' },
-    itinerary: { letter: 'C' },
-    agency: { letter: 'D' },
-    leader: { letter: 'E' },
-    pax: { letter: 'F' },
+    agency: { letter: 'C' },
+    leader: { letter: 'D' },
+    pax: { letter: 'E' },
+    itinerary: { letter: 'F' },
     region: { letter: 'G' },
     land: { letter: 'H' },
     price: { letter: 'I' },
@@ -626,6 +626,22 @@
     due_amount: { letter: 'M' },
     dday: { letter: 'N' },
     memo: { letter: 'O' }
+  };
+
+  /* 시트 열 ↔ Supabase 컬럼 */
+  const DB_COL = {
+    reserved_at: 'reserved_at',
+    depart_date: 'depart_date',
+    agency: 'agency',
+    leader: 'leader_name',
+    pax: 'pax',
+    itinerary: 'itinerary',
+    region: 'region',
+    land: 'land_company',
+    price: 'price_per_person',
+    extra: 'extra_cost',
+    deposit: 'deposit_amount',
+    memo: 'memo'
   };
 
   function inputCell(col, value, opts) {
@@ -664,10 +680,10 @@
         '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
         inputCell('reserved_at', fmtCellDate(r.reserved_at), { td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '예약일', title: fmtLongDate(r.reserved_at) }) +
         inputCell('depart_date', fmtCellDate(r.depart_date), { td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '출발일', title: fmtLongDate(r.depart_date) }) +
-        inputCell('itinerary', r.itinerary, { maxlength: 40, label: '일정' }) +
         inputCell('agency', r.agency, { maxlength: 60, label: '여행사' }) +
         inputCell('leader', r.leader, { td: 'xleader', maxlength: 60, label: '대표자' }) +
         inputCell('pax', r.pax ? String(r.pax) : '', { td: 'xpax', inputmode: 'numeric', maxlength: 3, label: '인원' }) +
+        inputCell('itinerary', r.itinerary, { maxlength: 40, label: '박수' }) +
         inputCell('region', r.region, { td: 'xregion', maxlength: 40, label: '지역' }) +
         inputCell('land', r.land, { maxlength: 60, label: '랜드' }) +
         inputCell('price', r.price ? won(r.price) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '1인 여행요금' }) +
@@ -819,7 +835,7 @@
       next = iso || '';
       row[col] = iso;
       input.value = fmtCellDate(iso);
-      if (next !== prev) patch[col] = iso;
+      if (next !== prev) patch[DB_COL[col]] = iso;
     } else if (col === 'pax') {
       const d = digits(raw);
       let v = d ? Number(d) : null;
@@ -833,7 +849,7 @@
       next = String(v);
       row[col] = v;
       input.value = v ? won(v) : '';
-      if (next !== prev) patch[col] = v;
+      if (next !== prev) patch[DB_COL[col]] = v;
     } else {
       const v = String(raw || '').trim();
       next = v;
@@ -844,7 +860,7 @@
       } else {
         row[col] = v;
         input.value = v;
-        if (next !== prev) patch[col] = v;
+        if (next !== prev) patch[DB_COL[col] || col] = v;
       }
     }
 
@@ -986,7 +1002,7 @@
   function downloadCsv() {
     const rows = visibleRows();
     if (!rows.length) { toast('내려받을 예약이 없습니다', true); return; }
-    const head = ['예약일', '출발일', '일정(몇박며칠)', '여행사', '대표자', '인원', '지역', '랜드',
+    const head = ['예약일', '출발일', '여행사', '대표자', '인원', '박수', '지역', '랜드',
       '1인 여행요금', '전체 여행요금', '추가비용', '예약금', '잔금', 'DDAY', '메모', '상태'];
     const lines = [head.map(csvCell).join(',')];
     let total = 0, due = 0, pax = 0;
@@ -994,15 +1010,15 @@
       total += totalOf(r); due += dueOf(r); pax += (r.pax || 0);
       const d = ddayOf(r);
       lines.push([
-        r.reserved_at || '', r.depart_date || '', r.itinerary, r.agency, r.leader,
-        r.pax == null ? '' : r.pax, r.region, r.land,
+        r.reserved_at || '', r.depart_date || '', r.agency, r.leader,
+        r.pax == null ? '' : r.pax, r.itinerary, r.region, r.land,
         r.price || 0, totalOf(r), extraOf(r), r.deposit || 0, dueOf(r),
         d === null ? '미정' : (d < 0 ? 'D+' + Math.abs(d) : (d === 0 ? 'D-DAY' : 'D-' + d)),
         r.memo, r.status
       ].map(csvCell).join(','));
     });
     lines.push('');
-    lines.push(['합계', rows.length + '건', '', '', '', pax, '', '', '', total, '', '', due, '', '', ''].map(csvCell).join(','));
+    lines.push(['합계', rows.length + '건', '', '', pax, '', '', '', '', total, '', '', due, '', '', ''].map(csvCell).join(','));
 
     const csv = '\ufeff' + lines.join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1043,6 +1059,166 @@
     const col = input.dataset.col;
     const v = input.value.trim();
     setFormula(ref, v || '(빈 셀)');
+  }
+
+  /* =============================================================
+     엑셀 · 구글시트 붙여넣기 (Ctrl+V)
+     -------------------------------------------------------------
+     엑셀 15열 순서 그대로 매핑한다. 자동 계산 열(전체 여행요금·잔금·DDAY)은
+     null 로 두어 값을 덮어쓰지 않고, 열 위치만 유지한다.
+     ============================================================= */
+  const PASTE_COLS = [
+    'reserved_at', 'depart_date', 'agency', 'leader', 'pax', 'itinerary',
+    'region', 'land', 'price', null, 'extra', 'deposit', null, null, 'memo'
+  ];
+
+  function dataColIndex(td) {
+    const tr = td && td.parentElement;
+    if (!tr) return -1;
+    return Array.prototype.indexOf.call(tr.children, td) - 1;
+  }
+
+  /* 붙여넣은 한 칸 → DB 컬럼 기준 patch (못 알아보면 null) */
+  function pasteValue(col, raw) {
+    const text = String(raw == null ? '' : raw).trim();
+    if (col === 'reserved_at' || col === 'depart_date') {
+      const iso = parseDateInput(text);
+      if (iso === undefined) return null;
+      const p = {}; p[col] = iso; return p;
+    }
+    if (col === 'pax') {
+      const d = digits(text);
+      let v = d ? Number(d) : null;
+      if (v && v > 200) v = 200;
+      if (v !== null && !(v >= 1)) v = null;
+      return { pax: v };
+    }
+    if (col === 'price' || col === 'extra' || col === 'deposit') {
+      const p = {}; p[DB_COL[col]] = num(digits(text)); return p;
+    }
+    if (col === 'leader') {
+      return { leader_name: text, customer_name: text || '미입력' };
+    }
+    if (col === 'land') return { land_company: text };
+    const p = {}; p[DB_COL[col] || col] = text; return p;
+  }
+
+  /* DB patch 를 화면 행 객체에 반영 */
+  function applyPatchToRow(row, patch) {
+    Object.keys(patch).forEach(function (k) {
+      const v = patch[k];
+      if (k === 'leader_name') row.leader = v;
+      else if (k === 'customer_name') row.customer = v;
+      else if (k === 'price_per_person') row.price = Number(v) || 0;
+      else if (k === 'extra_cost') row.extra = Number(v) || 0;
+      else if (k === 'deposit_amount') row.deposit = Number(v) || 0;
+      else if (k === 'land_company') row.land = v;
+      else if (k === 'total_amount') row.legacyTotal = Number(v) || 0;
+      else if (k in row) row[k] = v;
+    });
+  }
+
+  async function pasteBlock(input, text) {
+    const tr0 = input.closest('tr');
+    const trs = visibleTrs();
+    const startRow = trs.indexOf(tr0);
+    if (startRow < 0) return;
+    const startCol = dataColIndex(input.closest('td'));
+    if (startCol < 0 || startCol >= PASTE_COLS.length) return;
+
+    const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+    if (!lines.length) return;
+    const matrix = lines.map(function (l) { return l.split('\t'); });
+
+    const stats = { cells: 0, rows: 0, skipped: 0, bad: 0 };
+    function buildPatch(cellsArr, into) {
+      cellsArr.forEach(function (raw, ci) {
+        const idx = startCol + ci;
+        if (idx >= PASTE_COLS.length) { stats.skipped += 1; return; }
+        const col = PASTE_COLS[idx];
+        if (!col) { stats.skipped += 1; return; }
+        const val = String(raw == null ? '' : raw).trim();
+        if (!val) return;
+        const p = pasteValue(col, val);
+        if (!p) { stats.bad += 1; return; }
+        Object.assign(into, p);
+        stats.cells += 1;
+      });
+    }
+
+    const targets = trs.slice(startRow).map(function (tr) {
+      return tr.dataset.id ? findRow(tr.dataset.id) : null;
+    }).filter(Boolean);
+
+    markSaving();
+    let failed = 0;
+
+    // 1) 보고 있는 행부터 아래로 채우기
+    const existingLines = Math.min(matrix.length, targets.length);
+    for (let i = 0; i < existingLines; i++) {
+      const row = targets[i];
+      const patch = {};
+      buildPatch(matrix[i], patch);
+      if (!Object.keys(patch).length) continue;
+
+      const pax = ('pax' in patch) ? patch.pax : row.pax;
+      const price = ('price_per_person' in patch) ? patch.price_per_person : row.price;
+      if ('pax' in patch || 'price_per_person' in patch) {
+        patch.total_amount = price > 0 ? price * (pax > 0 ? pax : 1) : 0;
+      }
+
+      const res = await state.sb.from('bookings').update(patch).eq('id', row.id);
+      if (res.error) { failed += 1; continue; }
+      applyPatchToRow(row, patch);
+      stats.rows += 1;
+    }
+
+    // 2) 줄이 더 많으면 새 행을 추가해 이어서 채우기
+    const extraLines = matrix.slice(existingLines);
+    if (extraLines.length) {
+      const payloads = extraLines.map(function (cellsArr) {
+        const payload = { customer_name: '미입력', status: '상담·가예약', reserved_at: todayKST() };
+        buildPatch(cellsArr, payload);
+        const price = Number(payload.price_per_person || 0);
+        const pax = payload.pax == null ? null : Number(payload.pax);
+        payload.total_amount = price > 0 ? price * (pax > 0 ? pax : 1) : 0;
+        return payload;
+      });
+      const res = await state.sb.from('bookings').insert(payloads).select();
+      if (res.error) {
+        failed += payloads.length;
+        toast('새 행을 추가하지 못했습니다: ' + res.error.message, true);
+      } else {
+        (res.data || []).forEach(function (r) { state.rows.push(normalizeRow(r)); });
+        stats.rows += (res.data || []).length;
+      }
+    }
+
+    sortRows();
+    render();
+
+    if (stats.rows) {
+      const first = targets[0];
+      if (first) {
+        const tr = $('#rows tr[data-id="' + first.id + '"]');
+        if (tr) {
+          const cells = tr.children;
+          const td = cells[startCol + 1];
+          const target = td && td.querySelector('input.cellin');
+          if (target) { target.focus(); try { target.setSelectionRange(target.value.length, target.value.length); } catch (err) {} }
+        }
+      }
+      markSaved();
+      let msg = stats.rows + '줄 · ' + stats.cells + '칸을 붙여넣었습니다';
+      if (stats.skipped) msg += ' (자동 계산 ' + stats.skipped + '칸은 건너뜀)';
+      if (stats.bad) msg += ' · 형식을 알아보지 못한 ' + stats.bad + '칸은 비워 둠';
+      toast(msg, false);
+    } else if (!failed) {
+      markSaved();
+      toast('붙여넣을 값이 없습니다', true);
+    }
+    if (failed) { markError(); toast(failed + '줄은 저장하지 못했습니다', true); }
   }
 
   /* ---------------- 이벤트 ---------------- */
@@ -1144,6 +1320,19 @@
       showFormulaFor(input);
     });
 
+    tbody.addEventListener('paste', function (e) {
+      const input = e.target;
+      if (!input.classList || !input.classList.contains('cellin')) return;
+      const cb = e.clipboardData || window.clipboardData;
+      const text = cb ? cb.getData('text/plain') : '';
+      if (!text) return;
+      // 한 칸짜리 값은 기본 붙여넣기(날짜·숫자 정규화는 포커스 아웃 때 처리)
+      const probe = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+      if (probe.indexOf('\t') < 0 && probe.indexOf('\n') < 0) return;
+      e.preventDefault();
+      pasteBlock(input, text);
+    });
+
     tbody.addEventListener('focusout', function (e) {
       const input = e.target;
       if (!input.classList || !input.classList.contains('cellin')) return;
@@ -1233,7 +1422,7 @@
         const letter = String.fromCharCode(65 + colIdx);
         const ref = letter + (rowIdx + 3);
         const kind = calcTd.getAttribute('data-calc');
-        const f = 'F' + (rowIdx + 3), i = 'I' + (rowIdx + 3), j = 'J' + (rowIdx + 3), k = 'K' + (rowIdx + 3), l = 'L' + (rowIdx + 3), b = 'B' + (rowIdx + 3);
+        const f = 'E' + (rowIdx + 3), i = 'I' + (rowIdx + 3), j = 'J' + (rowIdx + 3), k = 'K' + (rowIdx + 3), l = 'L' + (rowIdx + 3), b = 'B' + (rowIdx + 3);
         if (kind === 'total') setFormula(ref, '= ' + i + ' × ' + f + '   (1인 여행요금 × 인원)');
         else if (kind === 'due') setFormula(ref, '= ' + j + ' + ' + k + ' − ' + l + '   (전체 + 추가비용 − 예약금)');
         else if (kind === 'dday') setFormula(ref, '= ' + b + ' − 오늘   (출발일까지 남은 날)');
