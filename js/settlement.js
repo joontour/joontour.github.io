@@ -192,6 +192,17 @@
     return { no: no, name: who + (row.region ? ' · ' + row.region : '') };
   }
 
+  /* 예약(bookings) 대표자 — leader_name, 없으면 customer_name */
+  function bookingLeader(b) {
+    const lead = (b && b.leader_name ? String(b.leader_name) : '').trim();
+    if (lead) return lead;
+    const cust = (b && b.customer_name ? String(b.customer_name) : '').trim();
+    return (cust && cust !== '미입력') ? cust : '대표자 없음';
+  }
+  function bookingRegion(b) {
+    return (b && (b.region || b.course)) ? String(b.region || b.course) : '';
+  }
+
   async function loadList() {
     const box = $('#listItems');
     let res = await state.sb.from('settlements').select('*').order('depart_date', { ascending: false, nullsFirst: false });
@@ -207,26 +218,112 @@
     renderList();
   }
 
+  /* =============================================================
+     좌측 목록 = public.bookings 전체 + 정산서(settlements)
+     -------------------------------------------------------------
+     booking_id 로 짝지어 한 줄로 보여 주고, 예약과 연결되지 않은
+     단독 정산서도 같은 목록에 섞는다. 정렬은 admin.html 과 같이
+     출발일 오름차순, 출발일 미정은 맨 아래.
+     ============================================================= */
+  function buildItems() {
+    const byBooking = {};
+    const bookingIds = {};
+    (state.bookings || []).forEach(function (b) { bookingIds[b.id] = true; });
+    state.list.forEach(function (r) { if (r.booking_id) byBooking[r.booking_id] = r; });
+
+    const items = [];
+
+    (state.bookings || []).forEach(function (b) {
+      const row = byBooking[b.id] || null;
+      items.push({
+        key: row ? 's:' + row.id : 'b:' + b.id,
+        kind: row ? 'settle' : 'booking',
+        row: row,
+        booking: b,
+        date: (row && row.depart_date) || b.depart_date || null,
+        no: ((row && row.depart_date) || b.depart_date) ? isoToYmd((row && row.depart_date) || b.depart_date) : '—',
+        name: (row && row.leader_name) ? row.leader_name : bookingLeader(b),
+        region: (row && row.region) ? row.region : bookingRegion(b),
+        pax: row ? row.pax : b.pax,
+        manager: row ? (row.manager || '') : (b.land_company || b.agency || ''),
+        tail: b.created_at || '',
+        order: 1
+      });
+    });
+
+    state.list.forEach(function (r) {
+      if (r.booking_id && bookingIds[r.booking_id]) return; // 위에서 이미 한 줄로 표시
+      const lab = rowLabel(r);
+      items.push({
+        key: 's:' + r.id,
+        kind: 'settle',
+        row: r,
+        booking: null,
+        date: r.depart_date || null,
+        no: lab.no,
+        name: r.leader_name || '대표자 없음',
+        region: r.region || '',
+        pax: r.pax,
+        manager: r.manager || '',
+        tail: r.created_at || '',
+        order: 0
+      });
+    });
+
+    items.sort(function (a, b) {
+      if (a.date && b.date) {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        if (a.order !== b.order) return a.order - b.order;
+        return String(a.tail).localeCompare(String(b.tail));
+      }
+      if (a.date) return -1;
+      if (b.date) return 1;
+      return String(a.tail).localeCompare(String(b.tail));
+    });
+    return items;
+  }
+
   function renderList() {
     const box = $('#listItems');
     const q = state.q.trim().toLowerCase();
-    const rows = state.list.filter(function (r) {
+    const all = buildItems();
+    const items = all.filter(function (it) {
       if (!q) return true;
-      return [r.leader_name, r.region, r.manager, r.depart_date].join(' ').toLowerCase().indexOf(q) >= 0;
+      if (q === '미작성') return it.kind === 'booking';
+      return [it.name, it.region, it.manager, it.date || ''].join(' ').toLowerCase().indexOf(q) >= 0;
     });
-    if (!rows.length) {
-      box.innerHTML = '<p class="slist__empty">' + (state.list.length ? '검색 결과가 없습니다.' : '저장된 정산서가 없습니다.<br>오른쪽에서 새로 작성해 보세요.') + '</p>';
+
+    const countEl = $('#listCount');
+    if (countEl) countEl.textContent = items.length + '건';
+
+    if (!items.length) {
+      box.innerHTML = '<p class="slist__empty">' + (all.length ? '검색 결과가 없습니다.' : '표시할 예약·정산서가 없습니다.<br>예약관리에서 예약을 등록하거나 새 정산서를 써 보세요.') + '</p>';
       return;
     }
+
     let html = '';
-    rows.forEach(function (r) {
-      const lab = rowLabel(r);
-      const p = settleProfit(r);
-      html += '<button type="button" class="sitem' + (r.id === state.id ? ' is-on' : '') + '" data-open="' + esc(r.id) + '">'
-        + '<span class="sitem__top"><span class="sitem__no">' + esc(lab.no) + '</span>'
-        + '<span class="sitem__name">' + esc(lab.name) + '</span></span>'
-        + '<span class="sitem__sub">' + (r.pax ? r.pax + '명' : '인원 미정') + ' · 수익 <b>' + won(p.profit) + '</b>원</span>'
-        + '</button>';
+    items.forEach(function (it) {
+      const active = it.kind === 'settle'
+        ? (!!state.id && !!it.row && it.row.id === state.id)
+        : (!state.id && !!state.bookingId && !!it.booking && it.booking.id === state.bookingId);
+      const cls = 'sitem' + (it.kind === 'booking' ? ' sitem--booking' : '') + (active ? ' is-on' : '');
+      const label = esc(it.name) + (it.region ? ' · ' + esc(it.region) : '');
+
+      if (it.kind === 'booking') {
+        html += '<button type="button" class="' + cls + '" data-booking="' + esc(it.booking.id) + '">'
+          + '<span class="sitem__top"><span class="sitem__no">' + esc(it.no) + '</span>'
+          + '<span class="sitem__name">' + esc(it.name) + '</span>'
+          + '<span class="sitem__badge">미작성</span></span>'
+          + '<span class="sitem__sub">' + (it.pax ? it.pax + '명' : '인원 미정') + (it.region ? ' · ' + esc(it.region) : '') + '</span>'
+          + '</button>';
+      } else {
+        const p = settleProfit(it.row);
+        html += '<button type="button" class="' + cls + '" data-open="' + esc(it.row.id) + '">'
+          + '<span class="sitem__top"><span class="sitem__no">' + esc(it.no) + '</span>'
+          + '<span class="sitem__name" title="' + label + '">' + label + '</span></span>'
+          + '<span class="sitem__sub">' + (it.pax ? it.pax + '명' : '인원 미정') + ' · 수익 <b>' + won(p.profit) + '</b>원</span>'
+          + '</button>';
+      }
     });
     box.innerHTML = html;
   }
@@ -729,18 +826,22 @@
   async function loadBookings() {
     if (state.bookings) return state.bookings;
     const res = await state.sb.from('bookings')
-      .select('id,depart_date,leader_name,region,pax,price_per_person,extra_cost,itinerary,status')
+      .select('id,depart_date,leader_name,customer_name,region,course,pax,price_per_person,extra_cost,itinerary,status,land_company,agency,created_at')
       .order('depart_date', { ascending: false, nullsFirst: false })
-      .limit(80);
+      .limit(500);
     state.bookings = res.error ? [] : (res.data || []);
+    const withDoc = {};
+    state.list.forEach(function (r) { if (r.booking_id) withDoc[r.booking_id] = true; });
     const sel = $('#bookingPick');
     let html = '<option value="">예약에서 불러오기…</option>';
     state.bookings.forEach(function (b) {
       const no = b.depart_date ? isoToYmd(b.depart_date) : '—';
-      const lab = no + ' ' + (b.leader_name || '대표자 없음') + (b.region ? ' · ' + b.region : '') + (b.pax ? ' ' + b.pax + '명' : '');
+      const lab = no + ' ' + bookingLeader(b) + (bookingRegion(b) ? ' · ' + bookingRegion(b) : '') + (b.pax ? ' ' + b.pax + '명' : '')
+        + (withDoc[b.id] ? ' · 정산서 있음' : '');
       html += '<option value="' + esc(b.id) + '">' + esc(lab) + '</option>';
     });
     sel.innerHTML = html;
+    renderList();
     return state.bookings;
   }
 
@@ -765,14 +866,16 @@
     state.dep = [{ date: '', name: '', nh: null, kb: null, memo: '' }];
     state.wd = DEFAULT_WD.map(function (w) { return { item: w.item, nh: null, kb: null, memo: '' }; });
     fillFields({
-      depart_date: b.depart_date, leader_name: b.leader_name, pax: b.pax,
+      depart_date: b.depart_date, leader_name: bookingLeader(b), pax: b.pax,
       price_per_person: b.price_per_person, nights: nightsFromItinerary(b.itinerary),
-      region: b.region, manager: '', extra_cost: b.extra_cost
+      region: bookingRegion(b), manager: b.land_company || b.agency || '', extra_cost: b.extra_cost
     });
     renderRows();
     recalc();
-    setDocTitle((b.depart_date ? isoToYmd(b.depart_date) : '—') + ' ' + (b.leader_name || '대표자 없음') + (b.region ? ' · ' + b.region : '') + ' (예약에서 불러옴)');
+    setDocTitle((b.depart_date ? isoToYmd(b.depart_date) : '—') + ' ' + bookingLeader(b) + (bookingRegion(b) ? ' · ' + bookingRegion(b) : '') + ' (예약에서 불러옴)');
     setDirty(true);
+    renderList();
+    try { history.replaceState(null, '', location.pathname + '?booking=' + encodeURIComponent(bookingId)); } catch (e) {}
     toast('예약 정보를 불러왔습니다. 입금·출금을 채워 주세요.');
     try { $('#fDepart').focus(); } catch (e) {}
   }
@@ -865,12 +968,16 @@
       renderList();
     });
     $('#listItems').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-open]');
-      if (!btn) return;
-      const row = findRow(btn.getAttribute('data-open'));
-      if (!row) return;
+      const openBtn = e.target.closest('[data-open]');
+      const bookBtn = e.target.closest('[data-booking]');
+      if (!openBtn && !bookBtn) return;
       if (state.dirty && !window.confirm('저장하지 않은 변경이 있습니다. 다른 정산서를 열까요?')) return;
-      openRow(row);
+      if (openBtn) {
+        const row = findRow(openBtn.getAttribute('data-open'));
+        if (row) openRow(row);
+        return;
+      }
+      openBooking(bookBtn.getAttribute('data-booking'));
     });
     $('#bookingPick').addEventListener('change', async function (e) {
       const v = e.target.value;

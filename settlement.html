@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261205a">
 <link rel="stylesheet" href="css/admin-sheet.css?v=20261205f">
-<link rel="stylesheet" href="css/settlement.css?v=20261207d">
+<link rel="stylesheet" href="css/settlement.css?v=20261207e">
 </head>
 <body>
 
@@ -92,10 +92,11 @@
     <aside class="slist no-print" aria-label="정산서 목록">
       <div class="slist__head">
         <strong>정산서 목록</strong>
+        <span class="slist__count" id="listCount"></span>
         <button class="sbtn sbtn--sm" id="newBtn" type="button">+ 새로</button>
       </div>
       <div class="slist__search">
-        <input id="listSearch" type="search" placeholder="대표자 · 지역 검색" aria-label="정산서 검색">
+        <input id="listSearch" type="search" placeholder="대표자 · 지역 · 미작성" aria-label="정산서 검색">
       </div>
       <div class="slist__items" id="listItems">
         <p class="slist__empty">불러오는 중…</p>
@@ -248,6 +249,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/settlement.js?v=20261207g"></script>
+<script src="js/settlement.js?v=20261207h"></script>
 </body>
 </html>

@@ -43,6 +43,7 @@
   padding: 10px 11px 9px; border-bottom: 1px solid #e6e9e7;
 }
 .slist__head strong { font-size: 12.5px; font-weight: 700; color: var(--s-head-ink); }
+.slist__count { font-size: 10.5px; font-weight: 600; color: #8a9791; margin-left: 2px; }
 .slist__head .sbtn { margin-left: auto; }
 .slist__search { padding: 8px 10px; border-bottom: 1px solid #eef0ee; }
 .slist__search input {
@@ -69,8 +70,17 @@
 }
 .sitem__name {
   font-size: 12.5px; font-weight: 700; color: var(--s-ink);
+  flex: 1 1 auto; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.sitem__badge {
+  margin-left: auto; flex: 0 0 auto;
+  font-size: 9px; font-weight: 700; letter-spacing: .01em;
+  color: #8a6a1c; background: #fdf5de; border: 1px solid #ecd9a3;
+  border-radius: 999px; padding: 0 5px; line-height: 14px;
+}
+.sitem--booking .sitem__name { font-weight: 600; color: #40514a; }
+.sitem--booking .sitem__no { color: #6f7f78; background: #f0f2f0; }
 .sitem__sub {
   display: block; margin-top: 2px; font-size: 10.5px; color: var(--ink-soft);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
