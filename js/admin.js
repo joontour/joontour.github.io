@@ -218,7 +218,7 @@
     return {
       id: r.id,
       status: r.status || '상담·가예약',
-      reserved_at: r.reserved_at || (r.created_at ? String(r.created_at).slice(0, 10) : null),
+      reserved_at: r.reserved_at || null,   /* 예약일은 저장된 값만 표시 — 비어 있으면 빈 칸(등록일로 대신 채우지 않음) */
       depart_date: r.depart_date || null,
       itinerary: r.itinerary || '',
       agency: r.agency || '',
