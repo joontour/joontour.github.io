@@ -1,0 +1,932 @@
+/* =============================================================
+   준투어 — 정산서 (settlement.html)
+   -------------------------------------------------------------
+   ▶ 데이터 : Supabase (joontour-board · public.settlements)
+   ▶ 권한  : site_admins 에 등록된 관리자 이메일만 읽기/쓰기 (RLS)
+   ▶ 입금  : NH / KB 표 · 은행 거래내역 붙여넣기로 줄 단위 자동 정리
+   ▶ 출금  : 항목별 NH / KB · 항공 소계 자동
+   ▶ 계산  : 수익 = 입금 합계 − 출금 합계  (DB 저장 안 함)
+   ▶ 인쇄  : @page A4 portrait 10mm · #paper 만 1장 출력
+   ============================================================= */
+(function () {
+  'use strict';
+
+  const SUPABASE_URL = 'https://lexomgfpawzxqoqbzrfp.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxleG9tZ2ZwYXd6eHFvcWJ6cmZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzk0NzYsImV4cCI6MjExMTcxNTQ3Nn0.bL-TJprbdzyIMvLMdZytcjaNebX-q2AG_EHWj4T-m6c';
+
+  const DEFAULT_WD = [
+    { item: '항공', nh: null, kb: null, memo: '' },
+    { item: '항공', nh: null, kb: null, memo: '' },
+    { item: '항공', nh: null, kb: null, memo: '' },
+    { item: '지상비', nh: null, kb: null, memo: '' },
+    { item: '잔금', nh: null, kb: null, memo: '' },
+    { item: '비자', nh: null, kb: null, memo: '' },
+    { item: '보험', nh: null, kb: null, memo: '' }
+  ];
+
+  const BANK_STOP = ['폰카카오', '카카오뱅크', '인터넷', '모바일', 'ATM', '자동이체', '자동', '창구',
+    '급여', '이체', '입금', '출금', '농협', '농은', '국민', '신한', '하나', '우리', '기업', '토스',
+    '카카오', '뱅크', '은행', '계좌', '폰뱅킹', '스마트', '간편'];
+
+  const $ = function (s) { return document.querySelector(s); };
+  const $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  const state = {
+    sb: null,
+    user: null,
+    isAdmin: false,
+    id: null,
+    bookingId: null,
+    list: [],
+    bookings: null,
+    dep: [],
+    wd: [],
+    parsed: [],
+    q: '',
+    dirty: false,
+    busy: false
+  };
+
+  /* =============================================================
+     공통 유틸
+     ============================================================= */
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function digits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+  function num(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    const n = Number(String(v).replace(/[^0-9.-]/g, ''));
+    return isFinite(n) ? n : 0;
+  }
+  function numOrNull(v) { const d = digits(v); return d === '' ? null : Number(d); }
+  function won(v) { return num(v).toLocaleString('ko-KR'); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function todayKST() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+  function nowStamp() {
+    const d = new Date();
+    return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  /* 날짜 해석: 261125 / 2026-11-25 / 26.11.25 / 11/25 → 'YYYY-MM-DD' */
+  function parseDateInput(raw) {
+    let s = String(raw == null ? '' : raw).trim().replace(/\s+/g, '');
+    if (!s) return null;
+    let y = 0, mo = 0, d = 0, m;
+    if (/^\d{8}$/.test(s)) { y = +s.slice(0, 4); mo = +s.slice(4, 6); d = +s.slice(6, 8); }
+    else if (/^\d{6}$/.test(s)) { y = 2000 + (+s.slice(0, 2)); mo = +s.slice(2, 4); d = +s.slice(4, 6); }
+    else if ((m = s.match(/^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\.?$/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = s.match(/^(\d{2})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\.?$/))) { y = 2000 + (+m[1]); mo = +m[2]; d = +m[3]; }
+    else if ((m = s.match(/^(\d{1,2})[.\-\/](\d{1,2})\.?$/))) { y = +todayKST().slice(0, 4); mo = +m[1]; d = +m[2]; }
+    else return undefined;
+    if (!(mo >= 1 && mo <= 12) || !(d >= 1 && d <= 31)) return undefined;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return undefined;
+    if (y < 1990 || y > 2100) return undefined;
+    return y + '-' + pad(mo) + '-' + pad(d);
+  }
+  function isoToYmd(iso) { return iso ? iso.slice(2, 4) + iso.slice(5, 7) + iso.slice(8, 10) : ''; }
+  function isoToShort(iso) { return iso ? iso.slice(2, 4) + '.' + iso.slice(5, 7) + '.' + iso.slice(8, 10) : ''; }
+  function ymdToDots(v) {
+    const s = String(v || '');
+    if (/^\d{6}$/.test(s)) return s.slice(0, 2) + '.' + s.slice(2, 4) + '.' + s.slice(4, 6);
+    return s;
+  }
+
+  let toastTimer = null;
+  function toast(msg, isError) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.style.background = isError ? '#7d2f22' : '';
+    el.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('is-on'); }, 3200);
+  }
+
+  function setDirty(on) {
+    state.dirty = !!on;
+    const s = $('#saveState');
+    s.classList.toggle('is-dirty', state.dirty);
+    $('#saveStateText').textContent = state.dirty ? '저장 안 됨' : '저장됨';
+  }
+
+  /* =============================================================
+     로그인 게이트
+     ============================================================= */
+  function setView(name) {
+    $('#viewLogin').hidden = name !== 'login';
+    $('#viewDenied').hidden = name !== 'denied';
+    $('#viewApp').hidden = name !== 'app';
+    window.scrollTo(0, 0);
+  }
+  function authMsg(text, ok) {
+    const el = $('#authMsg');
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    el.hidden = false;
+    el.textContent = text;
+    el.className = 'gate__msg' + (ok ? ' gate__msg--ok' : '');
+  }
+  function busy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.dataset.label = btn.textContent; btn.disabled = true; btn.textContent = label || '처리 중…'; }
+    else { btn.disabled = false; if (btn.dataset.label) btn.textContent = btn.dataset.label; }
+  }
+  function authErrorText(error) {
+    const m = (error && error.message) ? String(error.message) : '';
+    if (/Invalid login credentials/i.test(m)) return '이메일 또는 비밀번호가 맞지 않습니다.';
+    if (/Email not confirmed/i.test(m)) return '이메일 확인이 필요합니다. 받은 메일의 확인 링크를 눌러 주세요.';
+    if (/rate limit|too many/i.test(m)) return '시도가 너무 잦습니다. 잠시 뒤 다시 시도해 주세요.';
+    return m || '처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+  }
+
+  async function enterApp(user) {
+    state.user = user;
+    $('#appUser').textContent = user && user.email ? user.email : '';
+    let admin = false;
+    try {
+      const res = await state.sb.rpc('is_admin');
+      if (!res.error) admin = res.data === true;
+    } catch (e) { /* ignore */ }
+    state.isAdmin = admin;
+    if (!admin) {
+      $('#deniedEmail').textContent = (user && user.email ? user.email + ' ' : '') + '계정으로 로그인되어 있습니다.';
+      setView('denied');
+      return;
+    }
+    setView('app');
+    await bootData();
+  }
+
+  async function handleSession(session) {
+    if (session && session.user) await enterApp(session.user);
+    else {
+      state.user = null; state.isAdmin = false; state.list = [];
+      setView('login');
+    }
+  }
+
+  async function signOut() {
+    try { await state.sb.auth.signOut(); } catch (e) {}
+    setView('login');
+  }
+
+  /* =============================================================
+     데이터
+     ============================================================= */
+  function settleProfit(row) {
+    const dep = Array.isArray(row.deposits) ? row.deposits : [];
+    const wd = Array.isArray(row.withdrawals) ? row.withdrawals : [];
+    let inT = 0, outT = 0;
+    dep.forEach(function (d) { inT += num(d.nh) + num(d.kb); });
+    wd.forEach(function (w) { outT += num(w.nh) + num(w.kb); });
+    return { inT: inT, outT: outT, profit: inT - outT };
+  }
+
+  function rowLabel(row) {
+    const no = row.depart_date ? isoToYmd(row.depart_date) : '—';
+    const who = row.leader_name || '대표자 없음';
+    return { no: no, name: who + (row.region ? ' · ' + row.region : '') };
+  }
+
+  async function loadList() {
+    const box = $('#listItems');
+    const res = await state.sb.from('settlements').select('*').order('depart_date', { ascending: false, nullsFirst: false });
+    if (res.error) {
+      box.innerHTML = '<p class="slist__empty">목록을 불러오지 못했습니다.<br>' + esc(res.error.message) + '</p>';
+      return;
+    }
+    state.list = res.data || [];
+    renderList();
+  }
+
+  function renderList() {
+    const box = $('#listItems');
+    const q = state.q.trim().toLowerCase();
+    const rows = state.list.filter(function (r) {
+      if (!q) return true;
+      return [r.leader_name, r.region, r.manager, r.depart_date].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    if (!rows.length) {
+      box.innerHTML = '<p class="slist__empty">' + (state.list.length ? '검색 결과가 없습니다.' : '저장된 정산서가 없습니다.<br>오른쪽에서 새로 작성해 보세요.') + '</p>';
+      return;
+    }
+    let html = '';
+    rows.forEach(function (r) {
+      const lab = rowLabel(r);
+      const p = settleProfit(r);
+      html += '<button type="button" class="sitem' + (r.id === state.id ? ' is-on' : '') + '" data-open="' + esc(r.id) + '">'
+        + '<span class="sitem__top"><span class="sitem__no">' + esc(lab.no) + '</span>'
+        + '<span class="sitem__name">' + esc(lab.name) + '</span></span>'
+        + '<span class="sitem__sub">' + (r.pax ? r.pax + '명' : '인원 미정') + ' · 수익 <b>' + won(p.profit) + '</b>원</span>'
+        + '</button>';
+    });
+    box.innerHTML = html;
+  }
+
+  function findRow(id) {
+    for (let i = 0; i < state.list.length; i++) if (state.list[i].id === id) return state.list[i];
+    return null;
+  }
+
+  function setDocTitle(text) { $('#docTitle').textContent = text; }
+
+  function docTitleFor(row) {
+    const lab = rowLabel(row);
+    return lab.no + ' ' + lab.name;
+  }
+
+  /* ---------------- 화면 채우기 ---------------- */
+  function fillFields(row) {
+    $('#fDepart').value = row.depart_date ? isoToShort(row.depart_date) : '';
+    $('#fLeader').value = row.leader_name || '';
+    $('#fPax').value = row.pax ? String(row.pax) : '';
+    $('#fPrice').value = row.price_per_person ? won(row.price_per_person) : '';
+    $('#fNights').value = row.nights ? String(row.nights) : '';
+    $('#fRegion').value = row.region || '';
+    $('#fManager').value = row.manager || '';
+    $('#fExtra').value = row.extra_cost ? won(row.extra_cost) : '';
+  }
+
+  function clearFields() {
+    ['#fDepart', '#fLeader', '#fPax', '#fPrice', '#fNights', '#fRegion', '#fManager', '#fExtra'].forEach(function (id) {
+      $(id).value = '';
+      $(id).classList.remove('is-bad');
+    });
+  }
+
+  function openRow(row) {
+    if (!row) return;
+    state.id = row.id;
+    state.bookingId = row.booking_id || null;
+    fillFields(row);
+    state.dep = (Array.isArray(row.deposits) ? row.deposits : []).map(function (d) {
+      return { date: d.date || '', name: d.name || '', nh: d.nh == null ? null : num(d.nh), kb: d.kb == null ? null : num(d.kb), memo: d.memo || '' };
+    });
+    const wdSrc = Array.isArray(row.withdrawals) && row.withdrawals.length ? row.withdrawals : DEFAULT_WD;
+    state.wd = wdSrc.map(function (w) {
+      return { item: w.item || '', nh: w.nh == null ? null : num(w.nh), kb: w.kb == null ? null : num(w.kb), memo: w.memo || '' };
+    });
+    renderRows();
+    recalc();
+    setDocTitle(docTitleFor(row));
+    setDirty(false);
+    renderList();
+    try { history.replaceState(null, '', location.pathname + '?id=' + row.id); } catch (e) {}
+  }
+
+  function newDoc() {
+    state.id = null;
+    state.bookingId = null;
+    clearFields();
+    state.dep = [{ date: '', name: '', nh: null, kb: null, memo: '' }];
+    state.wd = DEFAULT_WD.map(function (w) { return { item: w.item, nh: null, kb: null, memo: '' }; });
+    renderRows();
+    recalc();
+    setDocTitle('새 정산서');
+    setDirty(false);
+    renderList();
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    try { $('#fDepart').focus(); } catch (e) {}
+  }
+
+  /* =============================================================
+     표 렌더
+     ============================================================= */
+  function moneyCell(kind, i, k, v) {
+    return '<input class="cell num" data-t="' + kind + '" data-i="' + i + '" data-k="' + k + '" inputmode="numeric" autocomplete="off" value="' + (v == null ? '' : won(v)) + '">';
+  }
+  function textCell(kind, i, k, v, cls, ph) {
+    return '<input class="cell ' + (cls || '') + '" data-t="' + kind + '" data-i="' + i + '" data-k="' + k + '" autocomplete="off" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '">';
+  }
+
+  function renderDep() {
+    let html = '';
+    state.dep.forEach(function (d, i) {
+      html += '<tr>'
+        + '<td class="no">' + (i + 1) + '<button type="button" class="rowdel" data-del="dep" data-i="' + i + '" title="이 행 삭제" aria-label="행 삭제">✕</button></td>'
+        + '<td>' + textCell('dep', i, 'date', isoToShort(d.date), 'ctr', '26.11.10') + '</td>'
+        + '<td>' + textCell('dep', i, 'name', d.name, 'ctr', '입금자') + '</td>'
+        + '<td>' + moneyCell('dep', i, 'nh', d.nh) + '</td>'
+        + '<td>' + moneyCell('dep', i, 'kb', d.kb) + '</td>'
+        + '<td>' + textCell('dep', i, 'memo', d.memo, '', '메모') + '</td>'
+        + '</tr>';
+    });
+    if (!state.dep.length) {
+      html = '<tr><td colspan="6" class="ctr" style="color:#8a9490;font-size:8pt">입금 내역이 없습니다 · 아래 “입금 행 추가”를 누르세요</td></tr>';
+    }
+    $('#depRows').innerHTML = html;
+    $('#depCount').textContent = state.dep.length + '건';
+  }
+
+  function airTotal() {
+    let n = 0;
+    state.wd.forEach(function (w) { if (String(w.item || '').indexOf('항공') >= 0) n += num(w.nh) + num(w.kb); });
+    return n;
+  }
+
+  function renderWd() {
+    let html = '';
+    const rows = state.wd;
+    rows.forEach(function (w, i) {
+      html += '<tr>'
+        + '<td class="no">' + (i + 1) + '<button type="button" class="rowdel" data-del="wd" data-i="' + i + '" title="이 행 삭제" aria-label="행 삭제">✕</button></td>'
+        + '<td>' + textCell('wd', i, 'item', w.item, '', '항목') + '</td>'
+        + '<td>' + moneyCell('wd', i, 'nh', w.nh) + '</td>'
+        + '<td>' + moneyCell('wd', i, 'kb', w.kb) + '</td>'
+        + '<td>' + textCell('wd', i, 'memo', w.memo, '', '메모') + '</td>'
+        + '</tr>';
+      const isAir = String(w.item || '').indexOf('항공') >= 0;
+      const nextAir = rows[i + 1] && String(rows[i + 1].item || '').indexOf('항공') >= 0;
+      if (isAir && !nextAir) {
+        html += '<tr class="sub"><td colspan="4" class="num" style="text-align:left;padding-left:2mm">항공 소계</td>'
+          + '<td class="num" data-airsub="1">' + won(airTotal()) + '</td></tr>';
+      }
+    });
+    if (!rows.length) html = '<tr><td colspan="5" class="ctr" style="color:#8a9490;font-size:8pt">출금 내역이 없습니다</td></tr>';
+    $('#wdRows').innerHTML = html;
+    $('#wdCount').textContent = rows.length + '건';
+  }
+
+  function renderRows() { renderDep(); renderWd(); }
+
+  /* ---------------- 계산 ---------------- */
+  function sums() {
+    let dNH = 0, dKB = 0, wNH = 0, wKB = 0;
+    state.dep.forEach(function (d) { dNH += num(d.nh); dKB += num(d.kb); });
+    state.wd.forEach(function (w) { wNH += num(w.nh); wKB += num(w.kb); });
+    const inT = dNH + dKB, outT = wNH + wKB;
+    const pax = num($('#fPax').value), price = num($('#fPrice').value), extra = num($('#fExtra').value);
+    const contract = price * pax + extra;
+    return { dNH: dNH, dKB: dKB, inT: inT, wNH: wNH, wKB: wKB, outT: outT, profit: inT - outT, contract: contract };
+  }
+
+  function recalc() {
+    const s = sums();
+    $('#depSumNH').textContent = won(s.dNH);
+    $('#depSumKB').textContent = won(s.dKB);
+    $('#depSumTotal').textContent = won(s.inT);
+    $('#wdSumNH').textContent = won(s.wNH);
+    $('#wdSumKB').textContent = won(s.wKB);
+    $('#wdSumTotal').textContent = won(s.outT);
+    const air = $('[data-airsub]');
+    if (air) air.textContent = won(airTotal());
+    $('#contractVal').textContent = won(s.contract);
+    $('#inVal').textContent = won(s.inT);
+    $('#outVal').textContent = won(s.outT);
+    $('#profitVal').textContent = won(s.profit);
+    $('#profitVal').classList.toggle('is-minus', s.profit < 0);
+    const due = s.contract - s.inT;
+    $('#dueWrap').hidden = !(s.contract > 0 && due > 0);
+    $('#dueVal').textContent = won(due);
+    $('#paperMeta').textContent = '출력 ' + nowStamp() + ' · joontour.com';
+  }
+
+  /* =============================================================
+     입력 처리 (#paper 위임)
+     ============================================================= */
+  function bindPaper() {
+    const paper = $('#paper');
+
+    paper.addEventListener('focusin', function (e) {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('cell')) return;
+      if (el.dataset.k === 'nh' || el.dataset.k === 'kb') {
+        const d = digits(el.value);
+        el.value = d;
+        try { el.select(); } catch (err) {}
+      }
+      if (el.dataset.k === 'date' && el.value) {
+        try { el.select(); } catch (err) {}
+      }
+    });
+
+    paper.addEventListener('input', function (e) {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('cell')) return;
+      const k = el.dataset.k;
+      if (k === 'nh' || k === 'kb') {
+        const d = digits(el.value);
+        if (el.value !== d) el.value = d;
+        const obj = (el.dataset.t === 'dep' ? state.dep : state.wd)[+el.dataset.i];
+        if (obj) obj[k] = d === '' ? null : Number(d);
+        if (el.dataset.t === 'wd') {
+          const nextAir = $('[data-airsub]');
+          if (nextAir) nextAir.textContent = won(airTotal());
+        }
+        recalc();
+        setDirty(true);
+        return;
+      }
+      if (k === 'item') {
+        const obj = state.wd[+el.dataset.i];
+        if (obj) obj.item = el.value;
+        // 항공 소계 위치가 바뀔 수 있으므로 다시 그리되 포커스 유지
+        const i = +el.dataset.i, sel = el.selectionStart;
+        renderWd();
+        const again = paper.querySelector('input[data-t="wd"][data-k="item"][data-i="' + i + '"]');
+        if (again) { again.focus(); try { again.setSelectionRange(sel, sel); } catch (err) {} }
+        recalc();
+        setDirty(true);
+        return;
+      }
+      const obj = (el.dataset.t === 'dep' ? state.dep : state.wd)[+el.dataset.i];
+      if (obj) obj[k] = el.value;
+      if (k === 'name' || k === 'memo') setDirty(true);
+    });
+
+    paper.addEventListener('blur', function (e) {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('cell')) return;
+      const k = el.dataset.k;
+      if (k === 'nh' || k === 'kb') {
+        const v = digits(el.value);
+        el.value = v === '' ? '' : won(v);
+        return;
+      }
+      if (k === 'date') {
+        const raw = el.value.trim();
+        if (!raw) { el.value = ''; el.classList.remove('is-bad'); return; }
+        const iso = parseDateInput(raw);
+        if (iso === undefined) { el.classList.add('is-bad'); return; }
+        el.classList.remove('is-bad');
+        el.value = iso ? isoToShort(iso) : '';
+        const obj = state.dep[+el.dataset.i];
+        if (obj) obj.date = iso || '';
+      }
+    }, true);
+
+    paper.addEventListener('click', function (e) {
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        const t = del.getAttribute('data-del'), i = +del.getAttribute('data-i');
+        const arr = t === 'dep' ? state.dep : state.wd;
+        arr.splice(i, 1);
+        if (!arr.length) arr.push(t === 'dep' ? { date: '', name: '', nh: null, kb: null, memo: '' } : { item: '', nh: null, kb: null, memo: '' });
+        renderRows();
+        recalc();
+        setDirty(true);
+      }
+    });
+
+    // 행사 정보 칸
+    ['#fPax', '#fPrice', '#fExtra'].forEach(function (id) {
+      const el = $(id);
+      el.addEventListener('focusin', function () { el.value = digits(el.value); try { el.select(); } catch (e) {} });
+      el.addEventListener('input', function () {
+        const d = digits(el.value);
+        if (el.value !== d) el.value = d;
+        recalc(); setDirty(true);
+      });
+      el.addEventListener('blur', function () {
+        const d = digits(el.value);
+        el.value = d === '' ? '' : won(d);
+        recalc();
+      });
+    });
+    $('#fNights').addEventListener('input', function () {
+      const d = digits($('#fNights').value);
+      if ($('#fNights').value !== d) $('#fNights').value = d;
+      setDirty(true);
+    });
+    ['#fLeader', '#fRegion', '#fManager', '#fNights'].forEach(function (id) {
+      $(id).addEventListener('input', function () { setDirty(true); });
+    });
+    $('#fDepart').addEventListener('blur', function () {
+      const el = $('#fDepart');
+      const raw = el.value.trim();
+      if (!raw) { el.classList.remove('is-bad'); setDirty(true); return; }
+      const iso = parseDateInput(raw);
+      if (iso === undefined) { el.classList.add('is-bad'); return; }
+      el.classList.remove('is-bad');
+      el.value = isoToShort(iso);
+      setDirty(true);
+    });
+    $('#fDepart').addEventListener('input', function () { $('#fDepart').classList.remove('is-bad'); });
+  }
+
+  /* =============================================================
+     은행 거래내역 파싱
+     ============================================================= */
+  function parseBankLine(raw) {
+    let line = String(raw || '').replace(/\t/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!line) return null;
+    const out = { raw: line, bank: '', amount: null, balance: null, date: '', time: '', name: '', memo: '' };
+    let rest = ' ' + line + ' ';
+
+    const mDate = rest.match(/(\d{2,4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\.?/);
+    if (mDate) {
+      let y = +mDate[1];
+      if (String(mDate[1]).length < 4) y = 2000 + (+String(mDate[1]).slice(-2));
+      const mo = +mDate[2], d = +mDate[3];
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.date = y + '-' + pad(mo) + '-' + pad(d);
+      rest = rest.replace(mDate[0], ' ');
+    }
+    const mTime = rest.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (mTime) { out.time = mTime[0]; rest = rest.replace(mTime[0], ' '); }
+
+    const nums = [];
+    rest.replace(/(-?\d[\d,]*)\s*원?/g, function (m0, g1) {
+      const plain = String(g1).replace(/,/g, '');
+      const v = Number(plain);
+      if (isFinite(v) && plain.replace(/[^0-9]/g, '').length >= 4) nums.push(v);
+      return m0;
+    });
+    rest = rest.replace(/-?\d[\d,]*\s*원?/g, ' ');
+
+    const nonZero = nums.filter(function (v) { return v !== 0; });
+    if (nonZero.length) out.amount = nonZero[0];
+    if (nonZero.length > 1) out.balance = nonZero[1];
+
+    // 남은 글자에서 입금자·메모 추정
+    const tokens = rest.split(/[^0-9A-Za-z가-힣()]+/).filter(function (t) { return t; });
+    const keep = [];
+    tokens.forEach(function (t) {
+      if (BANK_STOP.indexOf(t) >= 0) { if (t.indexOf('카카오') >= 0 || t === '폰카카오') keep.push(t); return; }
+      if (/^[가-힣]{2,4}$/.test(t)) keep.push(t);
+      else if (t.length >= 2) keep.push(t);
+    });
+    // 뒤에서부터 사람 이름처럼 보이는 토큰
+    for (let i = keep.length - 1; i >= 0; i--) {
+      const t = keep[i];
+      if (/^[가-힣]{2,4}$/.test(t) && ['입금', '출금', '이체'].indexOf(t) < 0) { out.name = t; keep.splice(i, 1); break; }
+    }
+    out.memo = keep.join(' ').trim();
+
+    if (/농협|NH|농은|nonghyup/i.test(line)) out.bank = 'NH';
+    else if (/국민|KB|kbstar/i.test(line) || /국민은행/.test(line)) out.bank = 'KB';
+    return out;
+  }
+
+  function renderParsed() {
+    const box = $('#parseList');
+    if (!state.parsed.length) {
+      box.innerHTML = '<p class="bp__empty">붙여넣은 줄이 여기에 정리됩니다.<br>금액·입금자·은행을 확인한 뒤 입금 표에 넣으세요.</p>';
+      return;
+    }
+    let html = '';
+    state.parsed.forEach(function (p, i) {
+      const cls = 'pitem' + (p.on ? '' : ' is-off') + (p.bank ? '' : ' is-unknown');
+      html += '<div class="' + cls + '" data-pi="' + i + '">'
+        + '<div class="pitem__top">'
+        + '<input type="checkbox" class="pitem__chk" data-pi-chk="' + i + '"' + (p.on ? ' checked' : '') + '>'
+        + '<span class="pitem__when">' + (p.date ? isoToShort(p.date) : '날짜 없음') + (p.time ? ' ' + p.time : '') + '</span>'
+        + (p.balance != null ? '<span class="pitem__bal">잔액 ' + won(p.balance) + '</span>' : '')
+        + '</div>'
+        + '<div class="pitem__row">'
+        + '<select data-pi-bank="' + i + '" aria-label="은행">'
+        + '<option value=""' + (p.bank ? '' : ' selected') + '>?</option>'
+        + '<option value="NH"' + (p.bank === 'NH' ? ' selected' : '') + '>NH</option>'
+        + '<option value="KB"' + (p.bank === 'KB' ? ' selected' : '') + '>KB</option>'
+        + '</select>'
+        + '<input class="pi-amt" data-pi-amt="' + i + '" inputmode="numeric" value="' + (p.amount == null ? '' : won(p.amount)) + '" placeholder="금액">'
+        + '<input class="pi-name" data-pi-name="' + i + '" value="' + esc(p.name || '') + '" placeholder="입금자">'
+        + '</div>'
+        + (p.memo ? '<div class="pitem__bal" style="text-align:left;margin-top:4px">' + esc(p.memo) + '</div>' : '')
+        + '</div>';
+    });
+    box.innerHTML = html;
+  }
+
+  function doParse() {
+    const text = $('#bankPaste').value || '';
+    const lines = text.replace(/\r/g, '').split('\n');
+    const out = [];
+    lines.forEach(function (l) {
+      if (!l.trim()) return;
+      const p = parseBankLine(l);
+      if (p && (p.amount != null || /\d/.test(l))) { p.on = true; out.push(p); }
+    });
+    state.parsed = out;
+    renderParsed();
+    if (!out.length) toast('나눌 거래내역이 없습니다. 은행에서 복사한 줄을 붙여넣어 주세요.', true);
+    else toast(out.length + '줄을 나눴습니다. 은행·금액을 확인하세요.');
+  }
+
+  function applyParsed() {
+    const picked = state.parsed.filter(function (p) { return p.on && p.amount != null; });
+    if (!picked.length) { toast('넣을 줄을 선택해 주세요.', true); return; }
+    const noBank = picked.filter(function (p) { return !p.bank; });
+    if (noBank.length) { toast('은행(NH/KB)을 고르지 않은 줄이 ' + noBank.length + '개 있습니다.', true); return; }
+    let added = 0;
+    picked.forEach(function (p) {
+      // 같은 날짜·금액·은행 줄이 이미 있으면 건너뜀
+      const dup = state.dep.some(function (d) {
+        return d.date === p.date && num(p.bank === 'NH' ? d.nh : d.kb) === p.amount;
+      });
+      if (dup) return;
+      state.dep.push({
+        date: p.date || '',
+        name: p.name || '',
+        nh: p.bank === 'NH' ? p.amount : null,
+        kb: p.bank === 'KB' ? p.amount : null,
+        memo: p.memo || ''
+      });
+      added += 1;
+    });
+    // 빈 기본 행 정리
+    if (state.dep.length > added) {
+      state.dep = state.dep.filter(function (d, i) {
+        if (i === 0 && !d.date && !d.name && d.nh == null && d.kb == null && !d.memo) return false;
+        return true;
+      });
+    }
+    renderDep();
+    recalc();
+    setDirty(true);
+    $('#bankPaste').value = '';
+    state.parsed = [];
+    renderParsed();
+    toast(added + '줄을 입금 표에 넣었습니다.' + (added < picked.length ? ' (중복 ' + (picked.length - added) + '줄 제외)' : ''));
+  }
+
+  /* =============================================================
+     저장 / 삭제
+     ============================================================= */
+  function collect() {
+    const depIso = parseDateInput($('#fDepart').value);
+    const okDate = depIso && depIso !== undefined ? depIso : null;
+    const dep = state.dep.filter(function (d) {
+      return (d.date && d.date.trim()) || (d.name && d.name.trim()) || d.nh != null || d.kb != null || (d.memo && d.memo.trim());
+    });
+    const wd = state.wd.filter(function (w) {
+      return (w.item && w.item.trim()) || w.nh != null || w.kb != null || (w.memo && w.memo.trim());
+    });
+    return {
+      booking_id: state.bookingId || null,
+      depart_date: okDate,
+      leader_name: ($('#fLeader').value || '').trim(),
+      pax: numOrNull($('#fPax').value),
+      price_per_person: numOrNull($('#fPrice').value) || 0,
+      nights: numOrNull($('#fNights').value),
+      region: ($('#fRegion').value || '').trim(),
+      manager: ($('#fManager').value || '').trim(),
+      extra_cost: numOrNull($('#fExtra').value) || 0,
+      deposits: dep.map(function (d) { return { date: d.date || '', name: d.name || '', nh: d.nh == null ? 0 : d.nh, kb: d.kb == null ? 0 : d.kb, memo: d.memo || '' }; }),
+      withdrawals: wd.map(function (w) { return { item: w.item || '', nh: w.nh == null ? 0 : w.nh, kb: w.kb == null ? 0 : w.kb, memo: w.memo || '' }; })
+    };
+  }
+
+  async function save(silent) {
+    if (state.busy) return false;
+    const payload = collect();
+    if (!payload.depart_date && !payload.leader_name) {
+      if (!silent) toast('출발일이나 대표자를 먼저 입력해 주세요.', true);
+      return false;
+    }
+    state.busy = true;
+    const btn = $('#saveBtn');
+    busy(btn, true, '저장 중…');
+    let res;
+    try {
+      if (state.id) res = await state.sb.from('settlements').update(payload).eq('id', state.id).select().single();
+      else res = await state.sb.from('settlements').insert(payload).select().single();
+    } catch (err) {
+      res = { error: err };
+    }
+    busy(btn, false);
+    state.busy = false;
+    if (res.error) {
+      toast('저장하지 못했습니다 · ' + (res.error.message || res.error), true);
+      return false;
+    }
+    const row = res.data;
+    state.id = row.id;
+    state.bookingId = row.booking_id || null;
+    setDocTitle(docTitleFor(row));
+    setDirty(false);
+    try { history.replaceState(null, '', location.pathname + '?id=' + row.id); } catch (e) {}
+    await loadList();
+    recalc();
+    if (!silent) toast('정산서를 저장했습니다.');
+    return true;
+  }
+
+  async function removeDoc() {
+    if (!state.id) { newDoc(); toast('새 정산서로 비웠습니다.'); return; }
+    const row = findRow(state.id);
+    const lab = row ? docTitleFor(row) : '이 정산서';
+    if (!window.confirm(lab + ' 정산서를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+    const res = await state.sb.from('settlements').delete().eq('id', state.id);
+    if (res.error) { toast('삭제하지 못했습니다 · ' + res.error.message, true); return; }
+    toast('삭제했습니다.');
+    await loadList();
+    newDoc();
+  }
+
+  /* =============================================================
+     예약에서 불러오기
+     ============================================================= */
+  async function loadBookings() {
+    if (state.bookings) return state.bookings;
+    const res = await state.sb.from('bookings')
+      .select('id,depart_date,leader_name,region,pax,price_per_person,extra_cost,itinerary,status')
+      .order('depart_date', { ascending: false, nullsFirst: false })
+      .limit(80);
+    state.bookings = res.error ? [] : (res.data || []);
+    const sel = $('#bookingPick');
+    let html = '<option value="">예약에서 불러오기…</option>';
+    state.bookings.forEach(function (b) {
+      const no = b.depart_date ? isoToYmd(b.depart_date) : '—';
+      const lab = no + ' ' + (b.leader_name || '대표자 없음') + (b.region ? ' · ' + b.region : '') + (b.pax ? ' ' + b.pax + '명' : '');
+      html += '<option value="' + esc(b.id) + '">' + esc(lab) + '</option>';
+    });
+    sel.innerHTML = html;
+    return state.bookings;
+  }
+
+  function nightsFromItinerary(it) {
+    const m = String(it || '').match(/(\d+)\s*박/);
+    return m ? Number(m[1]) : null;
+  }
+
+  async function openBooking(bookingId) {
+    if (!bookingId) return;
+    const exist = state.list.filter(function (r) { return r.booking_id === bookingId; })[0];
+    if (exist) { openRow(exist); toast('이 예약의 정산서가 이미 있어 불러왔습니다.'); return; }
+
+    let b = (state.bookings || []).filter(function (x) { return x.id === bookingId; })[0];
+    if (!b) {
+      const res = await state.sb.from('bookings').select('*').eq('id', bookingId).single();
+      if (res.error) { toast('예약을 불러오지 못했습니다.', true); return; }
+      b = res.data;
+    }
+    state.id = null;
+    state.bookingId = bookingId;
+    state.dep = [{ date: '', name: '', nh: null, kb: null, memo: '' }];
+    state.wd = DEFAULT_WD.map(function (w) { return { item: w.item, nh: null, kb: null, memo: '' }; });
+    fillFields({
+      depart_date: b.depart_date, leader_name: b.leader_name, pax: b.pax,
+      price_per_person: b.price_per_person, nights: nightsFromItinerary(b.itinerary),
+      region: b.region, manager: '', extra_cost: b.extra_cost
+    });
+    renderRows();
+    recalc();
+    setDocTitle((b.depart_date ? isoToYmd(b.depart_date) : '—') + ' ' + (b.leader_name || '대표자 없음') + (b.region ? ' · ' + b.region : '') + ' (예약에서 불러옴)');
+    setDirty(true);
+    toast('예약 정보를 불러왔습니다. 입금·출금을 채워 주세요.');
+    try { $('#fDepart').focus(); } catch (e) {}
+  }
+
+  /* =============================================================
+     인쇄
+     ============================================================= */
+  async function doPrint() {
+    if (state.dirty) {
+      const ok = await save(true);
+      if (!ok) return;
+    }
+    try { await document.fonts.ready; } catch (e) {}
+    // A4 1장에 들어가는지 확인 (210mm 폭에서 1mm ≈ 3.7795px, A4 높이 297mm ≈ 1123px)
+    const paper = $('#paper');
+    paper.style.setProperty('--print-zoom', '1');
+    const h = paper.scrollHeight;
+    const limit = 1123 - 6;
+    if (h > limit) {
+      paper.style.setProperty('--print-zoom', Math.max(0.68, (limit / h)).toFixed(3));
+    }
+    setTimeout(function () { window.print(); }, 60);
+  }
+
+  /* =============================================================
+     시작
+     ============================================================= */
+  async function bootData() {
+    await loadList();
+    await loadBookings();
+    const params = new URLSearchParams(location.search);
+    const id = params.get('id');
+    const booking = params.get('booking');
+    if (id) {
+      const row = findRow(id) || (await state.sb.from('settlements').select('*').eq('id', id).single()).data;
+      if (row && row.id) { openRow(row); return; }
+    }
+    if (booking) { await openBooking(booking); return; }
+    if (state.list.length) { openRow(state.list[0]); return; }
+    newDoc();
+  }
+
+  function bindUi() {
+    $('#loginForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const email = $('#loginEmail').value.trim();
+      const pw = $('#loginPw').value;
+      if (!email || !pw) { authMsg('이메일과 비밀번호를 입력해 주세요.'); return; }
+      const btn = $('#loginBtn');
+      busy(btn, true, '로그인 중…');
+      const res = await state.sb.auth.signInWithPassword({ email: email, password: pw });
+      busy(btn, false);
+      if (res.error) { authMsg(authErrorText(res.error)); return; }
+      authMsg('');
+      await handleSession(res.data.session);
+    });
+    $('#logoutBtn').addEventListener('click', signOut);
+    $('#deniedLogout').addEventListener('click', signOut);
+
+    $('#newBtn').addEventListener('click', function () {
+      if (state.dirty && !window.confirm('저장하지 않은 변경이 있습니다. 새로 시작할까요?')) return;
+      newDoc();
+    });
+    $('#saveBtn').addEventListener('click', function () { save(false); });
+    $('#printBtn').addEventListener('click', doPrint);
+    $('#delBtn').addEventListener('click', removeDoc);
+
+    $('#listSearch').addEventListener('input', function (e) {
+      state.q = e.target.value;
+      renderList();
+    });
+    $('#listItems').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-open]');
+      if (!btn) return;
+      const row = findRow(btn.getAttribute('data-open'));
+      if (!row) return;
+      if (state.dirty && !window.confirm('저장하지 않은 변경이 있습니다. 다른 정산서를 열까요?')) return;
+      openRow(row);
+    });
+    $('#bookingPick').addEventListener('change', async function (e) {
+      const v = e.target.value;
+      if (!v) return;
+      if (state.dirty && !window.confirm('저장하지 않은 변경이 있습니다. 예약 정보로 채울까요?')) { e.target.value = ''; return; }
+      await openBooking(v);
+      e.target.value = '';
+    });
+
+    $('#parseBtn').addEventListener('click', doParse);
+    $('#applyBtn').addEventListener('click', applyParsed);
+    $('#clearPaste').addEventListener('click', function () {
+      $('#bankPaste').value = '';
+      state.parsed = [];
+      renderParsed();
+    });
+    $('#bankPaste').addEventListener('paste', function () {
+      setTimeout(doParse, 40);
+    });
+    $('#parseList').addEventListener('change', function (e) {
+      const el = e.target;
+      if (el.hasAttribute('data-pi-chk')) {
+        const i = +el.getAttribute('data-pi-chk');
+        if (state.parsed[i]) state.parsed[i].on = el.checked;
+        el.closest('.pitem').classList.toggle('is-off', !el.checked);
+      }
+      if (el.hasAttribute('data-pi-bank')) {
+        const i = +el.getAttribute('data-pi-bank');
+        if (state.parsed[i]) state.parsed[i].bank = el.value;
+        el.closest('.pitem').classList.toggle('is-unknown', !el.value);
+      }
+    });
+    $('#parseList').addEventListener('input', function (e) {
+      const el = e.target;
+      if (el.hasAttribute('data-pi-amt')) {
+        const i = +el.getAttribute('data-pi-amt');
+        const v = digits(el.value);
+        if (state.parsed[i]) state.parsed[i].amount = v === '' ? null : Number(v);
+      }
+      if (el.hasAttribute('data-pi-name')) {
+        const i = +el.getAttribute('data-pi-name');
+        if (state.parsed[i]) state.parsed[i].name = el.value;
+      }
+    });
+    $('#parseList').addEventListener('blur', function (e) {
+      const el = e.target;
+      if (el.hasAttribute && el.hasAttribute('data-pi-amt')) {
+        const v = digits(el.value);
+        el.value = v === '' ? '' : won(v);
+      }
+    }, true);
+
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        save(false);
+      }
+    });
+    window.addEventListener('beforeunload', function (e) {
+      if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+  }
+
+  async function boot() {
+    if (!window.supabase || !window.supabase.createClient) {
+      authMsg('데이터 연결 모듈을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.');
+      return;
+    }
+    state.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    bindUi();
+    bindPaper();
+    renderParsed();
+    state.sb.auth.onAuthStateChange(function (event, session) {
+      if (event === 'SIGNED_OUT') handleSession(null);
+    });
+    const res = await state.sb.auth.getSession();
+    if (res && res.data && res.data.session) await handleSession(res.data.session);
+    else setView('login');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

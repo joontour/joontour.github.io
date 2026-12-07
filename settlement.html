@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>준투어 관리자 — 정산서</title>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1b4d3e">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/admin.css?v=20261205a">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261205f">
+<link rel="stylesheet" href="css/settlement.css?v=20261207a">
+</head>
+<body>
+
+<!-- ================= 로그인 ================= -->
+<div class="gate" id="viewLogin">
+  <div class="gate__card">
+    <div class="gate__brand">
+      <span class="gate__mark" aria-hidden="true">J</span>
+      <span class="gate__brand-text">
+        <strong>준투어 관리자</strong>
+        <span>JOON TOUR ADMIN</span>
+      </span>
+    </div>
+
+    <h1 class="gate__title">관리자 로그인</h1>
+    <p class="gate__desc">정산서는 관리자 계정으로만 열립니다.</p>
+
+    <div class="gate__body">
+      <form id="loginForm" autocomplete="on">
+        <div class="field">
+          <label for="loginEmail">이메일</label>
+          <input class="input" id="loginEmail" name="email" type="email" inputmode="email" autocomplete="username" placeholder="joontour1@gmail.com" required>
+        </div>
+        <div class="field">
+          <label for="loginPw">비밀번호</label>
+          <input class="input" id="loginPw" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn--primary btn--block" id="loginBtn" type="submit" style="margin-top:6px">로그인</button>
+      </form>
+
+      <div class="gate__msg" id="authMsg" hidden></div>
+
+      <p class="gate__foot" style="margin-top:18px">
+        계정·비밀번호는 <a href="/admin.html">예약관리</a> 화면과 같습니다.<br>
+        공개 페이지가 아닙니다. 주소를 아는 관리자만 사용하세요.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 관리자 권한 없음 ================= -->
+<div class="gate" id="viewDenied" hidden>
+  <div class="gate__card">
+    <div class="gate__brand">
+      <span class="gate__mark" aria-hidden="true">J</span>
+      <span class="gate__brand-text">
+        <strong>준투어 관리자</strong>
+        <span>JOON TOUR ADMIN</span>
+      </span>
+    </div>
+    <h1 class="gate__title">관리자 권한이 없는 계정입니다</h1>
+    <p class="gate__desc" id="deniedEmail"></p>
+    <div class="gate__body">
+      <p class="form-note">관리자로 등록된 이메일(s695374@gmail.com, joontour1@gmail.com)로 로그인해 주세요.</p>
+      <button class="btn btn--ghost btn--block" id="deniedLogout" type="button" style="margin-top:16px">로그아웃</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 정산서 화면 ================= -->
+<div class="xapp x-body" id="viewApp" hidden>
+  <header class="xbar no-print">
+    <div class="xbar__inner">
+      <span class="xbar__mark" aria-hidden="true">J</span>
+      <span class="xbar__title">정산서<small>JOON TOUR SETTLEMENT</small></span>
+      <span class="xbar__spacer"></span>
+      <a class="xbar__btn" href="/admin.html" title="예약 관리">📋 예약관리</a>
+      <a class="xbar__btn" href="/hq.html" title="비서실 HQ">비서실</a>
+      <span class="xbar__user" id="appUser"></span>
+      <button class="xbar__btn" id="logoutBtn" type="button">로그아웃</button>
+    </div>
+  </header>
+
+  <div class="sshell">
+
+    <!-- ---------- 정산서 목록 ---------- -->
+    <aside class="slist no-print" aria-label="정산서 목록">
+      <div class="slist__head">
+        <strong>정산서 목록</strong>
+        <button class="sbtn sbtn--sm" id="newBtn" type="button">+ 새로</button>
+      </div>
+      <div class="slist__search">
+        <input id="listSearch" type="search" placeholder="대표자 · 지역 검색" aria-label="정산서 검색">
+      </div>
+      <div class="slist__items" id="listItems">
+        <p class="slist__empty">불러오는 중…</p>
+      </div>
+    </aside>
+
+    <!-- ---------- 본문 ---------- -->
+    <main class="smain">
+      <div class="stool no-print">
+        <div class="stool__doc">
+          <strong id="docTitle">새 정산서</strong>
+          <span class="ssave" id="saveState"><i></i><span id="saveStateText">저장됨</span></span>
+        </div>
+        <div class="stool__act">
+          <select id="bookingPick" class="sselect" aria-label="예약에서 불러오기">
+            <option value="">예약에서 불러오기…</option>
+          </select>
+          <button class="sbtn" id="saveBtn" type="button">저장</button>
+          <button class="sbtn sbtn--print" id="printBtn" type="button">🖨️ A4 인쇄 / PDF 저장</button>
+          <button class="sbtn sbtn--danger" id="delBtn" type="button">삭제</button>
+        </div>
+      </div>
+
+      <div class="sgrid">
+        <div class="paperwrap">
+          <!-- ================= A4 시트 ================= -->
+          <div class="paper" id="paper">
+            <div class="paper__head">
+              <div class="paper__brand">
+                <span class="paper__logo">JOON TOUR</span>
+                <span class="paper__doc">정산서</span>
+              </div>
+              <div class="paper__meta" id="paperMeta">joontour.com</div>
+            </div>
+
+            <table class="pt pt--info">
+              <tbody>
+                <tr class="pt__labels">
+                  <th>출발일</th>
+                  <th>대표자</th>
+                  <th>인원</th>
+                  <th>1인 여행요금</th>
+                  <th>박수</th>
+                  <th>지역</th>
+                  <th>담당자</th>
+                  <th>추가비용</th>
+                </tr>
+                <tr class="pt__values">
+                  <td><input id="fDepart" class="cell ctr" placeholder="261125" inputmode="numeric" autocomplete="off" aria-label="출발일"></td>
+                  <td><input id="fLeader" class="cell ctr" autocomplete="off" aria-label="대표자"></td>
+                  <td><input id="fPax" class="cell ctr" inputmode="numeric" autocomplete="off" aria-label="인원"></td>
+                  <td><input id="fPrice" class="cell num" inputmode="numeric" autocomplete="off" aria-label="1인 여행요금"></td>
+                  <td><input id="fNights" class="cell ctr" inputmode="numeric" autocomplete="off" aria-label="박수"></td>
+                  <td><input id="fRegion" class="cell ctr" autocomplete="off" aria-label="지역"></td>
+                  <td><input id="fManager" class="cell ctr" autocomplete="off" aria-label="담당자"></td>
+                  <td><input id="fExtra" class="cell num" inputmode="numeric" autocomplete="off" aria-label="추가비용"></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="sechead">입금 <small id="depCount">0건</small></div>
+            <table class="pt pt--dep" id="depTable">
+              <thead>
+                <tr>
+                  <th class="no" style="width:6%">#</th>
+                  <th style="width:15%">입금일</th>
+                  <th style="width:17%">입금자</th>
+                  <th class="num" style="width:21%">NH</th>
+                  <th class="num" style="width:21%">KB</th>
+                  <th>비고</th>
+                </tr>
+              </thead>
+              <tbody id="depRows"></tbody>
+              <tfoot>
+                <tr>
+                  <th colspan="3" class="lbl" style="text-align:left;padding-left:2mm">입금 합계</th>
+                  <td class="num" id="depSumNH">0</td>
+                  <td class="num" id="depSumKB">0</td>
+                  <td class="num grand" id="depSumTotal">0</td>
+                </tr>
+              </tfoot>
+            </table>
+
+            <div class="sechead">출금 <small id="wdCount">0건</small></div>
+            <table class="pt pt--wd" id="wdTable">
+              <thead>
+                <tr>
+                  <th class="no" style="width:6%">#</th>
+                  <th style="width:20%">항목</th>
+                  <th class="num" style="width:23%">NH</th>
+                  <th class="num" style="width:23%">KB</th>
+                  <th>비고</th>
+                </tr>
+              </thead>
+              <tbody id="wdRows"></tbody>
+              <tfoot>
+                <tr>
+                  <th colspan="2" class="lbl" style="text-align:left;padding-left:2mm">출금 합계</th>
+                  <td class="num" id="wdSumNH">0</td>
+                  <td class="num" id="wdSumKB">0</td>
+                  <td class="num grand" id="wdSumTotal">0</td>
+                </tr>
+              </tfoot>
+            </table>
+
+            <div class="profit">
+              <div class="profit__facts">
+                <span>계약금액 <b id="contractVal">0</b>원</span>
+                <span>입금 <b id="inVal">0</b>원</span>
+                <span>출금 <b id="outVal">0</b>원</span>
+                <span class="profit__due" id="dueWrap" hidden>미수 <b id="dueVal">0</b>원</span>
+              </div>
+              <div class="profit__box">
+                <span class="profit__label">수익</span>
+                <span class="profit__value" id="profitVal">0</span>
+              </div>
+            </div>
+
+            <div class="paper__foot">
+              <span>준투어 · JOON TOUR</span>
+              <span>joontour.com</span>
+            </div>
+          </div>
+          <!-- =============== A4 시트 끝 =============== -->
+
+          <p class="print-hint no-print">
+            인쇄 버튼을 누르면 이 종이만 A4 1장으로 나옵니다. (브라우저 인쇄 창에서 “PDF로 저장”도 같은 화면입니다)
+          </p>
+        </div>
+
+        <!-- ---------- 은행 거래내역 ---------- -->
+        <aside class="bankpanel no-print" aria-label="은행 거래내역 붙여넣기">
+          <div class="bp__head">
+            <strong>은행 거래내역 붙여넣기</strong>
+            <p>은행 앱·인터넷뱅킹의 거래내역을 복사해 붙여넣으면 날짜·시간·금액·입금자를 나눠 정리합니다. 확인 후 입금 표에 넣으세요.</p>
+          </div>
+          <textarea id="bankPaste" class="bp__ta" spellcheck="false" placeholder="2026-09-07 18:51:43   5,600,000원   6,649,251원   폰카카오   최태헌&#10;2026-11-10 20:37:55   1,200,000원   14,576,330원   폰카카오   최태헌"></textarea>
+          <div class="bp__actions">
+            <button class="sbtn sbtn--sm" id="parseBtn" type="button">줄 나누기</button>
+            <button class="sbtn sbtn--sm sbtn--primary" id="applyBtn" type="button">선택한 줄 입금에 추가</button>
+            <button class="sbtn sbtn--sm" id="clearPaste" type="button">지우기</button>
+          </div>
+          <div class="bp__list" id="parseList"></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/settlement.js?v=20261207b"></script>
+</body>
+</html>
