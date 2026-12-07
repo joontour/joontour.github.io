@@ -194,7 +194,11 @@
 
   async function loadList() {
     const box = $('#listItems');
-    const res = await state.sb.from('settlements').select('*').order('depart_date', { ascending: false, nullsFirst: false });
+    let res = await state.sb.from('settlements').select('*').order('depart_date', { ascending: false, nullsFirst: false });
+    if (res.error) {
+      await new Promise(function (r) { setTimeout(r, 700); });
+      res = await state.sb.from('settlements').select('*').order('depart_date', { ascending: false, nullsFirst: false });
+    }
     if (res.error) {
       box.innerHTML = '<p class="slist__empty">목록을 불러오지 못했습니다.<br>' + esc(res.error.message) + '</p>';
       return;
@@ -803,7 +807,11 @@
     const id = params.get('id');
     const booking = params.get('booking');
     if (id) {
-      const row = findRow(id) || (await state.sb.from('settlements').select('*').eq('id', id).single()).data;
+      let row = findRow(id);
+      if (!row) {
+        const one = await state.sb.from('settlements').select('*').eq('id', id).single();
+        row = one && one.data ? one.data : null;
+      }
       if (row && row.id) { openRow(row); return; }
     }
     if (booking) { await openBooking(booking); return; }
