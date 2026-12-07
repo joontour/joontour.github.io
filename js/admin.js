@@ -249,8 +249,10 @@
   function ddayOf(row) { return daysFromToday(row.depart_date); }
 
   /* 출발일 기준 행 채우기 구분
-     past = 이미 출발(남색) · soon = 오늘~D-15(연노랑) · '' = 기본 배경 */
-  function rowTone(iso) {
+     cancel = 취소(가장 어두운 색·최우선) · past = 이미 출발(남색) ·
+     soon = 오늘~D-15(연노랑) · '' = 기본 배경 */
+  function rowTone(iso, status) {
+    if (status === '취소') return 'cancel';
     const d = daysFromToday(iso || null);
     if (d === null) return '';
     if (d < 0) return 'past';
@@ -685,7 +687,7 @@
       n += 1;
       const total = totalOf(r);
       const due = dueOf(r);
-      const tone = rowTone(r.depart_date);
+      const tone = rowTone(r.depart_date, r.status);
       const blankCalc = (r.price <= 0 && !r.extra && !r.deposit);
       return '<tr data-id="' + esc(r.id) + '" data-st="' + esc(r.status) + '"' +
         (tone ? ' data-tone="' + tone + '"' : '') + '>' +
@@ -745,8 +747,8 @@
     const iso = depart ? parseDateInput(depart.value) : null;
     const ddCell = tr.querySelector('[data-calc="dday"]');
     if (ddCell) ddCell.innerHTML = ddayBadge({ depart_date: iso && iso !== undefined ? iso : null });
-    // 출발일을 고치면 행 채우기 색도 바로 따라간다
-    const tone = rowTone(iso && iso !== undefined ? iso : null);
+    // 출발일을 고치면 행 채우기 색도 바로 따라간다 (취소 행은 상태 우선)
+    const tone = rowTone(iso && iso !== undefined ? iso : null, tr.getAttribute('data-st') || '');
     if (tone) tr.setAttribute('data-tone', tone);
     else tr.removeAttribute('data-tone');
     return { total: total, due: due };
