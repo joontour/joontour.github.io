@@ -979,6 +979,7 @@
     STATUSES.forEach(function (s) {
       html += '<button type="button" data-set-status="' + esc(s) + '" class="' + (row.status === s ? 'is-on' : '') + '"><span class="xmenu__dot" data-st="' + esc(s) + '"></span>' + esc(s) + '</button>';
     });
+    html += '<div class="xmenu__sep"></div><button type="button" data-settle="1">💰 정산서 작성</button>';
     html += '<div class="xmenu__sep"></div><button type="button" class="is-danger" data-del="1">이 행 삭제</button>';
     m.innerHTML = html;
     m.hidden = false;
@@ -1455,6 +1456,13 @@
         const row = findRow(state.menuId);
         closeMenu();
         if (row) setStatus(row, stBtn.getAttribute('data-set-status'));
+        return;
+      }
+      const settleBtn = e.target.closest('[data-settle]');
+      if (settleBtn) {
+        const row = findRow(state.menuId);
+        closeMenu();
+        if (row) location.href = 'settlement.html?booking=' + encodeURIComponent(row.id);
         return;
       }
       const del = e.target.closest('[data-del]');
