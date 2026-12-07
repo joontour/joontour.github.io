@@ -932,7 +932,12 @@
     state.sb.auth.onAuthStateChange(function (event, session) {
       if (event === 'SIGNED_OUT') handleSession(null);
     });
-    const res = await state.sb.auth.getSession();
+    let res = await state.sb.auth.getSession();
+    if (!(res && res.data && res.data.session)) {
+      // 관리자 화면에서 바로 넘어올 때 토큰 갱신이 겹치면 한 번 더 확인
+      await new Promise(function (r) { setTimeout(r, 900); });
+      res = await state.sb.auth.getSession();
+    }
     if (res && res.data && res.data.session) await handleSession(res.data.session);
     else setView('login');
   }
