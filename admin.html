@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261208e">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261208f">
 </head>
 <body>
 
@@ -203,7 +203,7 @@
         <span class="xmonths__spacer"></span>
         <div class="xview xview--scope" role="tablist" aria-label="보기 범위">
           <button class="xview__btn is-on" id="modeAll" type="button" role="tab" aria-selected="true" title="모든 열 보기">전체 보기</button>
-          <button class="xview__btn" id="modeSum" type="button" role="tab" aria-selected="false" title="금액 5열(1인 여행요금·전체 여행요금·추가비용·예약금·잔금)만 숨긴 요약 보기 — 수익 4열은 그대로 보입니다">요약 보기</button>
+          <button class="xview__btn" id="modeSum" type="button" role="tab" aria-selected="false" title="금액 5열(1인 여행요금·전체 여행요금·추가비용·예약금·잔금)과 총수익을 숨긴 요약 보기 — 직판·여행사·항공 수익은 그대로 보입니다">요약 보기</button>
         </div>
       </div>
     </section>
@@ -238,7 +238,7 @@
             <col class="xc-profit xc-profit--direct" style="width:88px">
             <col class="xc-profit xc-profit--agency" style="width:88px">
             <col class="xc-profit xc-profit--air" style="width:88px">
-            <col class="xc-profit xc-profit--total" style="width:92px">
+            <col class="xc-money xc-profit xc-profit--total" style="width:92px">
             <col class="xc-memo" style="width:230px">
             <col style="width:40px">
           </colgroup>
@@ -248,7 +248,7 @@
               <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
               <th>H</th><th>I</th><th>J</th><th>K</th><th class="xc-money">L</th><th class="xc-money">M</th>
               <th class="xc-money">N</th><th class="xc-money">O</th><th class="xc-money">P</th>
-              <th>Q</th><th>R</th><th>S</th><th>T</th><th>U</th>
+              <th>Q</th><th>R</th><th>S</th><th class="xc-money">T</th><th>U</th>
               <th></th>
             </tr>
             <tr class="xcols">
@@ -272,12 +272,13 @@
               <th class="num xprofit xprofit--direct" title="직판 모객 수익">직판수익</th>
               <th class="num xprofit xprofit--agency" title="여행사 모객 수익">여행사수익</th>
               <th class="num xprofit xprofit--air" title="항공 티켓 수익">항공수익</th>
-              <th class="num xprofit xprofit--total" title="직판수익 + 여행사수익 + 항공수익 (자동 계산)">총수익 <span class="fx-dot">fx</span></th>
+              <th class="num xprofit xprofit--total xc-money" title="직판수익 + 여행사수익 + 항공수익 (자동 계산)">총수익 <span class="fx-dot">fx</span></th>
               <th>메모</th>
               <th></th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
+          <tfoot id="gridFoot"></tfoot>
         </table>
       </div>
     </section>
@@ -330,6 +331,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261208d"></script>
+<script src="js/admin.js?v=20261208e"></script>
 </body>
 </html>

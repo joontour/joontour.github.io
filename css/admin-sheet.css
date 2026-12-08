@@ -748,16 +748,45 @@ thead .xcols th.xddayhead { font-size: 11px; letter-spacing: -0.02em; padding: 0
 .xview--scope { background: #fff; border-color: #cfd6d2; }
 .xview--scope .xview__btn { padding: 3px 9px; font-size: 11.5px; }
 
-/* ---------- 요약 보기 (금액 5열 숨김) ----------
-   1인 여행요금(L) · 전체 여행요금(M) · 추가비용(N) · 예약금(O) · 잔금(P)
-   열(col)·머리글·셀을 함께 숨겨 표 폭을 줄인다. 입력칸은 DOM에 그대로 두어
+/* ---------- 요약 보기 (금액 5열 + 총수익 숨김) ----------
+   1인 여행요금(L) · 전체 여행요금(M) · 추가비용(N) · 예약금(O) · 잔금(P) · 총수익(T)
+   열(col)·머리글·셀·하단 합계 셀을 함께 숨겨 표 폭을 줄인다. 입력칸은 DOM에 그대로 두어
    Ctrl+V 붙여넣기·수식 표시·CSV 저장이 전체 보기와 똑같이 동작한다.
-   수익 4열(직판·여행사·항공·총수익)은 xc-money 가 아니므로 두 보기 모두에 남는다. */
+   직판·여행사·항공 수익 3열은 xc-money 가 아니므로 두 보기 모두에 남는다. */
 table.xgrid.is-sum col.xc-money,
 table.xgrid.is-sum th.xc-money,
 table.xgrid.is-sum td.xc-money { display: none; }
-/* 숨김 5열(92+100+76+76+92)을 뺀 나머지 폭 합 = 1398px (메모 열 포함).
+/* 숨김 5열(92+100+76+76+92) + 총수익(92)을 뺀 나머지 폭 합 = 1306px (메모 열 포함).
    화면이 더 넓으면 남는 폭을 메모 열에 주어 표가 화면을 채우게 한다(admin.js fitDenseWidth).
    표 폭을 열 폭 합과 똑같이 맞춰야 숨긴 0폭 열에 폭이 다시 배분되지 않는다. */
 table.xgrid.is-sum col.xc-money { width: 0 !important; }
-table.xgrid.is-sum { width: 1398px; min-width: 680px; }
+table.xgrid.is-sum { width: 1306px; min-width: 680px; }
+
+/* ---------- 표 맨 아래 합계 행 (tfoot) ----------
+   지금 보이는 행(월별 탭·상태 탭·검색)의 합계를 각 열 바로 아래에 맞춘다.
+   긴 표에서도 항상 보이게 스크롤 상자의 아래쪽에 붙어 있고,
+   요약 보기에서 숨긴 열은 이 행의 셀도 함께 숨겨 열 정렬을 유지한다. */
+tfoot .xfoot th, tfoot .xfoot td {
+  position: sticky; bottom: 0; z-index: 3;
+  background: #eceee9; color: #2c3a33; font-weight: 700;
+  border-top: 2px solid #bfc9c1; border-bottom: 1px solid #ccd2ce;
+  font-variant-numeric: tabular-nums;
+}
+tfoot .xfoot th.xgutter {
+  background: #dfe4de; color: #4a5d52; font-size: 10.5px; font-weight: 700;
+  letter-spacing: -0.02em; text-align: center;
+  left: 0; z-index: 5;
+}
+tfoot .xfoot .xfoot__blank { background: #eef0ec; }
+tfoot .xfoot .xfoot__rows { color: #5f6f66; font-size: 11.5px; font-weight: 600; }
+tfoot .xfoot td.xpax { text-align: center; font-size: 12.5px; }
+tfoot .xfoot td.xpax--direct { background: #f8e7d4; color: var(--peach-ink); }
+tfoot .xfoot td.xpax--agency { background: #e5efd9; color: var(--lime-ink); }
+tfoot .xfoot td.xpax--air { background: #dde9f5; color: var(--sky-ink); }
+tfoot .xfoot td.xnum, tfoot .xfoot td.xcalc, tfoot .xfoot td.xprofit { text-align: right; }
+tfoot .xfoot td.xprofit--direct { background: #f6e5d2; color: var(--peach-ink); }
+tfoot .xfoot td.xprofit--agency { background: #e3efd6; color: var(--lime-ink); }
+tfoot .xfoot td.xprofit--air { background: #dbe7f4; color: var(--sky-ink); }
+tfoot .xfoot td.xprofit--total { background: #e6e2d2; }
+tfoot .xfoot td.xprofit--total strong { font-weight: 700; color: var(--profit-ink); }
+tfoot .xfoot td.xcalc { color: #4a5a51; }

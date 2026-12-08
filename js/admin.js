@@ -30,7 +30,7 @@
     view: 'sheet',
     cal: null,
     month: 'all',   /* 월별 탭 — 'all' | 'undated' | 'YYYY-MM' */
-    dense: false    /* 요약 보기 — 금액 5열(1인·전체·추가비용·예약금·잔금) 숨김 */
+    dense: false    /* 요약 보기 — 금액 5열(1인·전체·추가비용·예약금·잔금) + 총수익 숨김 */
   };
 
   /* ---------------- 공통 유틸 ---------------- */
@@ -495,6 +495,7 @@
     const rows = base.filter(function (r) { return matchesTab(r, state.status); });
     renderSummary(rows, base.length);
     renderSheet(rows);
+    renderFoot();
     renderStatusbar(rows);
     if (state.view === 'cal') renderCalendar();
     if (state.dense) fitDenseWidth();
@@ -534,7 +535,7 @@
     box.innerHTML = html;
   }
 
-  /* 보기 범위 — 전체 보기 / 요약 보기 (금액 5열만 숨김, 값과 입력은 그대로) */
+  /* 보기 범위 — 전체 보기 / 요약 보기 (금액 5열 + 총수익 숨김, 값과 입력은 그대로) */
   function setDense(on, silent) {
     const changed = state.dense !== !!on;
     state.dense = !!on;
@@ -553,7 +554,7 @@
       }
       closeMenu();
     }
-    if (!silent && changed) toast(state.dense ? '요약 보기 — 금액 5열을 숨겼습니다' : '전체 보기 — 모든 열을 보여 줍니다');
+    if (!silent && changed) toast(state.dense ? '요약 보기 — 금액 5열과 총수익을 숨겼습니다' : '전체 보기 — 모든 열을 보여 줍니다');
     fitDenseWidth();
   }
 
@@ -1032,7 +1033,7 @@
         inputCell('profit_direct', r.pDirect ? won(r.pDirect) : '', { td: 'xnum xprofit xprofit--direct', inputmode: 'numeric', maxlength: 12, label: '직판수익' }) +
         inputCell('profit_agency', r.pAgency ? won(r.pAgency) : '', { td: 'xnum xprofit xprofit--agency', inputmode: 'numeric', maxlength: 12, label: '여행사수익' }) +
         inputCell('profit_air', r.pAir ? won(r.pAir) : '', { td: 'xnum xprofit xprofit--air', inputmode: 'numeric', maxlength: 12, label: '항공수익' }) +
-        '<td class="xprofit xprofit--total" data-calc="profit">' + (r.pDirect || r.pAgency || r.pAir ? '<strong>' + won(profitTotal(r)) + '</strong>' : '') + '</td>' +
+        '<td class="xprofit xprofit--total xc-money" data-calc="profit">' + (r.pDirect || r.pAgency || r.pAir ? '<strong>' + won(profitTotal(r)) + '</strong>' : '') + '</td>' +
         inputCell('memo', r.memo, { td: 'xmemo', maxlength: 2000, label: '메모', title: r.memo }) +
         '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-menu="' + esc(r.id) + '" aria-label="행 메뉴">⋯</button></td>' +
         '</tr>';
@@ -1047,6 +1048,68 @@
       html += '<tr class="xblank" data-add="1"><td></td><td colspan="21">+ 새 예약 — 이 줄을 누르면 한 줄이 추가됩니다</td></tr>';
     }
     tbody.innerHTML = html;
+  }
+
+  /* ---------------- 하단 합계 행 (tfoot) ----------------
+     화면에 그려진 값(입력칸·자동 계산칸)을 그대로 읽어 지금 보이는 행의
+     합계를 각 열 바로 아래에 맞춘다. 셀을 고치는 중(input)에도 글자를 칠 때마다
+     다시 계산되므로 월별 탭·상태 탭·검색을 바꾸면 그 기준으로 바로 바뀐다. */
+  function renderFoot() {
+    const tf = $('#gridFoot');
+    if (!tf) return;
+    const trs = $$('#rows tr[data-id]');
+    if (!trs.length) { tf.innerHTML = ''; return; }
+
+    let dPax = 0, aPax = 0, vPax = 0, extra = 0, deposit = 0, total = 0, due = 0;
+    let pD = 0, pA = 0, pV = 0, pT = 0;
+    trs.forEach(function (tr) {
+      const inp = function (col) {
+        const el = tr.querySelector('input[data-col="' + col + '"]');
+        return el ? num(el.value) : 0;
+      };
+      const calc = function (kind) {
+        const td = tr.querySelector('td[data-calc="' + kind + '"]');
+        return td ? num(td.textContent) : 0;
+      };
+      dPax += inp('direct');
+      aPax += inp('agency_pax');
+      vPax += inp('air');
+      extra += inp('extra');
+      deposit += inp('deposit');
+      total += calc('total');
+      due += calc('due');
+      pD += inp('profit_direct');
+      pA += inp('profit_agency');
+      pV += inp('profit_air');
+      pT += calc('profit');
+    });
+
+    tf.innerHTML =
+      '<tr class="xfoot">' +
+        '<th class="xgutter" title="지금 표시된 ' + trs.length + '건의 합계">합계</th>' +
+        '<td class="xfoot__blank"></td>' +
+        '<td class="xfoot__blank"></td>' +
+        '<td class="xfoot__blank"></td>' +
+        '<td class="xfoot__blank"></td>' +
+        '<td class="xfoot__rows">' + trs.length + '건</td>' +
+        '<td class="xpax xpax--direct">' + dPax + '</td>' +
+        '<td class="xpax xpax--agency">' + aPax + '</td>' +
+        '<td class="xpax xpax--air">' + vPax + '</td>' +
+        '<td class="xfoot__blank"></td>' +
+        '<td class="xfoot__blank"></td>' +
+        '<td class="xfoot__blank"></td>' +
+        '<td class="xnum xc-money"></td>' +
+        '<td class="xcalc xc-money">' + won(total) + '</td>' +
+        '<td class="xnum xc-money">' + won(extra) + '</td>' +
+        '<td class="xnum xc-money">' + won(deposit) + '</td>' +
+        '<td class="xcalc xc-money">' + won(due) + '</td>' +
+        '<td class="xnum xprofit xprofit--direct">' + won(pD) + '</td>' +
+        '<td class="xnum xprofit xprofit--agency">' + won(pA) + '</td>' +
+        '<td class="xnum xprofit xprofit--air">' + won(pV) + '</td>' +
+        '<td class="xprofit xprofit--total xc-money"><strong>' + won(pT) + '</strong></td>' +
+        '<td class="xmemo"></td>' +
+        '<td class="xact"></td>' +
+        '</tr>';
   }
 
   /* ---------------- 셀 계산 ---------------- */
@@ -1086,6 +1149,7 @@
     const tone = rowTone(iso && iso !== undefined ? iso : null, tr.getAttribute('data-st') || '');
     if (tone) tr.setAttribute('data-tone', tone);
     else tr.removeAttribute('data-tone');
+    renderFoot();   /* 하단 합계 행도 지금 값으로 바로 */
     return { total: total, due: due, paxSum: paxSum };
   }
 
@@ -1117,6 +1181,7 @@
     const base = monthRows();
     const rows = base.filter(function (r) { return matchesTab(r, state.status); });
     renderSummary(rows, base.length);
+    renderFoot();
     renderStatusbar(rows);
     if (state.view === 'cal') renderCalendar();
   }
