@@ -80,7 +80,7 @@
 
 /* ---------- 요약 바 ---------- */
 .xsum {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)); gap: 8px;
   margin-bottom: 10px;
 }
 .xsum__card {
@@ -110,33 +110,41 @@
 .xsum__paxitem.xpax--agency { background: var(--lime); color: var(--lime-ink); }
 .xsum__paxitem.xpax--air { background: var(--sky); color: var(--sky-ink); }
 
-/* 요약 카드1 아래 — 직판·여행사·항공 3칸 (인원 위 / 수익 아래)
-   월별·상태 필터를 바꾸면 세 칸의 인원과 수익이 함께 다시 계산된다. */
-.xsum__psplit {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px; margin-top: 6px;
+/* 요약 카드1 — 직판·여행사·항공 인원을 크게 보는 3열 표
+   머리글(색 배경) 아래에 인원을 큰 숫자로 둔다. 월별 탭·상태 탭·검색을 바꾸면
+   세 칸의 인원이 지금 보이는 행 기준으로 바로 다시 계산된다. 구분별 수익은
+   두 번째 카드(총 수익)와 표 맨 아래 합계 행에서 볼 수 있다. */
+.xsum__card--pax {
+  display: flex; align-items: center; gap: 14px;
+  padding-right: 11px;
 }
-.xsum__pscol {
-  display: flex; flex-direction: column; gap: 1px;
-  min-width: 0; border-radius: 6px; padding: 2px 6px 3px;
-  border: 1px solid rgba(0, 0, 0, .06);
+.xsum__paxinfo { flex: 0 1 auto; min-width: 0; }
+.xsum__paxtable {
+  flex: 1 1 auto; min-width: 168px; align-self: center;
+  border: 1px solid #d5dbd7; border-radius: 7px;
+  overflow: hidden; background: #fff;
 }
-.xsum__pscol.xpax--direct { background: var(--peach); color: var(--peach-ink); }
-.xsum__pscol.xpax--agency { background: var(--lime); color: var(--lime-ink); }
-.xsum__pscol.xpax--air { background: var(--sky); color: var(--sky-ink); }
-.xsum__pslabel { font-size: 9.5px; font-weight: 600; opacity: .8; line-height: 1.1; }
-.xsum__pspax {
-  font-size: 13px; font-weight: 700; line-height: 1.15;
+.xsum__paxrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.xsum__paxhead {
+  padding: 3px 2px; font-size: 11px; font-weight: 700; line-height: 1.25;
+  text-align: center; letter-spacing: -0.01em; white-space: nowrap;
+}
+.xsum__paxhead.xpax--direct { background: var(--peach); color: var(--peach-ink); }
+.xsum__paxhead.xpax--agency { background: var(--lime); color: var(--lime-ink); }
+.xsum__paxhead.xpax--air { background: var(--sky); color: var(--sky-ink); }
+.xsum__paxrow--num { border-top: 1px solid #d5dbd7; }
+.xsum__paxnum {
+  display: flex; align-items: baseline; justify-content: center; gap: 1px;
+  padding: 1px 3px 4px; min-width: 0;
+  font-size: 28px; font-weight: 700; line-height: 1.08;
+  color: #22302a; letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.xsum__pspax small { font-size: 9.5px; font-weight: 500; margin-left: 1px; }
-.xsum__pswon {
-  font-size: 10px; font-weight: 500; line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  opacity: .92;
+.xsum__paxnum + .xsum__paxnum { border-left: 1px solid #e7eae8; }
+.xsum__paxnum small {
+  font-size: 10px; font-weight: 600; color: var(--ink-soft);
+  letter-spacing: 0; margin-left: 1px;
 }
-.xsum__pswon b { font-weight: 700; }
 .xsum__card--due .xsum__value { color: #a9631c; }
 .xsum__card--soon .xsum__value { color: #b2371f; }
 
@@ -705,6 +713,8 @@ tr.is-flash th.xgutter { animation: xflash 1.8s ease-out; }
   .xbar__user { display: none; }
   .xhead h1 { font-size: 16px; }
   .xsum__value { font-size: 16px; }
+  .xsum__card--pax { grid-column: 1 / -1; gap: 10px; }
+  .xsum__paxnum { font-size: 24px; }
   .xsearch input { width: 140px; }
   .xsheet__scroll { max-height: none; }
   .xstatusbar { font-size: 10.5px; gap: 8px; }

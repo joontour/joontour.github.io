@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261208j">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261208k">
 </head>
 <body>
 
@@ -159,11 +159,24 @@
     </div>
 
     <section class="xsum" aria-label="합계 요약">
-      <div class="xsum__card">
-        <div class="xsum__label">총 예약 · 인원</div>
-        <div class="xsum__value" id="sumCount">0<small>건</small></div>
-        <div class="xsum__sub" id="sumCountSub">전체 0건 중 표시 0건</div>
-        <div class="xsum__psplit" id="sumPaxSplit"></div>
+      <div class="xsum__card xsum__card--pax">
+        <div class="xsum__paxinfo">
+          <div class="xsum__label">총 예약 · 인원</div>
+          <div class="xsum__value" id="sumCount">0<small>건</small></div>
+          <div class="xsum__sub" id="sumCountSub">전체 0건 중 표시 0건</div>
+        </div>
+        <div class="xsum__paxtable" role="group" aria-label="모객 구분별 인원">
+          <div class="xsum__paxrow xsum__paxrow--head">
+            <span class="xsum__paxhead xpax--direct">직판</span>
+            <span class="xsum__paxhead xpax--agency">여행사</span>
+            <span class="xsum__paxhead xpax--air">항공</span>
+          </div>
+          <div class="xsum__paxrow xsum__paxrow--num">
+            <span class="xsum__paxnum" id="sumPaxDirect">0<small>명</small></span>
+            <span class="xsum__paxnum" id="sumPaxAgency">0<small>명</small></span>
+            <span class="xsum__paxnum" id="sumPaxAir">0<small>명</small></span>
+          </div>
+        </div>
       </div>
       <div class="xsum__card">
         <div class="xsum__label">총 매출 (전체 여행요금)</div>
@@ -331,6 +344,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261208g"></script>
+<script src="js/admin.js?v=20261208h"></script>
 </body>
 </html>

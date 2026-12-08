@@ -621,13 +621,9 @@
     $('#sumCount').innerHTML = rows.length + '<small>건</small> <span style="font-size:13px;color:#8a9791;font-weight:500">/</span> ' + paxSum + '<small>명</small>';
     const scope = state.month === 'all' ? '' : (state.month === 'undated' ? '출발일 미정 · ' : monthLabel(state.month) + ' 출발 · ');
     $('#sumCountSub').textContent = scope + '전체 ' + baseCount + '건 중 표시 ' + rows.length + '건';
-    const splitEl = $('#sumPaxSplit');
-    if (splitEl) {
-      splitEl.innerHTML =
-        splitCol('direct', '직판', dSum, pdSum) +
-        splitCol('agency', '여행사', aSum, paSum) +
-        splitCol('air', '항공', vSum, pvSum);
-    }
+    setPaxNum($('#sumPaxDirect'), dSum);
+    setPaxNum($('#sumPaxAgency'), aSum);
+    setPaxNum($('#sumPaxAir'), vSum);
     const profitEl = $('#sumProfit');
     if (profitEl) profitEl.textContent = '총 수익 ' + won(profitSum) + '원';
     $('#sumTotal').innerHTML = won(total) + '<small>원</small>';
@@ -640,13 +636,9 @@
       : (today ? '예정된 출발 없음' : '');
   }
 
-  /* 요약 카드1의 3칸 — 위에 인원, 아래에 그 구분의 수익 */
-  function splitCol(kind, label, pax, profit) {
-    return '<div class="xsum__pscol xpax--' + kind + '">' +
-      '<span class="xsum__pslabel">' + label + '</span>' +
-      '<span class="xsum__pspax">' + pax + '<small>명</small></span>' +
-      '<span class="xsum__pswon">수익 <b>' + won(profit) + '</b>원</span>' +
-      '</div>';
+  /* 요약 카드1의 3열 표 — 구분별 인원을 큰 숫자로 */
+  function setPaxNum(el, pax) {
+    if (el) el.innerHTML = pax + '<small>명</small>';
   }
 
   function renderStatusbar(rows) {
