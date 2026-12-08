@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261208m">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261208n">
 </head>
 <body>
 
@@ -161,9 +161,11 @@
     <section class="xsum" aria-label="합계 요약">
       <div class="xsum__card xsum__card--pax">
         <div class="xsum__paxinfo">
-          <div class="xsum__label">총 예약 · 인원</div>
           <div class="xsum__value" id="sumCount">0<small>건</small></div>
-          <div class="xsum__sub" id="sumCountSub">전체 0건 중 표시 0건</div>
+          <div class="xsum__profitbox">
+            <span class="xsum__profitlabel">총 수익</span>
+            <span class="xsum__profitvalue" id="sumProfitBox">0<small>원</small></span>
+          </div>
         </div>
         <div class="xsum__paxtable" role="group" aria-label="모객 구분별 인원과 수익">
           <div class="xsum__paxrow xsum__paxrow--head">
@@ -349,6 +351,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261208i"></script>
+<script src="js/admin.js?v=20261208n"></script>
 </body>
 </html>

@@ -117,7 +117,25 @@
   display: flex; align-items: center; gap: 14px;
   padding-right: 11px;
 }
-.xsum__paxinfo { flex: 0 1 auto; min-width: 0; }
+.xsum__paxinfo { flex: 0 0 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+/* 건·인원 바로 아래 총 수익(직판+여행사+항공) 칸 — 오른쪽 3열 표와 같은 테두리·둥글기·톤 */
+.xsum__profitbox {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+  padding: 3px 8px 4px 9px;
+  border: 1px solid #d5dbd7; border-left: 3px solid var(--green);
+  border-radius: 7px; background: linear-gradient(180deg, #f6faf7, #eef4f0);
+}
+.xsum__profitlabel {
+  font-size: 10px; font-weight: 700; line-height: 1.2; letter-spacing: .01em;
+  color: var(--green-mid); white-space: nowrap;
+}
+.xsum__profitvalue {
+  font-size: 14px; font-weight: 700; line-height: 1.25; letter-spacing: -0.03em;
+  color: var(--green-deep); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.xsum__profitvalue small {
+  font-size: 9.5px; font-weight: 600; letter-spacing: 0; color: var(--ink-soft); margin-left: 1px;
+}
 .xsum__paxtable {
   flex: 1 1 auto; min-width: 204px; align-self: center;
   border: 1px solid #d5dbd7; border-radius: 7px;
@@ -720,6 +738,13 @@ tr.is-flash th.xgutter { animation: xflash 1.8s ease-out; }
 @keyframes xflash { 0% { background: #fff4d8; } 100% { background: transparent; } }
 
 /* ---------- 반응형 ---------- */
+/* 좁은 데스크톱 — 카드1이 1.35fr로 줄어드는 구간에서 왼쪽 칸과 3열 표가 겹치지 않게 */
+@media (min-width: 1081px) and (max-width: 1300px) {
+  .xsum__card--pax { gap: 10px; padding-left: 10px; padding-right: 9px; }
+  .xsum__paxtable { min-width: 186px; }
+  .xsum__paxnum { font-size: 24px; }
+  .xsum__profitvalue { font-size: 13px; }
+}
 @media (max-width: 1080px) {
   .xsum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -733,6 +758,7 @@ tr.is-flash th.xgutter { animation: xflash 1.8s ease-out; }
   .xsum__paxtable { min-width: 188px; }
   .xsum__paxnum { font-size: 24px; }
   .xsum__paxwon { font-size: 10.5px; padding: 2px 2px 3px; }
+  .xsum__profitvalue { font-size: 13px; }
   .xsearch input { width: 140px; }
   .xsheet__scroll { max-height: none; }
   .xstatusbar { font-size: 10.5px; gap: 8px; }

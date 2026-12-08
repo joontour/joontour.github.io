@@ -493,7 +493,7 @@
     renderMonthTabs();
     const base = monthRows();
     const rows = base.filter(function (r) { return matchesTab(r, state.status); });
-    renderSummary(rows, base.length);
+    renderSummary(rows);
     renderSheet(rows);
     renderFoot();
     renderStatusbar(rows);
@@ -593,7 +593,7 @@
 
   const DENSE_KEY = 'joontour.admin.viewScope';
 
-  function renderSummary(rows, baseCount) {
+  function renderSummary(rows) {
     let paxSum = 0, total = 0, extra = 0, due = 0, dueCount = 0, paidCount = 0, soon = 0, nearest = null;
     let dSum = 0, aSum = 0, vSum = 0, pdSum = 0, paSum = 0, pvSum = 0;
     const today = todayKST();
@@ -619,8 +619,8 @@
     const profitSum = pdSum + paSum + pvSum;
 
     $('#sumCount').innerHTML = rows.length + '<small>건</small> <span style="font-size:13px;color:#8a9791;font-weight:500">/</span> ' + paxSum + '<small>명</small>';
-    const scope = state.month === 'all' ? '' : (state.month === 'undated' ? '출발일 미정 · ' : monthLabel(state.month) + ' 출발 · ');
-    $('#sumCountSub').textContent = scope + '전체 ' + baseCount + '건 중 표시 ' + rows.length + '건';
+    const profitBoxEl = $('#sumProfitBox');
+    if (profitBoxEl) profitBoxEl.innerHTML = won(profitSum) + '<small>원</small>';
     setPaxNum($('#sumPaxDirect'), dSum);
     setPaxNum($('#sumPaxAgency'), aSum);
     setPaxNum($('#sumPaxAir'), vSum);
@@ -1210,7 +1210,7 @@
     renderMonthTabs();
     const base = monthRows();
     const rows = base.filter(function (r) { return matchesTab(r, state.status); });
-    renderSummary(rows, base.length);
+    renderSummary(rows);
     renderFoot();
     renderStatusbar(rows);
     if (state.view === 'cal') renderCalendar();
