@@ -1540,7 +1540,8 @@
 
     tbody.addEventListener('paste', function (e) {
       const el = e.target;
-      if (!el.classList || !el.classList.contains('cin')) return;
+      /* 입력칸·상태 드롭다운 어느 쪽에 붙여도 표의 그 칸부터 채운다 */
+      if (!el.classList || !(el.classList.contains('cin') || el.classList.contains('csel'))) return;
       const cb = e.clipboardData || window.clipboardData;
       const text = cb ? cb.getData('text/plain') : '';
       if (!text) return;
