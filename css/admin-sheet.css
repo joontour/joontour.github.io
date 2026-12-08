@@ -801,9 +801,9 @@ tfoot .xfoot td.xcalc { color: #4a5a51; }
   border-top: 3px solid #1b4d3e;
   border-bottom: none;
 }
-/* 앞 달 마지막 행이 남색(지난 팀)·검정(취소)이면 어두운 선은 묻혀 보인다 — 밝은 톤으로 */
+/* 앞 달 마지막 행이 남색(지난 팀)·검정(취소)이면 어두운 선은 묻혀 보인다 — 중간 톤으로 */
 #grid tbody tr.xmonthgap--dark > th,
-#grid tbody tr.xmonthgap--dark > td { border-top-color: #aecfbb; }
+#grid tbody tr.xmonthgap--dark > td { border-top-color: #5aa383; }
 #grid tbody tr.xmonthgap > th.xgutter {
   background: #f6f7f6;
   border-right: 1px solid #dfe3e0;
@@ -812,13 +812,13 @@ tfoot .xfoot td.xcalc { color: #4a5a51; }
 #grid tbody tr.xmonthgap:hover > td { background: #ffffff; }
 
 /* 아래에 이어지는 줄이 없는 마지막 달의 마지막 예약 행 — 행 자체에 굵은 선.
-   이미 지난 팀(남색)·취소(검정)처럼 어두운 바탕은 밝은 톤으로 그어 보이게 한다. */
+   이미 지난 팀(남색)·취소(검정)처럼 어두운 바탕은 중간 톤으로 그어 보이게 한다. */
 #grid tbody tr.xmonth-end > th,
 #grid tbody tr.xmonth-end > td { border-bottom: 3px solid #1b4d3e; }
 #grid tbody tr.xmonth-end[data-tone="past"] > th,
 #grid tbody tr.xmonth-end[data-tone="past"] > td,
 #grid tbody tr.xmonth-end[data-tone="cancel"] > th,
-#grid tbody tr.xmonth-end[data-tone="cancel"] > td { border-bottom-color: #aecfbb; }
+#grid tbody tr.xmonth-end[data-tone="cancel"] > td { border-bottom-color: #5aa383; }
 
 /* 굵은 선이 바로 위에 있을 때는 합계 행의 윗선을 얇게 — 선이 겹쳐 두껍지 않게 */
 tfoot .xfoot.xfoot--monthend th,
