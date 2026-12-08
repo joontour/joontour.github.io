@@ -1406,6 +1406,19 @@
     if (i >= 0 && list[i + 1]) cFocus(list[i + 1], 'status');
   }
 
+  /* ←→ 로 옮겨갈 옆 칸의 입력칸(내용 textarea 포함) */
+  function cNeighbor(el, dir) {
+    const td = el.closest('td');
+    if (!td) return null;
+    let d = dir < 0 ? td.previousElementSibling : td.nextElementSibling;
+    while (d) {
+      const f = d.querySelector ? d.querySelector('.cellin') : null;
+      if (f) return f;
+      d = dir < 0 ? d.previousElementSibling : d.nextElementSibling;
+    }
+    return null;
+  }
+
   /* ---------------- 상담 추가·삭제·예약 전환 ---------------- */
   async function addConsult() {
     if (state.cAdding) return;
@@ -1696,9 +1709,18 @@
         el.blur();
         return;
       }
-      if (!isArea) {
-        if (key === 'ArrowDown') { e.preventDefault(); cMove(el, 1); return; }
-        if (key === 'ArrowUp') { e.preventDefault(); cMove(el, -1); return; }
+      if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+        const goH = function (el2, dir2) {
+          const n = cNeighbor(el2, dir2);
+          if (!n) return false;
+          n.focus();
+          try {
+            if (dir2 < 0) { const l = n.value.length; n.setSelectionRange(l, l); }
+            else n.setSelectionRange(0, 0);
+          } catch (err) {}
+          return true;
+        };
+        if (arrowKeys(el, e, cMove, goH)) return;
       }
     });
 
@@ -2725,6 +2747,65 @@
     $('#deniedLogout').addEventListener('click', signOut);
   }
 
+  /* =============================================================
+     방향키로 엑셀처럼 칸 이동 (예약 표 · 상담 일지 공통 규칙)
+     -------------------------------------------------------------
+     ↑/↓  input  : 위·아래 행의 같은 열로 이동
+          textarea: 커서가 첫 줄(↑)·마지막 줄(↓)에 있을 때만 이동
+          select  : 값이 바뀌지 않고 위·아래 행으로 이동
+     ←/→  값이 비어 있거나, 전체 선택이거나, 커서가 맨 앞(←)·맨 끝(→)일 때
+          옆 열의 편집 가능한 칸으로 이동. 글자 중간을 고칠 때는 커서만 움직인다.
+     ============================================================= */
+  function caretAtEdge(el, dir) {
+    const len = (el.value || '').length;
+    let s = 0, e2 = len;
+    try { s = el.selectionStart; e2 = el.selectionEnd; } catch (err) { return true; }
+    if (s == null || e2 == null) return true;            /* selection 미지원 */
+    if (s === 0 && e2 === len) return true;              /* 전체 선택 → 바로 이동 */
+    return dir < 0 ? (s === 0 && e2 === 0) : (s === len && e2 === len);
+  }
+
+  function textareaAtEdge(el, side) {
+    const v = el.value || '';
+    let s = 0, e2 = v.length;
+    try { s = el.selectionStart; e2 = el.selectionEnd; } catch (err) { return true; }
+    if (s == null || e2 == null) return true;
+    if (s === 0 && e2 === v.length) return true;         /* 전체 선택 */
+    if (side === 'start') return s === 0 || v.lastIndexOf('\n', s - 1) === -1;
+    return e2 === v.length || v.indexOf('\n', e2) === -1;
+  }
+
+  /* 키를 처리했으면 true. goV(el, dir)·goH(el, dir) 는 그 표의 이동 함수. */
+  function arrowKeys(el, e, goV, goH) {
+    const key = e.key;
+    const vertical = key === 'ArrowUp' || key === 'ArrowDown';
+    if (!vertical && key !== 'ArrowLeft' && key !== 'ArrowRight') return false;
+    const dir = (key === 'ArrowUp' || key === 'ArrowLeft') ? -1 : 1;
+    const tag = el.tagName;
+    if (tag === 'SELECT') {
+      e.preventDefault();
+      (vertical ? goV : goH)(el, dir);
+      return true;
+    }
+    if (tag === 'TEXTAREA') {
+      if (vertical) {
+        if (!textareaAtEdge(el, key === 'ArrowUp' ? 'start' : 'end')) return false;
+      } else if (!caretAtEdge(el, dir)) return false;
+      e.preventDefault();
+      (vertical ? goV : goH)(el, dir);
+      return true;
+    }
+    if (vertical) {                                     /* input */
+      e.preventDefault();
+      goV(el, dir);
+      return true;
+    }
+    if (!caretAtEdge(el, dir)) return false;
+    e.preventDefault();
+    goH(el, dir);
+    return true;
+  }
+
   function bindSheet() {
     const tbody = $('#rows');
 
@@ -2816,20 +2897,19 @@
         return;
       }
 
-      if (key === 'ArrowDown') { e.preventDefault(); moveVertical(input, 1); return; }
-      if (key === 'ArrowUp') { e.preventDefault(); moveVertical(input, -1); return; }
-
-      const moneyish = (input.dataset.col === 'price' || input.dataset.col === 'extra' || input.dataset.col === 'deposit' || input.dataset.col === 'profit_direct' || input.dataset.col === 'profit_agency' || input.dataset.col === 'profit_air');
-      const pos = input.selectionStart;
-      const len = (input.value || '').length;
-      if (key === 'ArrowLeft' && !moneyish && pos === 0) {
-        const prev = neighborInput(input, -1);
-        if (prev) { e.preventDefault(); prev.focus(); const l = prev.value.length; try { prev.setSelectionRange(l, l); } catch (err) {} }
-        return;
-      }
-      if (key === 'ArrowRight' && !moneyish && pos === len) {
-        const next = neighborInput(input, 1);
-        if (next) { e.preventDefault(); next.focus(); try { next.setSelectionRange(0, 0); } catch (err) {} }
+      /* 방향키 — 엑셀처럼 칸 이동 (↑↓ 행, ←→ 열) */
+      if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+        const goH = function (el, dir) {
+          const n = neighborInput(el, dir);
+          if (!n) return false;
+          n.focus();
+          try {
+            if (dir < 0) { const l = n.value.length; n.setSelectionRange(l, l); }
+            else n.setSelectionRange(0, 0);
+          } catch (err) {}
+          return true;
+        };
+        if (arrowKeys(input, e, moveVertical, goH)) return;
       }
     });
 
