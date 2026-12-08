@@ -1186,7 +1186,7 @@
   function cInput(col, value, opts) {
     const o = opts || {};
     return '<td class="' + (o.td || '') + '" data-ci="' + o.ci + '">' +
-      '<input class="cin" data-c="' + col + '" type="text" autocomplete="off" spellcheck="false"' +
+      '<input class="cellin" data-c="' + col + '" type="text" autocomplete="off" spellcheck="false"' +
       (o.inputmode ? ' inputmode="' + o.inputmode + '"' : '') +
       (o.maxlength ? ' maxlength="' + o.maxlength + '"' : '') +
       ' value="' + esc(value) + '" aria-label="' + esc(o.label || col) + '"' +
@@ -1198,12 +1198,12 @@
     const st = r.status;
     return '<tr class="' + cStatusCls(st) + (r.booking_id ? ' c-row--linked' : '') + '" data-cid="' + esc(r.id) + '" data-st="' + esc(st) + '">' +
       '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
-      '<td class="cstatus" data-ci="0"><input class="cin csel" data-c="status" data-st="' + esc(st) + '" type="text" list="cStatusList" autocomplete="off" spellcheck="false" value="' + esc(st) + '" aria-label="상태"></td>' +
+      '<td class="cstatus" data-ci="0"><input class="cellin csel" data-c="status" data-st="' + esc(st) + '" type="text" list="cStatusList" autocomplete="off" spellcheck="false" value="' + esc(st) + '" aria-label="상태"></td>' +
       cInput('inquired_at', fmtCellDate(r.inquired_at), { ci: 1, td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '문의날짜', title: fmtLongDate(r.inquired_at) }) +
       cInput('name', r.name, { ci: 2, td: 'cname', maxlength: 60, label: '이름' }) +
       cInput('contact', r.contact, { ci: 3, maxlength: 60, label: '연락처' }) +
       cInput('region', r.region, { ci: 4, td: 'xregion', maxlength: 120, label: '나라/지역' }) +
-      '<td class="cctext" data-ci="5"><textarea class="cin" data-c="content" rows="1" spellcheck="false" aria-label="내용">' + esc(r.content) + '</textarea></td>' +
+      '<td class="cctext" data-ci="5"><textarea class="cellin" data-c="content" rows="1" spellcheck="false" aria-label="내용">' + esc(r.content) + '</textarea></td>' +
       cInput('depart_date', fmtCellDate(r.depart_date), { ci: 6, td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '희망출발일', title: fmtLongDate(r.depart_date) }) +
       cInput('memo', r.memo, { ci: 7, maxlength: 500, label: '메모·체류기간' }) +
       cInput('pax', r.pax ? String(r.pax) : '', { ci: 8, td: 'xnum ctr', inputmode: 'numeric', maxlength: 3, label: '인원' }) +
@@ -1397,7 +1397,7 @@
     if (!td || !tr) return;
     let d = td.nextElementSibling;
     while (d) {
-      const f = d.querySelector ? d.querySelector('.cin') : null;
+      const f = d.querySelector ? d.querySelector('.cellin') : null;
       if (f) { f.focus(); try { f.select(); } catch (e) {} return; }
       d = d.nextElementSibling;
     }
@@ -1625,7 +1625,7 @@
 
     tbody.addEventListener('focusin', function (e) {
       const el = e.target;
-      if (!el.classList || !el.classList.contains('cin')) return;
+      if (!el.classList || !el.classList.contains('cellin')) return;
       const tr0 = el.closest('tr');
       const row0 = tr0 && tr0.dataset.cid ? cFind(tr0.dataset.cid) : null;
       el.dataset.prev = row0 ? cFieldValue(row0, el.dataset.c) : el.value;
@@ -1634,7 +1634,7 @@
 
     tbody.addEventListener('input', function (e) {
       const el = e.target;
-      if (!el.classList || !el.classList.contains('cin')) return;
+      if (!el.classList || !el.classList.contains('cellin')) return;
       const col = el.dataset.c;
       if (col === 'pax') {
         const d = digits(el.value);
@@ -1645,14 +1645,14 @@
 
     tbody.addEventListener('focusout', function (e) {
       const el = e.target;
-      if (!el.classList || !el.classList.contains('cin')) return;
+      if (!el.classList || !el.classList.contains('cellin')) return;
       cCommit(el);
     });
 
     tbody.addEventListener('paste', function (e) {
       const el = e.target;
       /* 입력칸·상태 드롭다운 어느 쪽에 붙여도 표의 그 칸부터 채운다 */
-      if (!el.classList || !el.classList.contains('cin')) return;
+      if (!el.classList || !el.classList.contains('cellin')) return;
       const cb = e.clipboardData || window.clipboardData;
       const text = cb ? cb.getData('text/plain') : '';
       if (!text) return;
@@ -1664,7 +1664,7 @@
 
     tbody.addEventListener('keydown', function (e) {
       const el = e.target;
-      if (!el.classList || !el.classList.contains('cin')) return;
+      if (!el.classList || !el.classList.contains('cellin')) return;
       const key = e.key;
       const isArea = el.tagName === 'TEXTAREA';
 
