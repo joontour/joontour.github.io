@@ -644,6 +644,9 @@ tr.xblank:hover td { background: #f4faf6; color: #55705f; }
 .calb[data-st="여행완료"] { border-left-color: #7c8aa5; background: #edf0f5; }
 .calb[data-st="취소"] { border-left-color: #c4552e; background: #fbeeea; color: #8a6a62; text-decoration: line-through; }
 .calb__more { font-size: 10px; color: #8a9791; padding-left: 4px; }
+/* 여행사 팀 — 앞의 여행사명을 조금 진하게 (이름은 뒤에 그대로) */
+.calb__ag { font-weight: 700; color: #1b4d3e; }
+.calb[data-st="취소"] .calb__ag { color: inherit; }
 
 .xcal__foot {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;

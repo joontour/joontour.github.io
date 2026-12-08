@@ -687,11 +687,33 @@
 
   function paxText(r) { const p = paxTotal(r); return p ? p + '명' : '인원 미정'; }
   function leaderText(r) { return r.leader || '대표자 없음'; }
-  function calBadgeLabel(r) {
-    return leaderText(r) + ' · ' + paxText(r) + (r.region ? ' · ' + r.region : '');
+
+  /* 여행사 칸에 여행사가 아닌 구분값(직판·항공만·준투어 등)이 들어 있는 경우 —
+     달력에는 여행사명으로 붙이지 않는다. 실제 여행사명이 들어 있을 때만 붙인다. */
+  const NON_AGENCY_NAMES = ['항공만', '항공', '직판', '준투어', '개인', '개인모객', '여행사', '없음', '미정', '-', '—'];
+  function agencyName(r) {
+    const a = String(r.agency || '').replace(/\s+/g, ' ').trim();
+    if (!a) return '';
+    if (NON_AGENCY_NAMES.indexOf(a) >= 0) return '';
+    if (/^(직판|준투어)(\s|·|\/|$)/.test(a)) return '';
+    return a;
+  }
+  /* 달력에 쓰는 이름 — 여행사 팀은 '여행사명 대표자명', 그 밖에는 대표자명만 */
+  function whoText(r) {
+    const a = agencyName(r);
+    if (a && r.leader) return a + ' ' + r.leader;
+    if (a) return a;
+    return leaderText(r);
+  }
+  function calBadgeHtml(r) {
+    const a = agencyName(r);
+    let who;
+    if (a) who = '<b class="calb__ag">' + esc(a) + '</b>' + (r.leader ? ' ' + esc(r.leader) : '');
+    else who = esc(leaderText(r));
+    return who + ' · ' + esc(paxText(r)) + (r.region ? ' · ' + esc(r.region) : '');
   }
   function calBadgeTitle(r) {
-    return leaderText(r) + ' · ' + paxText(r) +
+    return whoText(r) + ' · ' + paxText(r) +
       (r.itinerary ? ' · ' + r.itinerary : '') +
       (r.region ? ' · ' + r.region : '') +
       ' · ' + r.status + ' · 잔금 ' + won(dueOf(r)) + '원';
@@ -703,17 +725,54 @@
     state.cal = { y: +t.slice(0, 4), m: +t.slice(5, 7) - 1 };
   }
 
+  /* ---------------- 달력의 보는 달 ↔ 상단 '출발월' 탭 ----------------
+     둘을 같은 달로 맞춘다. 12월 탭이 켜진 채 1월로 넘어가 달력이 비어
+     보이거나, 출발월 버튼을 눌러도 달력이 그 달로 가지 않던 문제를 막는다. */
+  function calKeyOf(y, m) { return y + '-' + pad(m + 1); }
+  function hasTeamsIn(key) {
+    return baseRows().some(function (r) {
+      return r.depart_date && String(r.depart_date).slice(0, 7) === key;
+    });
+  }
+  /* '전체'를 눌렀을 때 보여 줄 달 — 이번 달에 예약이 있으면 이번 달,
+     없으면 가장 가까운(앞으로 먼저) 예약 달 */
+  function calDefaultKey() {
+    const keys = monthKeys(baseRows()).keys;
+    const todayKey = todayKST().slice(0, 7);
+    if (!keys.length) return todayKey;
+    if (keys.indexOf(todayKey) >= 0) return todayKey;
+    for (let i = 0; i < keys.length; i++) if (keys[i] > todayKey) return keys[i];
+    return keys[keys.length - 1];
+  }
+  /* 달력을 그 달로 옮기고, 그 달에 출발 팀이 있으면 출발월 탭도 그 달로;
+     없으면 '전체'로 둔다(탭에 없는 달에 묶여 비어 보이지 않게) */
+  function calMoveTo(key) {
+    if (!/^\d{4}-\d{2}$/.test(key)) return;
+    state.cal = { y: +key.slice(0, 4), m: +key.slice(5, 7) - 1 };
+    state.month = hasTeamsIn(key) ? key : 'all';
+  }
+  /* 달력은 언제나 지금 보고 있는 달의 팀을 그린다 — 상태·검색만 적용하고
+     월 필터에는 묶이지 않는다(월은 달력의 이전/다음 달 버튼이 정한다). */
+  function calRows() {
+    return baseRows().filter(function (r) {
+      return !!r.depart_date && matchesTab(r, state.status);
+    });
+  }
+
   function calShift(delta) {
     calInitMonth();
     const d = new Date(Date.UTC(state.cal.y, state.cal.m + delta, 1));
     state.cal = { y: d.getUTCFullYear(), m: d.getUTCMonth() };
-    renderCalendar();
+    calMoveTo(calKeyOf(state.cal.y, state.cal.m));
+    render();          /* 출발월 탭과 달력이 같은 달을 가리키도록 함께 다시 그린다 */
   }
 
   function calGoToday() {
-    state.cal = null;
     calInitMonth();
-    renderCalendar();
+    const t = todayKST();
+    state.cal = { y: +t.slice(0, 4), m: +t.slice(5, 7) - 1 };
+    calMoveTo(t.slice(0, 7));
+    render();
   }
 
   function setAdminView(v) {
@@ -737,7 +796,15 @@
     ['#cTabs', '#cSearchWrap', '#cNewBtn'].forEach(function (s) {
       const el = $(s); if (el) el.hidden = !isConsult;
     });
-    if (isCal) { closeMenu(); closeCMenu(); closeCalModal(); renderCalendar(); }
+    if (isCal) {
+      closeMenu(); closeCMenu(); closeCalModal();
+      /* 표에서 고른 출발월이 있으면 달력도 그 달부터 연다 */
+      if (state.month === 'undated') state.month = 'all';
+      if (/^\d{4}-\d{2}$/.test(state.month)) {
+        state.cal = { y: +state.month.slice(0, 4), m: +state.month.slice(5, 7) - 1 };
+      }
+      renderCalendar();
+    }
     else if (isConsult) { closeMenu(); closeCalModal(); if (!state.cLoaded) loadConsultations(); else renderConsult(); }
     else fitDenseWidth();
   }
@@ -748,7 +815,7 @@
     const titleEl = $('#calTitle');
     if (titleEl) titleEl.textContent = y + '년 ' + (m + 1) + '월';
 
-    const rows = visibleRows().filter(function (r) { return !!r.depart_date; });
+    const rows = calRows();
     const byDate = {};
     rows.forEach(function (r) {
       if (!byDate[r.depart_date]) byDate[r.depart_date] = [];
@@ -770,7 +837,7 @@
         (due > 0 ? ' · 잔금 <b>' + won(due) + '원</b>' : '');
     }
 
-    const undated = visibleRows().filter(function (r) { return !r.depart_date; }).length;
+    const undated = baseRows().filter(function (r) { return !r.depart_date; }).length;
     const footEl = $('#calFoot');
     if (footEl) {
       let legend = '';
@@ -815,7 +882,7 @@
       if (list.length) {
         html += '<div class="calcell__b">';
         list.slice(0, 3).forEach(function (r) {
-          html += '<button type="button" class="calb" data-date="' + iso + '" data-st="' + esc(r.status) + '" title="' + esc(calBadgeTitle(r)) + '">' + esc(calBadgeLabel(r)) + '</button>';
+          html += '<button type="button" class="calb" data-date="' + iso + '" data-st="' + esc(r.status) + '" title="' + esc(calBadgeTitle(r)) + '">' + calBadgeHtml(r) + '</button>';
         });
         if (list.length > 3) html += '<span class="calb__more">+' + (list.length - 3) + '</span>';
         html += '</div>';
@@ -826,7 +893,7 @@
   }
 
   function calDayRows(iso) {
-    return visibleRows().filter(function (r) { return r.depart_date === iso; });
+    return calRows().filter(function (r) { return r.depart_date === iso; });
   }
 
   function closeCalModal() {
@@ -874,7 +941,7 @@
 
       html += '<article class="caltm" data-st="' + esc(r.status) + '">' +
         '<div class="caltm__head">' +
-          '<div class="caltm__who"><strong>' + esc(leaderText(r)) + '</strong>' +
+          '<div class="caltm__who"><strong>' + esc(whoText(r)) + '</strong>' +
           '<span class="caltm__st" data-st="' + esc(r.status) + '">' + esc(r.status) + '</span></div>' +
           '<span class="caltm__dday">' + ddayBadge(r) + '</span>' +
         '</div>' +
@@ -2961,6 +3028,11 @@
         const btn = e.target.closest('[data-month]');
         if (!btn) return;
         state.month = btn.getAttribute('data-month');
+        /* 달력 보기에서 출발월을 누르면 달력도 그 달로 옮긴다 ('전체'는 이번 달/가장 가까운 예약 달) */
+        if (state.view === 'cal') {
+          if (/^\d{4}-\d{2}$/.test(state.month)) calMoveTo(state.month);
+          else if (state.month === 'all') calMoveTo(calDefaultKey());
+        }
         render();
       });
     }
