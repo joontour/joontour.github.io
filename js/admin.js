@@ -1005,14 +1005,29 @@
     let n = 0;
     let html = '';
 
+    /* ---------- 월 경계 표시 ----------
+       달이 바뀌는 자리에 빈 줄(여백 행) 1칸을 넣고, 그 줄의 윗선을 굵게
+       그어 앞 달의 마지막 예약 행 아래가 또렷하게 끝나게 한다.
+       아래에 아무 줄도 이어지지 않는 마지막 달은 그 달 마지막 행 자체에
+       굵은 선을 둔다(개별 월 탭도 같은 모양).
+       빈 줄에는 data-id 를 주지 않아 건수·tfoot 합계·키보드 이동·Ctrl+V
+       붙여넣기·행 메뉴 어디에도 잡히지 않는다. */
+    const lastDatedId = dated.length ? dated[dated.length - 1].id : null;
+    const tailId = (lastDatedId && !undated.length) ? lastDatedId : null;
+
+    function monthGapHtml() {
+      return '<tr class="xmonthgap" aria-hidden="true"><th class="xgutter"></th><td colspan="22"></td></tr>';
+    }
+
     function rowHtml(r) {
       n += 1;
       const total = totalOf(r);
       const due = dueOf(r);
       const tone = rowTone(r.depart_date, r.status);
       const blankCalc = (r.price <= 0 && !r.extra && !r.deposit);
-      return '<tr data-id="' + esc(r.id) + '" data-st="' + esc(r.status) + '"' +
-        (tone ? ' data-tone="' + tone + '"' : '') + '>' +
+      return '<tr' + (r.id === tailId ? ' class="xmonth-end"' : '') +
+        ' data-id="' + esc(r.id) + '" data-st="' + esc(r.status) + '"' +
+        (tone ? ' data-tone="' + tone + '"' : '') + '>'+
         '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
         '<td class="xdday" data-calc="dday">' + ddayBadge(r) + '</td>' +
         inputCell('reserved_at', fmtCellDate(r.reserved_at), { td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '예약일', title: fmtLongDate(r.reserved_at) }) +
@@ -1039,7 +1054,12 @@
         '</tr>';
     }
 
-    dated.forEach(function (r) { html += rowHtml(r); });
+    dated.forEach(function (r, i) {
+      if (i > 0 && monthKeyOf(r) !== monthKeyOf(dated[i - 1])) html += monthGapHtml();
+      html += rowHtml(r);
+    });
+    /* 마지막 달과 출발일 미정 사이에도 빈 줄 1칸 */
+    if (undated.length && dated.length) html += monthGapHtml();
     if (undated.length) {
       if (dated.length) html += '<tr class="xsplit"><td colspan="22">출발일 미정 · ' + undated.length + '건</td></tr>';
       undated.forEach(function (r) { html += rowHtml(r); });
@@ -1084,8 +1104,11 @@
       pT += calc('profit');
     });
 
+    /* 바로 위 마지막 예약 행에 월 경계 굵은 선이 있으면 합계 행의 윗선을 얇게 */
+    const endMark = trs[trs.length - 1].classList.contains('xmonth-end');
+
     tf.innerHTML =
-      '<tr class="xfoot">' +
+      '<tr class="xfoot' + (endMark ? ' xfoot--monthend' : '') + '">' +
         '<th class="xgutter" title="지금 표시된 ' + trs.length + '건의 합계">합계</th>' +
         '<td class="xfoot__blank"></td>' +
         '<td class="xfoot__blank"></td>' +

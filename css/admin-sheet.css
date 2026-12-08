@@ -788,3 +788,35 @@ tfoot .xfoot td.xprofit--air { background: #dbe7f4; color: var(--sky-ink); }
 tfoot .xfoot td.xprofit--total { background: #e6e2d2; }
 tfoot .xfoot td.xprofit--total strong { font-weight: 700; color: var(--profit-ink); }
 tfoot .xfoot td.xcalc { color: #4a5a51; }
+
+/* ---------- 월 경계 — 굵은 선 + 빈 줄 1칸 ----------
+   전체 탭에서 출발월이 바뀌는 자리에 들어가는 여백 행(tr.xmonthgap).
+   이 줄의 윗선이 앞 달 마지막 예약 행 아래의 굵은 구분선이 된다.
+   빈 줄에는 data-id 가 없어 건수·tfoot 합계·키보드 이동·Ctrl+V 붙여넣기·
+   행 메뉴 어디에도 잡히지 않는다. */
+#grid tbody tr.xmonthgap > th,
+#grid tbody tr.xmonthgap > td {
+  height: 28px; padding: 0;
+  background: #ffffff;
+  border-top: 2.5px solid #1b4d3e;
+  border-bottom: none;
+}
+#grid tbody tr.xmonthgap > th.xgutter {
+  background: #f6f7f6;
+  border-right: 1px solid #dfe3e0;
+}
+#grid tbody tr.xmonthgap:hover > th.xgutter { background: #f6f7f6; }
+#grid tbody tr.xmonthgap:hover > td { background: #ffffff; }
+
+/* 아래에 이어지는 줄이 없는 마지막 달의 마지막 예약 행 — 행 자체에 굵은 선.
+   이미 지난 팀(남색)·취소(검정)처럼 어두운 바탕은 밝은 톤으로 그어 보이게 한다. */
+#grid tbody tr.xmonth-end > th,
+#grid tbody tr.xmonth-end > td { border-bottom: 2.5px solid #1b4d3e; }
+#grid tbody tr.xmonth-end[data-tone="past"] > th,
+#grid tbody tr.xmonth-end[data-tone="past"] > td,
+#grid tbody tr.xmonth-end[data-tone="cancel"] > th,
+#grid tbody tr.xmonth-end[data-tone="cancel"] > td { border-bottom-color: #9dc6ae; }
+
+/* 굵은 선이 바로 위에 있을 때는 합계 행의 윗선을 얇게 — 선이 겹쳐 두껍지 않게 */
+tfoot .xfoot.xfoot--monthend th,
+tfoot .xfoot.xfoot--monthend td { border-top-width: 1px; border-top-color: #ccd2ce; }
