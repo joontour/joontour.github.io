@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261208b">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261208c">
 </head>
 <body>
 
@@ -197,6 +197,15 @@
       </div>
       <button class="xbtn" id="csvBtn" type="button">엑셀(CSV) 저장</button>
       <button class="xbtn xbtn--primary" id="newBtn" type="button">+ 행 추가</button>
+      <div class="xmonths" id="monthBar">
+        <span class="xmonths__label">출발월</span>
+        <div class="xtabs xtabs--month" id="monthTabs" role="tablist" aria-label="출발 월"></div>
+        <span class="xmonths__spacer"></span>
+        <div class="xview xview--scope" role="tablist" aria-label="보기 범위">
+          <button class="xview__btn is-on" id="modeAll" type="button" role="tab" aria-selected="true" title="모든 열 보기">전체 보기</button>
+          <button class="xview__btn" id="modeSum" type="button" role="tab" aria-selected="false" title="금액 5열(1인 여행요금·전체 여행요금·추가비용·예약금·잔금)을 숨긴 요약 보기">요약 보기</button>
+        </div>
+      </div>
     </section>
 
     <div class="xformula">
@@ -221,11 +230,11 @@
             <col style="width:48px">
             <col style="width:74px">
             <col style="width:74px">
-            <col style="width:92px">
-            <col style="width:100px">
-            <col style="width:76px">
-            <col style="width:76px">
-            <col style="width:92px">
+            <col class="xc-money" style="width:92px">
+            <col class="xc-money" style="width:100px">
+            <col class="xc-money" style="width:76px">
+            <col class="xc-money" style="width:76px">
+            <col class="xc-money" style="width:92px">
             <col style="width:92px">
             <col style="width:230px">
             <col style="width:40px">
@@ -234,8 +243,9 @@
             <tr class="xletters">
               <th class="xgutter"></th>
               <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
-              <th>H</th><th>I</th><th>J</th><th>K</th><th>L</th><th>M</th><th>N</th>
-              <th>O</th><th>P</th><th>Q</th><th>R</th>
+              <th>H</th><th>I</th><th>J</th><th>K</th><th class="xc-money">L</th><th class="xc-money">M</th>
+              <th class="xc-money">N</th><th class="xc-money">O</th><th class="xc-money">P</th>
+              <th>Q</th><th>R</th>
               <th></th>
             </tr>
             <tr class="xcols">
@@ -251,11 +261,11 @@
               <th title="일정(몇박며칠)">박수</th>
               <th>지역</th>
               <th>랜드</th>
-              <th class="num">1인 여행요금</th>
-              <th class="num">전체 여행요금 <span class="fx-dot">fx</span></th>
-              <th class="num">추가비용</th>
-              <th class="num">예약금</th>
-              <th class="num">잔금 <span class="fx-dot">fx</span></th>
+              <th class="num xc-money">1인 여행요금</th>
+              <th class="num xc-money">전체 여행요금 <span class="fx-dot">fx</span></th>
+              <th class="num xc-money">추가비용</th>
+              <th class="num xc-money">예약금</th>
+              <th class="num xc-money">잔금 <span class="fx-dot">fx</span></th>
               <th class="num">수익</th>
               <th>메모</th>
               <th></th>
@@ -314,6 +324,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261208a"></script>
+<script src="js/admin.js?v=20261208b"></script>
 </body>
 </html>

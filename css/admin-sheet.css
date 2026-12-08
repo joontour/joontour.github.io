@@ -676,3 +676,42 @@ tr.is-flash th.xgutter { animation: xflash 1.8s ease-out; }
 
 /* DDAY 머리글 — 좁은 칸에서도 글자가 잘리지 않게 */
 thead .xcols th.xddayhead { font-size: 11px; letter-spacing: -0.02em; padding: 0 2px; }
+
+/* ---------- 월별 탭 줄 (툴바 두 번째 줄) ---------- */
+.xmonths {
+  flex: 1 0 100%; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 3px; padding-top: 5px; border-top: 1px dashed #e4e8e5;
+}
+.xmonths__label {
+  font-size: 10px; font-weight: 700; letter-spacing: .06em; color: #97a39d;
+  text-transform: uppercase; padding: 0 2px 0 1px; white-space: nowrap;
+}
+.xmonths__spacer { flex: 1; }
+.xtabs--month { gap: 3px; }
+.xtab--month {
+  padding: 3px 8px; font-size: 11.5px; font-variant-numeric: tabular-nums;
+  border-color: #dfe4e1; background: #fbfcfb; color: #4c5a53;
+}
+.xtab--month b { font-size: 10.5px; margin-left: 3px; }
+.xtab--month.is-on {
+  background: var(--green); border-color: var(--green); color: #f7f3ec; font-weight: 700;
+}
+.xtab--month.is-on b { color: rgba(247, 243, 236, .78); }
+.xtab--undated { border-style: dashed; color: #7d8a84; }
+.xtab--undated.is-on { border-style: solid; }
+
+/* 보기 범위 토글 — 표·달력 토글보다 조금 작게 */
+.xview--scope { background: #fff; border-color: #cfd6d2; }
+.xview--scope .xview__btn { padding: 3px 9px; font-size: 11.5px; }
+
+/* ---------- 요약 보기 (금액 5열 숨김) ----------
+   1인 여행요금(L) · 전체 여행요금(M) · 추가비용(N) · 예약금(O) · 잔금(P)
+   열(col)·머리글·셀을 함께 숨겨 표 폭을 줄인다. 입력칸은 DOM에 그대로 두어
+   Ctrl+V 붙여넣기·수식 표시·CSV 저장이 전체 보기와 똑같이 동작한다. */
+table.xgrid.is-sum col.xc-money,
+table.xgrid.is-sum th.xc-money,
+table.xgrid.is-sum td.xc-money { display: none; }
+/* 숨김 5열(92+100+76+76+92)을 뺀 나머지 폭 합 = 1134px.
+   표 폭을 그 합에 고정해야 남는 폭이 숨긴 열에 다시 배분되지 않는다. */
+table.xgrid.is-sum col.xc-money { width: 0 !important; }
+table.xgrid.is-sum { width: 1134px; min-width: 1134px; }

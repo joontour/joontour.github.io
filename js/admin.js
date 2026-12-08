@@ -28,7 +28,9 @@
     menuId: null,
     adding: false,
     view: 'sheet',
-    cal: null
+    cal: null,
+    month: 'all',   /* 월별 탭 — 'all' | 'undated' | 'YYYY-MM' */
+    dense: false    /* 요약 보기 — 금액 5열(1인·전체·추가비용·예약금·잔금) 숨김 */
   };
 
   /* ---------------- 공통 유틸 ---------------- */
@@ -370,13 +372,44 @@
     return true;
   }
 
+  /* 월별 탭 — 출발일의 연월로 묶는다. 월이 바뀌면 요약 카드·상태바·표가
+     모두 그 달 기준으로 다시 계산된다. */
+  function monthKeyOf(r) { return r.depart_date ? String(r.depart_date).slice(0, 7) : ''; }
+  function monthLabel(key) {
+    if (!key) return '출발일 미정';
+    return key.slice(2, 4) + '.' + key.slice(5, 7);
+  }
+  function monthLongLabel(key) {
+    if (!key) return '출발일 미정';
+    return key.slice(0, 4) + '년 ' + (+key.slice(5, 7)) + '월';
+  }
+  function matchesMonth(r, key) {
+    if (!key || key === 'all') return true;
+    if (key === 'undated') return !r.depart_date;
+    return monthKeyOf(r) === key;
+  }
+  /* 데이터에 있는 연월을 오름차순으로 — 마지막에 출발일 미정 */
+  function monthKeys(rows) {
+    const seen = {};
+    let undated = 0;
+    rows.forEach(function (r) {
+      const k = monthKeyOf(r);
+      if (!k) { undated += 1; return; }
+      seen[k] = (seen[k] || 0) + 1;
+    });
+    const keys = Object.keys(seen).sort();
+    return { keys: keys, count: seen, undated: undated };
+  }
+
   function baseRows() { return state.rows.filter(passesSearch); }
-  function visibleRows() { return baseRows().filter(function (r) { return matchesTab(r, state.status); }); }
+  function monthRows() { return baseRows().filter(function (r) { return matchesMonth(r, state.month); }); }
+  function visibleRows() { return monthRows().filter(function (r) { return matchesTab(r, state.status); }); }
 
   /* ---------------- 렌더 ---------------- */
   function render() {
     renderTabs();
-    const base = baseRows();
+    renderMonthTabs();
+    const base = monthRows();
     const rows = base.filter(function (r) { return matchesTab(r, state.status); });
     renderSummary(rows, base.length);
     renderSheet(rows);
@@ -384,8 +417,9 @@
     if (state.view === 'cal') renderCalendar();
   }
 
+  /* 상태 탭 숫자 — 지금 고른 달 안에서 센다 (전체 달이면 예전과 같다) */
   function renderTabs() {
-    const base = baseRows();
+    const base = monthRows();
     const tabs = [
       { key: 'all', label: '전체' },
       { key: 'upcoming', label: '출발 예정' },
@@ -399,6 +433,47 @@
     });
     $('#statusTabs').innerHTML = html;
   }
+
+  /* 월별 탭 — 실제 데이터에 있는 연월만 오름차순으로 (미정은 맨 뒤) */
+  function renderMonthTabs() {
+    const box = $('#monthTabs');
+    if (!box) return;
+    const all = baseRows();
+    const m = monthKeys(all);
+    let html = '<button class="xtab xtab--month' + (state.month === 'all' ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (state.month === 'all') + '" data-month="all">전체 <b>' + all.length + '</b></button>';
+    m.keys.forEach(function (k) {
+      html += '<button class="xtab xtab--month' + (state.month === k ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (state.month === k) + '" data-month="' + k + '" title="' + monthLongLabel(k) + ' 출발">'
+        + monthLabel(k) + ' <b>' + m.count[k] + '</b></button>';
+    });
+    if (m.undated) {
+      html += '<button class="xtab xtab--month xtab--undated' + (state.month === 'undated' ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (state.month === 'undated') + '" data-month="undated" title="출발일이 비어 있는 예약">미정 <b>' + m.undated + '</b></button>';
+    }
+    box.innerHTML = html;
+  }
+
+  /* 보기 범위 — 전체 보기 / 요약 보기 (금액 5열만 숨김, 값과 입력은 그대로) */
+  function setDense(on, silent) {
+    const changed = state.dense !== !!on;
+    state.dense = !!on;
+    const grid = $('#grid');
+    if (grid) grid.classList.toggle('is-sum', state.dense);
+    const bAll = $('#modeAll'), bSum = $('#modeSum');
+    if (bAll) { bAll.classList.toggle('is-on', !state.dense); bAll.setAttribute('aria-selected', String(!state.dense)); }
+    if (bSum) { bSum.classList.toggle('is-on', state.dense); bSum.setAttribute('aria-selected', String(state.dense)); }
+    try { localStorage.setItem(DENSE_KEY, state.dense ? 'sum' : 'all'); } catch (e) {}
+    if (state.dense) {
+      /* 숨겨진 칸에 커서가 남아 있으면 빠져나온다 */
+      const act = document.activeElement;
+      if (act && act.classList && act.classList.contains('cellin')) {
+        const td = act.closest('td');
+        if (td && td.classList.contains('xc-money')) act.blur();
+      }
+      closeMenu();
+    }
+    if (!silent && changed) toast(state.dense ? '요약 보기 — 금액 5열을 숨겼습니다' : '전체 보기 — 모든 열을 보여 줍니다');
+  }
+
+  const DENSE_KEY = 'joontour.admin.viewScope';
 
   function renderSummary(rows, baseCount) {
     let paxSum = 0, total = 0, extra = 0, due = 0, dueCount = 0, paidCount = 0, soon = 0, nearest = null;
@@ -423,7 +498,8 @@
     });
 
     $('#sumCount').innerHTML = rows.length + '<small>건</small> <span style="font-size:13px;color:#8a9791;font-weight:500">/</span> ' + paxSum + '<small>명</small>';
-    $('#sumCountSub').textContent = '전체 ' + baseCount + '건 중 표시 ' + rows.length + '건';
+    const scope = state.month === 'all' ? '' : (state.month === 'undated' ? '출발일 미정 · ' : monthLabel(state.month) + ' 출발 · ');
+    $('#sumCountSub').textContent = scope + '전체 ' + baseCount + '건 중 표시 ' + rows.length + '건';
     const splitEl = $('#sumPaxSplit');
     if (splitEl) {
       splitEl.innerHTML =
@@ -655,7 +731,13 @@
     if (state.q) { state.q = ''; const si = $('#searchInput'); if (si) si.value = ''; }
     setAdminView('sheet');
     render();
-    const tr = $('#rows tr[data-id="' + id + '"]');
+    let tr = $('#rows tr[data-id="' + id + '"]');
+    if (!tr) {
+      /* 월별 탭에 가려졌으면 전체 달로 되돌려 다시 찾는다 */
+      state.month = 'all';
+      render();
+      tr = $('#rows tr[data-id="' + id + '"]');
+    }
     if (!tr) { toast('표에서 행을 찾지 못했습니다', true); return; }
     tr.scrollIntoView({ block: 'center' });
     tr.classList.add('is-flash');
@@ -802,11 +884,11 @@
         inputCell('itinerary', r.itinerary, { maxlength: 40, label: '박수' }) +
         inputCell('region', r.region, { td: 'xregion', maxlength: 40, label: '지역' }) +
         inputCell('land', r.land, { maxlength: 60, label: '랜드' }) +
-        inputCell('price', r.price ? won(r.price) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '1인 여행요금' }) +
-        '<td class="xcalc" data-calc="total">' + (blankCalc ? '' : '<strong>' + won(total) + '</strong>') + '</td>' +
-        inputCell('extra', r.extra ? won(r.extra) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '추가비용' }) +
-        inputCell('deposit', r.deposit ? won(r.deposit) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '예약금' }) +
-        '<td class="xcalc" data-calc="due">' + (blankCalc ? '' : '<strong>' + won(due) + '</strong>') + '</td>' +
+        inputCell('price', r.price ? won(r.price) : '', { td: 'xnum xc-money', inputmode: 'numeric', maxlength: 12, label: '1인 여행요금' }) +
+        '<td class="xcalc xc-money" data-calc="total">' + (blankCalc ? '' : '<strong>' + won(total) + '</strong>') + '</td>' +
+        inputCell('extra', r.extra ? won(r.extra) : '', { td: 'xnum xc-money', inputmode: 'numeric', maxlength: 12, label: '추가비용' }) +
+        inputCell('deposit', r.deposit ? won(r.deposit) : '', { td: 'xnum xc-money', inputmode: 'numeric', maxlength: 12, label: '예약금' }) +
+        '<td class="xcalc xc-money" data-calc="due">' + (blankCalc ? '' : '<strong>' + won(due) + '</strong>') + '</td>' +
         inputCell('profit', r.profit ? won(r.profit) : '', { td: 'xnum xprofit', inputmode: 'numeric', maxlength: 12, label: '수익' }) +
         inputCell('memo', r.memo, { td: 'xmemo', maxlength: 2000, label: '메모', title: r.memo }) +
         '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-menu="' + esc(r.id) + '" aria-label="행 메뉴">⋯</button></td>' +
@@ -882,7 +964,8 @@
 
   function refreshTotals() {
     renderTabs();
-    const base = baseRows();
+    renderMonthTabs();
+    const base = monthRows();
     const rows = base.filter(function (r) { return matchesTab(r, state.status); });
     renderSummary(rows, base.length);
     renderStatusbar(rows);
@@ -1040,6 +1123,22 @@
     } else {
       try { el.select(); } catch (e) {}
     }
+  }
+
+  /* 좌우 이동 — 요약 보기에서 숨긴 금액 열은 건너뛴다 */
+  function neighborInput(input, dir) {
+    const td = input.closest('td');
+    if (!td) return null;
+    let el = dir < 0 ? td.previousElementSibling : td.nextElementSibling;
+    while (el) {
+      const hidden = state.dense && el.classList && el.classList.contains('xc-money');
+      if (!hidden) {
+        const inp = el.querySelector ? el.querySelector('input.cellin') : null;
+        if (inp) return inp;
+      }
+      el = dir < 0 ? el.previousElementSibling : el.nextElementSibling;
+    }
+    return null;
   }
 
   function moveVertical(input, dir) {
@@ -1579,16 +1678,12 @@
       const pos = input.selectionStart;
       const len = (input.value || '').length;
       if (key === 'ArrowLeft' && !moneyish && pos === 0) {
-        const tr = input.closest('tr');
-        const prevTd = input.closest('td').previousElementSibling;
-        const prev = prevTd && prevTd.querySelector('input.cellin');
+        const prev = neighborInput(input, -1);
         if (prev) { e.preventDefault(); prev.focus(); const l = prev.value.length; try { prev.setSelectionRange(l, l); } catch (err) {} }
         return;
       }
       if (key === 'ArrowRight' && !moneyish && pos === len) {
-        const tr = input.closest('tr');
-        const nextTd = input.closest('td').nextElementSibling;
-        const next = nextTd && nextTd.querySelector('input.cellin');
+        const next = neighborInput(input, 1);
         if (next) { e.preventDefault(); next.focus(); try { next.setSelectionRange(0, 0); } catch (err) {} }
       }
     });
@@ -1630,6 +1725,22 @@
       state.status = btn.getAttribute('data-tab');
       render();
     });
+
+    // 월별 탭
+    const monthBox = $('#monthTabs');
+    if (monthBox) {
+      monthBox.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-month]');
+        if (!btn) return;
+        state.month = btn.getAttribute('data-month');
+        render();
+      });
+    }
+
+    // 보기 범위 — 전체 보기 / 요약 보기
+    const mAll = $('#modeAll'), mSum = $('#modeSum');
+    if (mAll) mAll.addEventListener('click', function () { setDense(false); });
+    if (mSum) mSum.addEventListener('click', function () { setDense(true); });
 
     // 검색
     let qTimer = null;
@@ -1689,6 +1800,9 @@
     bindAuth();
     bindSheet();
     bindCalendar();
+
+    try { state.dense = localStorage.getItem(DENSE_KEY) === 'sum'; } catch (e) { state.dense = false; }
+    setDense(state.dense, true);
 
     state.sb.auth.onAuthStateChange(function (event, session) {
       if (event === 'PASSWORD_RECOVERY') { setView('reset'); return; }

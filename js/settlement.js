@@ -829,9 +829,59 @@
     };
   }
 
+  /* =============================================================
+     정산서 수익 → 예약관리(bookings) 수익 연동
+     -------------------------------------------------------------
+     booking_id 로 이어진 예약이면, 방금 저장한 정산서의 수익(입금 − 출금)을
+     그 예약 행의 수익에도 맞춘다. 저장 형식은 admin.html 과 같다:
+       · bookings 에 direct_pax/agency_pax/air_pax/profit 정식 컬럼이 있으면 profit 컬럼
+       · 아직 없으면 depositor 에 "PAX 직판/여행사/항공 · 수익 n"
+     입금·출금이 모두 0인 빈 정산서는 예약관리의 수익을 0으로 덮어쓰지 않는다.
+     ============================================================= */
+  async function syncBookingProfit(bookingId, profit, inT, outT) {
+    if (!bookingId) return null;
+    if (!(inT > 0 || outT > 0)) return null;
+    try {
+      const cur = await state.sb.from('bookings').select('*').eq('id', bookingId).single();
+      if (cur.error) {
+        toast('예약관리 수익을 맞추지 못했습니다 · ' + cur.error.message, true);
+        return null;
+      }
+      const r = cur.data || {};
+      let patch;
+      if (Object.prototype.hasOwnProperty.call(r, 'direct_pax')) {
+        patch = { profit: profit };
+      } else {
+        const s = String(r.depositor || '');
+        const m = s.match(/PAX\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/i);
+        let d = 0, a = 0, v = 0;
+        if (m) { d = num(m[1]); a = num(m[2]); v = num(m[3]); }
+        else if (Number(r.pax) > 0) {
+          const memo = String(r.memo || '');
+          if (/저수익|항공만/.test(memo)) v = Number(r.pax);
+          else if (/여행사모객/.test(memo)) a = Number(r.pax);
+          else d = Number(r.pax);
+        }
+        let out = 'PAX ' + d + '/' + a + '/' + v;
+        if (profit) out += ' · 수익 ' + profit;
+        patch = { depositor: out };
+      }
+      const res = await state.sb.from('bookings').update(patch).eq('id', bookingId);
+      if (res.error) {
+        toast('예약관리 수익을 맞추지 못했습니다 · ' + res.error.message, true);
+        return null;
+      }
+      return { ok: true };
+    } catch (err) {
+      toast('예약관리 수익을 맞추지 못했습니다 · ' + (err && err.message ? err.message : err), true);
+      return null;
+    }
+  }
+
   async function save(silent) {
     if (state.busy) return false;
     const payload = collect();
+    const calc = sums();
     if (!payload.depart_date && !payload.leader_name) {
       if (!silent) toast('출발일이나 대표자를 먼저 입력해 주세요.', true);
       return false;
@@ -861,9 +911,14 @@
     setDocTitle(docTitleFor(row));
     setDirty(false);
     try { history.replaceState(null, '', location.pathname + '?id=' + row.id); } catch (e) {}
+    /* 예약과 이어진 정산서면 예약관리 수익도 같이 맞춘다 */
+    const synced = await syncBookingProfit(row.booking_id || state.bookingId, calc.profit, calc.inT, calc.outT);
     await loadList();
     recalc();
-    if (!silent) toast('정산서를 저장했습니다.');
+    if (!silent) {
+      if (synced && synced.ok) toast('정산서를 저장했습니다. 예약관리 수익도 ' + won(calc.profit) + '원으로 반영했습니다.');
+      else toast('정산서를 저장했습니다.');
+    }
     return true;
   }
 
