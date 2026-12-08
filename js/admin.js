@@ -213,22 +213,46 @@
   }
 
   /* ---------------- 데이터 ---------------- */
-  /* 모객 3분할(직판·여행사·항공) + 수익
-     · DB에 정식 컬럼(direct_pax/agency_pax/air_pax/profit)이 있으면 그 값을 쓴다.
-     · 아직 컬럼을 만들 수 없었을 때는 bookings.depositor(현재 전부 빈 값)에
-       "PAX 4/2/1 · 수익 139400" 형태로 보관하고 화면에는 보이지 않는다. */
+  /* 모객 3분할(직판·여행사·항공) + 수익 3분할(직판수익·여행사수익·항공수익)
+     · DB에 정식 컬럼(direct_pax/agency_pax/air_pax/profit_direct/profit_agency/profit_air)이
+       있으면 그 값을 쓴다.
+     · 아직 컬럼을 만들지 않았으면 bookings.depositor(화면에는 보이지 않는 칸)에
+       "PAX 4/2/1 · 수익 685080/0/0" 형태로 보관한다.
+     · 예전 단일 수익("· 수익 685080" · profit 컬럼)은 그 행의 주 모객 구분
+       (직판 > 여행사 > 항공)으로 넣어 읽는다 — 저장은 다시 3개 형식으로 한다. */
+  function allocateProfit(direct, agency, air, profit) {
+    const out = { direct: 0, agency: 0, air: 0 };
+    if (!profit) return out;
+    if (direct > 0) out.direct = profit;
+    else if (agency > 0) out.agency = profit;
+    else if (air > 0) out.air = profit;
+    else out.direct = profit;   /* 모객 구분이 비어 있으면 직판으로 둔다 */
+    return out;
+  }
+
   function parseExtra(r) {
-    const hasNative = Object.prototype.hasOwnProperty.call(r, 'direct_pax');
-    if (hasNative) {
+    const hasPax = Object.prototype.hasOwnProperty.call(r, 'direct_pax');
+    const hasSplit = Object.prototype.hasOwnProperty.call(r, 'profit_direct');
+    if (hasPax || hasSplit) {
+      const direct = num(r.direct_pax), agency = num(r.agency_pax), air = num(r.air_pax);
+      let pd = num(r.profit_direct), pa = num(r.profit_agency), pv = num(r.profit_air);
+      if (!hasSplit) {
+        const al = allocateProfit(direct, agency, air, num(r.profit));
+        pd = al.direct; pa = al.agency; pv = al.air;
+      }
       return {
-        direct: num(r.direct_pax), agency: num(r.agency_pax), air: num(r.air_pax),
-        profit: num(r.profit), native: true
+        direct: direct, agency: agency, air: air,
+        pDirect: pd, pAgency: pa, pAir: pv,
+        native: true, split: hasSplit, legacyProfit: 0
       };
     }
     const s = String(r.depositor || '');
     const m = s.match(/PAX\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/i);
-    const p = s.match(/수익\s*(-?\d+)/);
-    const out = { direct: 0, agency: 0, air: 0, profit: p ? num(p[1]) : 0, native: false };
+    const out = {
+      direct: 0, agency: 0, air: 0,
+      pDirect: 0, pAgency: 0, pAir: 0,
+      native: false, split: false, legacyProfit: 0
+    };
     if (m) {
       out.direct = num(m[1]); out.agency = num(m[2]); out.air = num(m[3]);
     } else if (r.pax > 0) {
@@ -237,6 +261,18 @@
       if (/저수익|항공만/.test(memo)) out.air = Number(r.pax);
       else if (/여행사모객/.test(memo)) out.agency = Number(r.pax);
       else out.direct = Number(r.pax);
+    }
+    const split = s.match(/수익\s*(-?\d+)\s*\/\s*(-?\d+)\s*\/\s*(-?\d+)/);
+    if (split) {
+      out.pDirect = num(split[1]); out.pAgency = num(split[2]); out.pAir = num(split[3]);
+      out.split = true;
+    } else {
+      const legacy = s.match(/수익\s*(-?\d+)/);
+      if (legacy) {
+        out.legacyProfit = num(legacy[1]);
+        const al = allocateProfit(out.direct, out.agency, out.air, out.legacyProfit);
+        out.pDirect = al.direct; out.pAgency = al.agency; out.pAir = al.air;
+      }
     }
     return out;
   }
@@ -251,14 +287,22 @@
   /* 화면 행 → DB에 쓸 모객·수익 값 (정식 컬럼 또는 보관용 depositor) */
   function extraPatch(row) {
     if (row.nativeExtra) {
-      return {
-        direct_pax: row.direct || 0, agency_pax: row.agencyPax || 0,
-        air_pax: row.air || 0, profit: row.profit || 0
+      const patch = {
+        direct_pax: row.direct || 0, agency_pax: row.agencyPax || 0, air_pax: row.air || 0
       };
+      if (row.splitNative) {
+        patch.profit_direct = row.pDirect || 0;
+        patch.profit_agency = row.pAgency || 0;
+        patch.profit_air = row.pAir || 0;
+      } else {
+        patch.profit = (row.pDirect || 0) + (row.pAgency || 0) + (row.pAir || 0);
+      }
+      return patch;
     }
-    let s = 'PAX ' + (row.direct || 0) + '/' + (row.agencyPax || 0) + '/' + (row.air || 0);
-    if (row.profit) s += ' · 수익 ' + row.profit;
-    return { depositor: s };
+    return {
+      depositor: 'PAX ' + (row.direct || 0) + '/' + (row.agencyPax || 0) + '/' + (row.air || 0) +
+        ' · 수익 ' + (row.pDirect || 0) + '/' + (row.pAgency || 0) + '/' + (row.pAir || 0)
+    };
   }
 
   function normalizeRow(r) {
@@ -279,8 +323,13 @@
       direct: ex.direct,
       agencyPax: ex.agency,
       air: ex.air,
-      profit: ex.profit,
+      pDirect: ex.pDirect,
+      pAgency: ex.pAgency,
+      pAir: ex.pAir,
+      legacyProfit: ex.legacyProfit || 0,
+      splitStored: !!ex.split,
       nativeExtra: ex.native,
+      splitNative: !!ex.split,
       depositor: r.depositor || '',
       region: r.region || r.course || '',
       land: r.land_company || '',
@@ -291,6 +340,11 @@
       memo: r.memo || '',
       created_at: r.created_at || ''
     };
+  }
+
+  /* 수익 합계 */
+  function profitTotal(row) {
+    return (Number(row.pDirect) || 0) + (Number(row.pAgency) || 0) + (Number(row.pAir) || 0);
   }
 
   /* 인원 합계 = 직판 + 여행사 + 항공  */
@@ -340,11 +394,11 @@
 
   async function loadBookings() {
     const tbody = $('#rows');
-    tbody.innerHTML = '<tr><td colspan="20" style="text-align:center;color:#6f7a74;padding:34px">예약을 불러오는 중…</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="22" style="text-align:center;color:#6f7a74;padding:34px">예약을 불러오는 중…</td></tr>';
     const res = await state.sb.from('bookings').select('*');
     if (res.error) {
       tbody.innerHTML = '';
-      $('#rows').innerHTML = '<tr><td colspan="20" style="text-align:center;color:#a6402f;padding:34px">예약을 불러오지 못했습니다 · ' + esc(res.error.message) + '</td></tr>';
+      $('#rows').innerHTML = '<tr><td colspan="22" style="text-align:center;color:#a6402f;padding:34px">예약을 불러오지 못했습니다 · ' + esc(res.error.message) + '</td></tr>';
       toast('목록을 불러오지 못했습니다', true);
       return;
     }
@@ -352,6 +406,34 @@
     sortRows();
     render();
     markSaved();
+    normalizeLegacyProfit();
+  }
+
+  /* 예전 단일 수익("· 수익 685080")으로 저장되어 있던 행을
+     세 칸 형식("· 수익 685080/0/0")으로 한 번만 다시 저장한다.
+     정산서 연동·인원 수정이 수익을 다른 칸으로 옮기지 않게 하기 위함이다. */
+  async function normalizeLegacyProfit() {
+    const targets = state.rows.filter(function (r) {
+      return !r.nativeExtra && r.legacyProfit && !r.splitStored;
+    });
+    if (!targets.length) return;
+    let done = 0;
+    for (let i = 0; i < targets.length; i++) {
+      const r = targets[i];
+      const patch = extraPatch({
+        direct: r.direct, agencyPax: r.agencyPax, air: r.air,
+        pDirect: r.pDirect, pAgency: r.pAgency, pAir: r.pAir, nativeExtra: false
+      });
+      try {
+        const res = await state.sb.from('bookings').update(patch).eq('id', r.id);
+        if (res.error) continue;
+        r.depositor = patch.depositor;
+        r.legacyProfit = 0;
+        r.splitStored = true;
+        done += 1;
+      } catch (e) { /* 다음 행으로 */ }
+    }
+    if (done) markSaved();
   }
 
   /* ---------------- 필터·검색 ---------------- */
@@ -476,8 +558,19 @@
   }
 
   /* 요약 보기에서 남는 가로 폭을 메모 열에 준다 (표가 화면 폭을 채우도록) */
-  const DENSE_COLS_W = 1134;   /* 전체 보기 열 폭 합 — 메모(230) 포함 */
-  const DENSE_MEMO_W = 230;
+  const COL_W = { all: 0, dense: 0, memo: 230 };
+  function measureCols() {
+    const memoCol = $('#grid colgroup col.xc-memo');
+    COL_W.memo = memoCol ? (parseFloat(memoCol.style.width) || 230) : 230;
+    let all = 0, dense = 0;
+    $$('#grid colgroup col').forEach(function (c) {
+      const w = parseFloat(c.style.width) || 0;
+      all += w;
+      if (!c.classList.contains('xc-money')) dense += w;
+    });
+    COL_W.all = all;
+    COL_W.dense = dense;
+  }
   function fitDenseWidth() {
     const grid = $('#grid');
     if (!grid) return;
@@ -488,10 +581,11 @@
       if (memoCol) memoCol.style.width = '';
       return;
     }
+    if (!COL_W.dense) measureCols();
     const avail = scroll.clientWidth;
     if (!avail || avail < 400) return;   /* 달력 보기 등으로 숨겨져 있을 때 */
-    const base = DENSE_COLS_W - DENSE_MEMO_W;
-    const table = Math.max(DENSE_COLS_W, avail - 2);
+    const base = COL_W.dense - COL_W.memo;
+    const table = Math.max(COL_W.dense, avail - 2);
     memoCol.style.width = (table - base) + 'px';
     grid.style.width = table + 'px';
   }
@@ -500,14 +594,16 @@
 
   function renderSummary(rows, baseCount) {
     let paxSum = 0, total = 0, extra = 0, due = 0, dueCount = 0, paidCount = 0, soon = 0, nearest = null;
-    let dSum = 0, aSum = 0, vSum = 0, profitSum = 0;
+    let dSum = 0, aSum = 0, vSum = 0, pdSum = 0, paSum = 0, pvSum = 0;
     const today = todayKST();
     rows.forEach(function (r) {
       paxSum += paxTotal(r);
       dSum += (Number(r.direct) || 0);
       aSum += (Number(r.agencyPax) || 0);
       vSum += (Number(r.air) || 0);
-      profitSum += (Number(r.profit) || 0);
+      pdSum += (Number(r.pDirect) || 0);
+      paSum += (Number(r.pAgency) || 0);
+      pvSum += (Number(r.pAir) || 0);
       total += totalOf(r);
       extra += extraOf(r);
       const d = dueOf(r);
@@ -519,6 +615,7 @@
         if (nearest === null || dd < nearest.dd) nearest = { dd: dd, date: r.depart_date };
       }
     });
+    const profitSum = pdSum + paSum + pvSum;
 
     $('#sumCount').innerHTML = rows.length + '<small>건</small> <span style="font-size:13px;color:#8a9791;font-weight:500">/</span> ' + paxSum + '<small>명</small>';
     const scope = state.month === 'all' ? '' : (state.month === 'undated' ? '출발일 미정 · ' : monthLabel(state.month) + ' 출발 · ');
@@ -526,12 +623,12 @@
     const splitEl = $('#sumPaxSplit');
     if (splitEl) {
       splitEl.innerHTML =
-        '<span class="xsum__paxitem xpax--direct">직판 <b>' + dSum + '</b></span>' +
-        '<span class="xsum__paxitem xpax--agency">여행사 <b>' + aSum + '</b></span>' +
-        '<span class="xsum__paxitem xpax--air">항공 <b>' + vSum + '</b></span>';
+        splitCol('direct', '직판', dSum, pdSum) +
+        splitCol('agency', '여행사', aSum, paSum) +
+        splitCol('air', '항공', vSum, pvSum);
     }
     const profitEl = $('#sumProfit');
-    if (profitEl) profitEl.textContent = '수익 ' + won(profitSum) + '원';
+    if (profitEl) profitEl.textContent = '총 수익 ' + won(profitSum) + '원';
     $('#sumTotal').innerHTML = won(total) + '<small>원</small>';
     $('#sumExtra').textContent = extra > 0 ? '추가비용 ' + won(extra) + '원 별도' : '추가비용 없음';
     $('#sumDue').innerHTML = won(due) + '<small>원</small>';
@@ -542,15 +639,31 @@
       : (today ? '예정된 출발 없음' : '');
   }
 
+  /* 요약 카드1의 3칸 — 위에 인원, 아래에 그 구분의 수익 */
+  function splitCol(kind, label, pax, profit) {
+    return '<div class="xsum__pscol xpax--' + kind + '">' +
+      '<span class="xsum__pslabel">' + label + '</span>' +
+      '<span class="xsum__pspax">' + pax + '<small>명</small></span>' +
+      '<span class="xsum__pswon">수익 <b>' + won(profit) + '</b>원</span>' +
+      '</div>';
+  }
+
   function renderStatusbar(rows) {
-    let pax = 0, total = 0, due = 0, profit = 0;
-    rows.forEach(function (r) { pax += paxTotal(r); total += totalOf(r); due += dueOf(r); profit += (Number(r.profit) || 0); });
+    let pax = 0, total = 0, due = 0, pd = 0, pa = 0, pv = 0;
+    rows.forEach(function (r) {
+      pax += paxTotal(r); total += totalOf(r); due += dueOf(r);
+      pd += (Number(r.pDirect) || 0); pa += (Number(r.pAgency) || 0); pv += (Number(r.pAir) || 0);
+    });
     $('#stRows').innerHTML = '행 <b>' + rows.length + '</b>건';
     $('#stPax').innerHTML = '인원 합계 <b>' + pax + '</b>명';
     $('#stTotal').innerHTML = '전체 여행요금 합계 <b>' + won(total) + '</b>원';
     $('#stDue').innerHTML = '미수 잔금 <b>' + won(due) + '</b>원';
     const pEl = $('#stProfit');
-    if (pEl) pEl.innerHTML = '수익 합계 <b>' + won(profit) + '</b>원';
+    if (pEl) {
+      pEl.innerHTML = '수익 합계 <b>' + won(pd + pa + pv) + '</b>원' +
+        '<span class="xstatusbar__split"> · 직판 <b>' + won(pd) + '</b> · 여행사 <b>' +
+        won(pa) + '</b> · 항공 <b>' + won(pv) + '</b></span>';
+    }
   }
 
   /* =============================================================
@@ -841,8 +954,11 @@
     extra: { letter: 'N' },
     deposit: { letter: 'O' },
     due_amount: { letter: 'P' },
-    profit: { letter: 'Q' },
-    memo: { letter: 'R' }
+    profit_direct: { letter: 'Q' },
+    profit_agency: { letter: 'R' },
+    profit_air: { letter: 'S' },
+    profit_total: { letter: 'T' },
+    memo: { letter: 'U' }
   };
 
   /* 시트 열 ↔ Supabase 컬럼 */
@@ -877,7 +993,7 @@
     const tbody = $('#rows');
     if (!rows.length) {
       const hasAny = state.rows.length > 0;
-      tbody.innerHTML = '<tr><td colspan="20" style="text-align:center;padding:34px;color:#6f7a74">' +
+      tbody.innerHTML = '<tr><td colspan="22" style="text-align:center;padding:34px;color:#6f7a74">' +
         (hasAny ? '조건에 맞는 예약이 없습니다. 필터나 검색어를 바꿔 보세요.' : '아직 등록된 예약이 없습니다. <b>+ 행 추가</b>로 첫 예약을 넣어 보세요.') +
         '</td></tr>';
       return;
@@ -913,7 +1029,10 @@
         inputCell('extra', r.extra ? won(r.extra) : '', { td: 'xnum xc-money', inputmode: 'numeric', maxlength: 12, label: '추가비용' }) +
         inputCell('deposit', r.deposit ? won(r.deposit) : '', { td: 'xnum xc-money', inputmode: 'numeric', maxlength: 12, label: '예약금' }) +
         '<td class="xcalc xc-money" data-calc="due">' + (blankCalc ? '' : '<strong>' + won(due) + '</strong>') + '</td>' +
-        inputCell('profit', r.profit ? won(r.profit) : '', { td: 'xnum xprofit', inputmode: 'numeric', maxlength: 12, label: '수익' }) +
+        inputCell('profit_direct', r.pDirect ? won(r.pDirect) : '', { td: 'xnum xprofit xprofit--direct', inputmode: 'numeric', maxlength: 12, label: '직판수익' }) +
+        inputCell('profit_agency', r.pAgency ? won(r.pAgency) : '', { td: 'xnum xprofit xprofit--agency', inputmode: 'numeric', maxlength: 12, label: '여행사수익' }) +
+        inputCell('profit_air', r.pAir ? won(r.pAir) : '', { td: 'xnum xprofit xprofit--air', inputmode: 'numeric', maxlength: 12, label: '항공수익' }) +
+        '<td class="xprofit xprofit--total" data-calc="profit">' + (r.pDirect || r.pAgency || r.pAir ? '<strong>' + won(profitTotal(r)) + '</strong>' : '') + '</td>' +
         inputCell('memo', r.memo, { td: 'xmemo', maxlength: 2000, label: '메모', title: r.memo }) +
         '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-menu="' + esc(r.id) + '" aria-label="행 메뉴">⋯</button></td>' +
         '</tr>';
@@ -921,11 +1040,11 @@
 
     dated.forEach(function (r) { html += rowHtml(r); });
     if (undated.length) {
-      if (dated.length) html += '<tr class="xsplit"><td colspan="20">출발일 미정 · ' + undated.length + '건</td></tr>';
+      if (dated.length) html += '<tr class="xsplit"><td colspan="22">출발일 미정 · ' + undated.length + '건</td></tr>';
       undated.forEach(function (r) { html += rowHtml(r); });
     }
     if (state.status === 'all' && !state.q.trim()) {
-      html += '<tr class="xblank" data-add="1"><td></td><td colspan="19">+ 새 예약 — 이 줄을 누르면 한 줄이 추가됩니다</td></tr>';
+      html += '<tr class="xblank" data-add="1"><td></td><td colspan="21">+ 새 예약 — 이 줄을 누르면 한 줄이 추가됩니다</td></tr>';
     }
     tbody.innerHTML = html;
   }
@@ -952,6 +1071,12 @@
     const tdDue = tr.querySelector('[data-calc="due"]');
     if (tdTotal) tdTotal.innerHTML = blank ? '' : '<strong>' + won(total) + '</strong>';
     if (tdDue) tdDue.innerHTML = blank ? '' : '<strong>' + won(due) + '</strong>';
+
+    /* 총수익 = 직판수익 + 여행사수익 + 항공수익 (자동 계산) */
+    const pSum = num(digits(readVal(tr, 'profit_direct'))) + num(digits(readVal(tr, 'profit_agency'))) +
+      num(digits(readVal(tr, 'profit_air')));
+    const tdProfit = tr.querySelector('[data-calc="profit"]');
+    if (tdProfit) tdProfit.innerHTML = pSum ? '<strong>' + won(pSum) + '</strong>' : '';
 
     const depart = tr.querySelector('input[data-col="depart_date"]');
     const iso = depart ? parseDateInput(depart.value) : null;
@@ -1039,7 +1164,9 @@
     if (col === 'direct') return row.direct ? String(row.direct) : '';
     if (col === 'agency_pax') return row.agencyPax ? String(row.agencyPax) : '';
     if (col === 'air') return row.air ? String(row.air) : '';
-    if (col === 'profit') return row.profit ? String(row.profit) : '';
+    if (col === 'profit_direct') return row.pDirect ? String(row.pDirect) : '';
+    if (col === 'profit_agency') return row.pAgency ? String(row.pAgency) : '';
+    if (col === 'profit_air') return row.pAir ? String(row.pAir) : '';
     if (col === 'price' || col === 'extra' || col === 'deposit') return String(row[col] || 0);
     if (col === 'leader') return row.leader || '';
     return row[col] == null ? '' : String(row[col]);
@@ -1090,10 +1217,12 @@
         row.pax = sumPax(row) || null;
         patch.pax = row.pax;
       }
-    } else if (col === 'profit') {
+    } else if (col === 'profit_direct' || col === 'profit_agency' || col === 'profit_air') {
       const v = num(digits(raw));
       next = v ? String(v) : '';
-      row.profit = v;
+      if (col === 'profit_direct') row.pDirect = v;
+      else if (col === 'profit_agency') row.pAgency = v;
+      else row.pAir = v;
       input.value = v ? won(v) : '';
       if (next !== prev) Object.assign(patch, extraPatch(row));
     } else if (col === 'price' || col === 'extra' || col === 'deposit') {
@@ -1272,22 +1401,25 @@
     const rows = visibleRows();
     if (!rows.length) { toast('내려받을 예약이 없습니다', true); return; }
     const head = ['DDAY', '예약일', '출발일', '여행사', '대표자', '직판', '여행사', '항공', '박수', '지역', '랜드',
-      '1인 여행요금', '전체 여행요금', '추가비용', '예약금', '잔금', '수익', '메모', '상태'];
+      '1인 여행요금', '전체 여행요금', '추가비용', '예약금', '잔금',
+      '직판수익', '여행사수익', '항공수익', '총수익', '메모', '상태'];
     const lines = [head.map(csvCell).join(',')];
-    let total = 0, due = 0, pax = 0, dSum = 0, aSum = 0, vSum = 0, profit = 0;
+    let total = 0, due = 0, pax = 0, dSum = 0, aSum = 0, vSum = 0, pd = 0, pa = 0, pv = 0;
     rows.forEach(function (r) {
       total += totalOf(r); due += dueOf(r); pax += paxTotal(r);
       dSum += (Number(r.direct) || 0); aSum += (Number(r.agencyPax) || 0); vSum += (Number(r.air) || 0);
-      profit += (Number(r.profit) || 0);
+      pd += (Number(r.pDirect) || 0); pa += (Number(r.pAgency) || 0); pv += (Number(r.pAir) || 0);
       lines.push([
         ddayText(r), r.reserved_at || '', r.depart_date || '', r.agency, r.leader,
         r.direct || '', r.agencyPax || '', r.air || '', r.itinerary, r.region, r.land,
-        r.price || 0, totalOf(r), extraOf(r), r.deposit || 0, dueOf(r), r.profit || '',
+        r.price || 0, totalOf(r), extraOf(r), r.deposit || 0, dueOf(r),
+        r.pDirect || '', r.pAgency || '', r.pAir || '', profitTotal(r) || '',
         r.memo, r.status
       ].map(csvCell).join(','));
     });
     lines.push('');
-    lines.push(['합계', rows.length + '건', '', '', '', dSum, aSum, vSum, '', '', '', '', total, '', '', due, profit, '', ''].map(csvCell).join(','));
+    lines.push(['합계', rows.length + '건', '', '', '', dSum, aSum, vSum, '', '', '', '', total, '', '', due,
+      pd, pa, pv, pd + pa + pv, '', ''].map(csvCell).join(','));
 
     const csv = '\ufeff' + lines.join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1340,8 +1472,9 @@
     null,            /* A DDAY — 자동 계산 */
     'reserved_at', 'depart_date', 'agency', 'leader',
     'direct', 'agency_pax', 'air', 'itinerary', 'region', 'land',
-    'price', null, 'extra', 'deposit', null, 'profit', 'memo'
-  ];
+    'price', null, 'extra', 'deposit', null,
+    'profit_direct', 'profit_agency', 'profit_air', null, 'memo'
+  ];   /* T 총수익은 자동 계산 — 붙여넣기에서 건너뛴다 */
 
   function dataColIndex(td) {
     const tr = td && td.parentElement;
@@ -1370,8 +1503,8 @@
     if (col === 'direct' || col === 'agency_pax' || col === 'air') {
       const p = {}; p[col] = toInt(text, 200); return p;
     }
-    if (col === 'profit') {
-      return { profit: num(digits(text)) };
+    if (col === 'profit_direct' || col === 'profit_agency' || col === 'profit_air') {
+      const p = {}; p[col] = num(digits(text)); return p;
     }
     if (col === 'leader') {
       return { leader_name: text, customer_name: text || '미입력' };
@@ -1395,7 +1528,13 @@
       else if (k === 'direct_pax') row.direct = Number(v) || 0;
       else if (k === 'agency_pax') row.agencyPax = Number(v) || 0;
       else if (k === 'air_pax') row.air = Number(v) || 0;
-      else if (k === 'profit') row.profit = Number(v) || 0;
+      else if (k === 'profit_direct') row.pDirect = Number(v) || 0;
+      else if (k === 'profit_agency') row.pAgency = Number(v) || 0;
+      else if (k === 'profit_air') row.pAir = Number(v) || 0;
+      else if (k === 'profit') {
+        const al = allocateProfit(row.direct, row.agencyPax, row.air, Number(v) || 0);
+        row.pDirect = al.direct; row.pAgency = al.agency; row.pAir = al.air;
+      }
       else if (k in row) row[k] = v;
     });
   }
@@ -1449,17 +1588,22 @@
       buildPatch(matrix[i], patch);
       if (!Object.keys(patch).length) continue;
 
-      /* 직판·여행사·항공·수익은 화면 컬럼 → 저장 형식으로 바꾸고 인원 합계를 다시 잡는다 */
-      const hasP = ('direct' in patch) || ('agency_pax' in patch) || ('air' in patch) || ('profit' in patch);
+      /* 직판·여행사·항공·수익 3열은 화면 컬럼 → 저장 형식으로 바꾸고 인원 합계를 다시 잡는다 */
+      const hasP = ('direct' in patch) || ('agency_pax' in patch) || ('air' in patch) ||
+        ('profit_direct' in patch) || ('profit_agency' in patch) || ('profit_air' in patch);
       if (hasP) {
         const merged = {
           direct: ('direct' in patch) ? patch.direct : row.direct,
           agencyPax: ('agency_pax' in patch) ? patch.agency_pax : row.agencyPax,
           air: ('air' in patch) ? patch.air : row.air,
-          profit: ('profit' in patch) ? patch.profit : row.profit,
-          nativeExtra: row.nativeExtra
+          pDirect: ('profit_direct' in patch) ? patch.profit_direct : row.pDirect,
+          pAgency: ('profit_agency' in patch) ? patch.profit_agency : row.pAgency,
+          pAir: ('profit_air' in patch) ? patch.profit_air : row.pAir,
+          nativeExtra: row.nativeExtra,
+          splitNative: row.splitNative
         };
-        delete patch.direct; delete patch.agency_pax; delete patch.air; delete patch.profit;
+        delete patch.direct; delete patch.agency_pax; delete patch.air;
+        delete patch.profit_direct; delete patch.profit_agency; delete patch.profit_air;
         Object.assign(patch, extraPatch(merged));
         patch.pax = sumPax(merged) || null;
       }
@@ -1482,13 +1626,19 @@
       const payloads = extraLines.map(function (cellsArr) {
         const payload = { customer_name: '미입력', status: '상담·가예약', reserved_at: todayKST() };
         buildPatch(cellsArr, payload);
-        const hasP = ('direct' in payload) || ('agency_pax' in payload) || ('air' in payload) || ('profit' in payload);
+        const hasP = ('direct' in payload) || ('agency_pax' in payload) || ('air' in payload) ||
+          ('profit_direct' in payload) || ('profit_agency' in payload) || ('profit_air' in payload);
         if (hasP) {
           const merged = {
             direct: payload.direct || 0, agencyPax: payload.agency_pax || 0,
-            air: payload.air || 0, profit: payload.profit || 0, nativeExtra: false
+            air: payload.air || 0,
+            pDirect: payload.profit_direct || 0,
+            pAgency: payload.profit_agency || 0,
+            pAir: payload.profit_air || 0,
+            nativeExtra: false, splitNative: false
           };
-          delete payload.direct; delete payload.agency_pax; delete payload.air; delete payload.profit;
+          delete payload.direct; delete payload.agency_pax; delete payload.air;
+          delete payload.profit_direct; delete payload.profit_agency; delete payload.profit_air;
           Object.assign(payload, extraPatch(merged));
           payload.pax = sumPax(merged) || null;
         }
@@ -1623,12 +1773,12 @@
       const input = e.target;
       if (!input.classList || !input.classList.contains('cellin')) return;
       const col = input.dataset.col;
-      if (col === 'price' || col === 'extra' || col === 'deposit' || col === 'pax' || col === 'direct' || col === 'agency_pax' || col === 'air' || col === 'profit') {
+      if (col === 'price' || col === 'extra' || col === 'deposit' || col === 'pax' || col === 'direct' || col === 'agency_pax' || col === 'air' || col === 'profit_direct' || col === 'profit_agency' || col === 'profit_air') {
         const d = digits(input.value);
         if (input.value !== d) input.value = d;
       }
       const tr = input.closest('tr');
-      if (col === 'price' || col === 'direct' || col === 'agency_pax' || col === 'air' || col === 'extra' || col === 'deposit' || col === 'depart_date') recalcRow(tr);
+      if (col === 'price' || col === 'direct' || col === 'agency_pax' || col === 'air' || col === 'extra' || col === 'deposit' || col === 'depart_date' || col === 'profit_direct' || col === 'profit_agency' || col === 'profit_air') recalcRow(tr);
       showFormulaFor(input);
     });
 
@@ -1685,7 +1835,9 @@
           else if (col === 'direct') input.value = row.direct ? String(row.direct) : '';
           else if (col === 'agency_pax') input.value = row.agencyPax ? String(row.agencyPax) : '';
           else if (col === 'air') input.value = row.air ? String(row.air) : '';
-          else if (col === 'profit') input.value = row.profit ? won(row.profit) : '';
+          else if (col === 'profit_direct') input.value = row.pDirect ? won(row.pDirect) : '';
+          else if (col === 'profit_agency') input.value = row.pAgency ? won(row.pAgency) : '';
+          else if (col === 'profit_air') input.value = row.pAir ? won(row.pAir) : '';
           else if (col === 'pax') input.value = row.pax ? String(row.pax) : '';
           else if (col === 'price' || col === 'extra' || col === 'deposit') input.value = row[col] ? won(row[col]) : '';
           else input.value = row[col] || '';
@@ -1698,7 +1850,7 @@
       if (key === 'ArrowDown') { e.preventDefault(); moveVertical(input, 1); return; }
       if (key === 'ArrowUp') { e.preventDefault(); moveVertical(input, -1); return; }
 
-      const moneyish = (input.dataset.col === 'price' || input.dataset.col === 'extra' || input.dataset.col === 'deposit' || input.dataset.col === 'profit');
+      const moneyish = (input.dataset.col === 'price' || input.dataset.col === 'extra' || input.dataset.col === 'deposit' || input.dataset.col === 'profit_direct' || input.dataset.col === 'profit_agency' || input.dataset.col === 'profit_air');
       const pos = input.selectionStart;
       const len = (input.value || '').length;
       if (key === 'ArrowLeft' && !moneyish && pos === 0) {
@@ -1738,6 +1890,7 @@
           l = 'L' + (rowIdx + 3), m = 'M' + (rowIdx + 3), n = 'N' + (rowIdx + 3), o = 'O' + (rowIdx + 3), c = 'C' + (rowIdx + 3);
         if (kind === 'total') setFormula(ref, '= ' + l + ' × (' + f + ' + ' + g + ' + ' + h + ')   (1인 여행요금 × [직판 + 여행사 + 항공])');
         else if (kind === 'due') setFormula(ref, '= ' + m + ' + ' + n + ' − ' + o + '   (전체 + 추가비용 − 예약금)');
+        else if (kind === 'profit') setFormula(ref, '= Q' + (rowIdx + 3) + ' + R' + (rowIdx + 3) + ' + S' + (rowIdx + 3) + '   (직판수익 + 여행사수익 + 항공수익)');
         else if (kind === 'dday') setFormula(ref, '= ' + c + ' − 오늘   (출발일까지 남은 날 · 지난 날은 +, 오늘은 0)');
       }
     });
@@ -1826,6 +1979,7 @@
     bindCalendar();
 
     try { state.dense = localStorage.getItem(DENSE_KEY) === 'sum'; } catch (e) { state.dense = false; }
+    measureCols();
     setDense(state.dense, true);
 
     state.sb.auth.onAuthStateChange(function (event, session) {

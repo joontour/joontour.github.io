@@ -833,9 +833,11 @@
      정산서 수익 → 예약관리(bookings) 수익 연동
      -------------------------------------------------------------
      booking_id 로 이어진 예약이면, 방금 저장한 정산서의 수익(입금 − 출금)을
-     그 예약 행의 수익에도 맞춘다. 저장 형식은 admin.html 과 같다:
-       · bookings 에 direct_pax/agency_pax/air_pax/profit 정식 컬럼이 있으면 profit 컬럼
-       · 아직 없으면 depositor 에 "PAX 직판/여행사/항공 · 수익 n"
+     그 예약 행의 수익에도 맞춘다. 수익은 3분할(직판수익·여행사수익·항공수익) 중
+     그 예약의 주 모객 구분(직판 > 여행사 > 항공) 잔에 넣는다. 저장 형식은
+     admin.html 과 같다:
+       · bookings 에 profit_direct 등 정식 칼럼이 있으면 그 칼럼
+       · 아직 없으면 depositor 에 "PAX 직판/여행사/항공 · 수익 직판/여행사/항공"
      입금·출금이 모두 0인 빈 정산서는 예약관리의 수익을 0으로 덮어쓰지 않는다.
      ============================================================= */
   async function syncBookingProfit(bookingId, profit, inT, outT) {
@@ -848,13 +850,15 @@
         return null;
       }
       const r = cur.data || {};
-      let patch;
-      if (Object.prototype.hasOwnProperty.call(r, 'direct_pax')) {
-        patch = { profit: profit };
+      const has = function (k) { return Object.prototype.hasOwnProperty.call(r, k); };
+
+      /* 그 행의 모객 인원 — 정식 칼럼이 있으면 그 값, 없으면 depositor 에서 */
+      let d = 0, a = 0, v = 0;
+      if (has('direct_pax')) {
+        d = num(r.direct_pax); a = num(r.agency_pax); v = num(r.air_pax);
       } else {
         const s = String(r.depositor || '');
         const m = s.match(/PAX\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/i);
-        let d = 0, a = 0, v = 0;
         if (m) { d = num(m[1]); a = num(m[2]); v = num(m[3]); }
         else if (Number(r.pax) > 0) {
           const memo = String(r.memo || '');
@@ -862,9 +866,22 @@
           else if (/여행사모객/.test(memo)) a = Number(r.pax);
           else d = Number(r.pax);
         }
-        let out = 'PAX ' + d + '/' + a + '/' + v;
-        if (profit) out += ' · 수익 ' + profit;
-        patch = { depositor: out };
+      }
+      const main = d > 0 ? 'direct' : (a > 0 ? 'agency' : (v > 0 ? 'air' : 'direct'));
+
+      let patch;
+      if (has('profit_direct')) {
+        patch = { profit_direct: 0, profit_agency: 0, profit_air: 0 };
+        patch['profit_' + main] = profit;
+      } else if (has('direct_pax')) {
+        patch = { profit: profit };   /* 인원 칼럼만 있고 수익 3열은 아직 없을 때 */
+      } else {
+        patch = {
+          depositor: 'PAX ' + d + '/' + a + '/' + v + ' · 수익 ' +
+            (main === 'direct' ? profit : 0) + '/' +
+            (main === 'agency' ? profit : 0) + '/' +
+            (main === 'air' ? profit : 0)
+        };
       }
       const res = await state.sb.from('bookings').update(patch).eq('id', bookingId);
       if (res.error) {

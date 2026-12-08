@@ -109,6 +109,34 @@
 .xsum__paxitem.xpax--direct { background: var(--peach); color: var(--peach-ink); }
 .xsum__paxitem.xpax--agency { background: var(--lime); color: var(--lime-ink); }
 .xsum__paxitem.xpax--air { background: var(--sky); color: var(--sky-ink); }
+
+/* 요약 카드1 아래 — 직판·여행사·항공 3칸 (인원 위 / 수익 아래)
+   월별·상태 필터를 바꾸면 세 칸의 인원과 수익이 함께 다시 계산된다. */
+.xsum__psplit {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px; margin-top: 6px;
+}
+.xsum__pscol {
+  display: flex; flex-direction: column; gap: 1px;
+  min-width: 0; border-radius: 6px; padding: 2px 6px 3px;
+  border: 1px solid rgba(0, 0, 0, .06);
+}
+.xsum__pscol.xpax--direct { background: var(--peach); color: var(--peach-ink); }
+.xsum__pscol.xpax--agency { background: var(--lime); color: var(--lime-ink); }
+.xsum__pscol.xpax--air { background: var(--sky); color: var(--sky-ink); }
+.xsum__pslabel { font-size: 9.5px; font-weight: 600; opacity: .8; line-height: 1.1; }
+.xsum__pspax {
+  font-size: 13px; font-weight: 700; line-height: 1.15;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.xsum__pspax small { font-size: 9.5px; font-weight: 500; margin-left: 1px; }
+.xsum__pswon {
+  font-size: 10px; font-weight: 500; line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: .92;
+}
+.xsum__pswon b { font-weight: 700; }
 .xsum__card--due .xsum__value { color: #a9631c; }
 .xsum__card--soon .xsum__value { color: #b2371f; }
 
@@ -252,9 +280,23 @@ td.xpax--air .cellin { color: var(--sky-ink); }
 thead .xcols th.xpax--direct { background: #f8ddc0; }
 thead .xcols th.xpax--agency { background: #dfeccf; }
 thead .xcols th.xpax--air { background: #d3e3f6; }
-td.xprofit { background: var(--profit); font-weight: 600; }
-td.xprofit .cellin { color: var(--profit-ink); }
-thead .xcols th.xprofit { background: #efe8d6; }
+/* 수익 4열 — 직판·여행사·항공은 인원 열과 같은 톤, 총수익은 자동 계산(fx) 칸 */
+td.xprofit { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+td.xprofit--direct { background: var(--peach); }
+td.xprofit--agency { background: var(--lime); }
+td.xprofit--air { background: var(--sky); }
+td.xprofit--direct .cellin { color: var(--peach-ink); }
+td.xprofit--agency .cellin { color: var(--lime-ink); }
+td.xprofit--air .cellin { color: var(--sky-ink); }
+thead .xcols th.xprofit--direct { background: #f8ddc0; }
+thead .xcols th.xprofit--agency { background: #dfeccf; }
+thead .xcols th.xprofit--air { background: #d3e3f6; }
+td.xprofit--total { background: #f1efe6; }
+td.xprofit--total strong { font-weight: 700; color: var(--profit-ink); }
+thead .xcols th.xprofit--total { background: #e9e6db; }
+/* 수익 묶음 시작 열 구분선 */
+th.xprofit--direct, td.xprofit--direct { border-left: 2px solid #d3a878; }
+th.xprofit--total, td.xprofit--total { border-left: 1px solid #cfc9b6; }
 td.xregion { background: var(--blue); }
 td.xleader .cellin { color: #1b4ea0; font-weight: 700; }
 td.xcalc { background: var(--calc); color: #5f6b66; text-align: right; }
@@ -423,6 +465,8 @@ tr.xblank:hover td { background: #f4faf6; color: #55705f; }
   font-size: 11px; color: #6f7c75;
 }
 .xstatusbar b { color: #33413a; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xstatusbar__split { font-size: 10.5px; color: #8a9791; }
+.xstatusbar__split b { font-weight: 700; }
 .xstatusbar__spacer { flex: 1; }
 .xstatusbar kbd {
   font-family: inherit; font-size: 10px; border: 1px solid #c8cfcb; border-bottom-width: 2px;
@@ -707,12 +751,13 @@ thead .xcols th.xddayhead { font-size: 11px; letter-spacing: -0.02em; padding: 0
 /* ---------- 요약 보기 (금액 5열 숨김) ----------
    1인 여행요금(L) · 전체 여행요금(M) · 추가비용(N) · 예약금(O) · 잔금(P)
    열(col)·머리글·셀을 함께 숨겨 표 폭을 줄인다. 입력칸은 DOM에 그대로 두어
-   Ctrl+V 붙여넣기·수식 표시·CSV 저장이 전체 보기와 똑같이 동작한다. */
+   Ctrl+V 붙여넣기·수식 표시·CSV 저장이 전체 보기와 똑같이 동작한다.
+   수익 4열(직판·여행사·항공·총수익)은 xc-money 가 아니므로 두 보기 모두에 남는다. */
 table.xgrid.is-sum col.xc-money,
 table.xgrid.is-sum th.xc-money,
 table.xgrid.is-sum td.xc-money { display: none; }
-/* 숨김 5열(92+100+76+76+92)을 뺀 나머지 폭 합 = 1134px (메모 열 포함).
+/* 숨김 5열(92+100+76+76+92)을 뺀 나머지 폭 합 = 1398px (메모 열 포함).
    화면이 더 넓으면 남는 폭을 메모 열에 주어 표가 화면을 채우게 한다(admin.js fitDenseWidth).
    표 폭을 열 폭 합과 똑같이 맞춰야 숨긴 0폭 열에 폭이 다시 배분되지 않는다. */
 table.xgrid.is-sum col.xc-money { width: 0 !important; }
-table.xgrid.is-sum { width: 1134px; min-width: 680px; }
+table.xgrid.is-sum { width: 1398px; min-width: 680px; }
