@@ -764,10 +764,9 @@ table.xgrid.is-sum { width: 1306px; min-width: 680px; }
 
 /* ---------- 표 맨 아래 합계 행 (tfoot) ----------
    지금 보이는 행(월별 탭·상태 탭·검색)의 합계를 각 열 바로 아래에 맞춘다.
-   긴 표에서도 항상 보이게 스크롤 상자의 아래쪽에 붙어 있고,
-   요약 보기에서 숨긴 열은 이 행의 셀도 함께 숨겨 열 정렬을 유지한다. */
+   표의 마지막 줄에 그대로 놓이며, 요약 보기에서 숨긴 열은 이 행의 셀도
+   함께 숨겨 열 정렬을 유지한다. */
 tfoot .xfoot th, tfoot .xfoot td {
-  position: sticky; bottom: 0; z-index: 3;
   background: #eceee9; color: #2c3a33; font-weight: 700;
   border-top: 2px solid #bfc9c1; border-bottom: 1px solid #ccd2ce;
   font-variant-numeric: tabular-nums;
@@ -775,7 +774,6 @@ tfoot .xfoot th, tfoot .xfoot td {
 tfoot .xfoot th.xgutter {
   background: #dfe4de; color: #4a5d52; font-size: 10.5px; font-weight: 700;
   letter-spacing: -0.02em; text-align: center;
-  left: 0; z-index: 5;
 }
 tfoot .xfoot .xfoot__blank { background: #eef0ec; }
 tfoot .xfoot .xfoot__rows { color: #5f6f66; font-size: 11.5px; font-weight: 600; }
