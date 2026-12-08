@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261208k">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261208l">
 </head>
 <body>
 
@@ -165,7 +165,7 @@
           <div class="xsum__value" id="sumCount">0<small>건</small></div>
           <div class="xsum__sub" id="sumCountSub">전체 0건 중 표시 0건</div>
         </div>
-        <div class="xsum__paxtable" role="group" aria-label="모객 구분별 인원">
+        <div class="xsum__paxtable" role="group" aria-label="모객 구분별 인원과 수익">
           <div class="xsum__paxrow xsum__paxrow--head">
             <span class="xsum__paxhead xpax--direct">직판</span>
             <span class="xsum__paxhead xpax--agency">여행사</span>
@@ -175,6 +175,11 @@
             <span class="xsum__paxnum" id="sumPaxDirect">0<small>명</small></span>
             <span class="xsum__paxnum" id="sumPaxAgency">0<small>명</small></span>
             <span class="xsum__paxnum" id="sumPaxAir">0<small>명</small></span>
+          </div>
+          <div class="xsum__paxrow xsum__paxrow--won">
+            <span class="xsum__paxwon xpax--direct" id="sumWonDirect" title="직판 모객 수익">0<small>원</small></span>
+            <span class="xsum__paxwon xpax--agency" id="sumWonAgency" title="여행사 모객 수익">0<small>원</small></span>
+            <span class="xsum__paxwon xpax--air" id="sumWonAir" title="항공 티켓 수익">0<small>원</small></span>
           </div>
         </div>
       </div>
@@ -344,6 +349,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261208h"></script>
+<script src="js/admin.js?v=20261208i"></script>
 </body>
 </html>

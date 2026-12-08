@@ -111,16 +111,15 @@
 .xsum__paxitem.xpax--air { background: var(--sky); color: var(--sky-ink); }
 
 /* 요약 카드1 — 직판·여행사·항공 인원을 크게 보는 3열 표
-   머리글(색 배경) 아래에 인원을 큰 숫자로 둔다. 월별 탭·상태 탭·검색을 바꾸면
-   세 칸의 인원이 지금 보이는 행 기준으로 바로 다시 계산된다. 구분별 수익은
-   두 번째 카드(총 수익)와 표 맨 아래 합계 행에서 볼 수 있다. */
+   머리글(색 배경) 아래에 인원을 큰 숫자로, 그 바로 아래 줄에 그 구분의 수익을 둔다.
+   월별 탭·상태 탭·검색을 바꾸면 세 칸의 인원과 수익이 지금 보이는 행 기준으로 바로 다시 계산된다. */
 .xsum__card--pax {
   display: flex; align-items: center; gap: 14px;
   padding-right: 11px;
 }
 .xsum__paxinfo { flex: 0 1 auto; min-width: 0; }
 .xsum__paxtable {
-  flex: 1 1 auto; min-width: 168px; align-self: center;
+  flex: 1 1 auto; min-width: 204px; align-self: center;
   border: 1px solid #d5dbd7; border-radius: 7px;
   overflow: hidden; background: #fff;
 }
@@ -135,8 +134,8 @@
 .xsum__paxrow--num { border-top: 1px solid #d5dbd7; }
 .xsum__paxnum {
   display: flex; align-items: baseline; justify-content: center; gap: 1px;
-  padding: 1px 3px 4px; min-width: 0;
-  font-size: 28px; font-weight: 700; line-height: 1.08;
+  padding: 0 3px 1px; min-width: 0;
+  font-size: 28px; font-weight: 700; line-height: 1.06;
   color: #22302a; letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
@@ -145,6 +144,23 @@
   font-size: 10px; font-weight: 600; color: var(--ink-soft);
   letter-spacing: 0; margin-left: 1px;
 }
+/* 인원 아래 수익 줄 — 구분 색을 옅게 깔아 머리글과 이어지게 */
+.xsum__paxrow--won { border-top: 1px dashed #dfe5e1; }
+.xsum__paxwon {
+  display: flex; align-items: baseline; justify-content: center; gap: 1px;
+  padding: 2px 3px 3px; min-width: 0;
+  font-size: 11.5px; font-weight: 700; line-height: 1.1;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: #33413a;
+}
+.xsum__paxwon + .xsum__paxwon { border-left: 1px solid #e7eae8; }
+.xsum__paxwon small {
+  font-size: 8.5px; font-weight: 600; color: var(--ink-soft);
+  letter-spacing: 0; margin-left: 1px;
+}
+.xsum__paxwon.xpax--direct { color: #9c5312; background: rgba(251, 226, 200, .42); }
+.xsum__paxwon.xpax--agency { color: #33682f; background: rgba(226, 239, 217, .55); }
+.xsum__paxwon.xpax--air { color: #1b446b; background: rgba(219, 232, 247, .6); }
 .xsum__card--due .xsum__value { color: #a9631c; }
 .xsum__card--soon .xsum__value { color: #b2371f; }
 
@@ -714,7 +730,9 @@ tr.is-flash th.xgutter { animation: xflash 1.8s ease-out; }
   .xhead h1 { font-size: 16px; }
   .xsum__value { font-size: 16px; }
   .xsum__card--pax { grid-column: 1 / -1; gap: 10px; }
+  .xsum__paxtable { min-width: 188px; }
   .xsum__paxnum { font-size: 24px; }
+  .xsum__paxwon { font-size: 10.5px; padding: 2px 2px 3px; }
   .xsearch input { width: 140px; }
   .xsheet__scroll { max-height: none; }
   .xstatusbar { font-size: 10.5px; gap: 8px; }

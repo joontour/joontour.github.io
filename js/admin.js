@@ -624,6 +624,9 @@
     setPaxNum($('#sumPaxDirect'), dSum);
     setPaxNum($('#sumPaxAgency'), aSum);
     setPaxNum($('#sumPaxAir'), vSum);
+    setPaxWon($('#sumWonDirect'), pdSum);
+    setPaxWon($('#sumWonAgency'), paSum);
+    setPaxWon($('#sumWonAir'), pvSum);
     const profitEl = $('#sumProfit');
     if (profitEl) profitEl.textContent = '총 수익 ' + won(profitSum) + '원';
     $('#sumTotal').innerHTML = won(total) + '<small>원</small>';
@@ -639,6 +642,10 @@
   /* 요약 카드1의 3열 표 — 구분별 인원을 큰 숫자로 */
   function setPaxNum(el, pax) {
     if (el) el.innerHTML = pax + '<small>명</small>';
+  }
+  /* 그 바로 아래 줄 — 그 구분의 수익(쉼표 포함) */
+  function setPaxWon(el, profit) {
+    if (el) el.innerHTML = won(profit) + '<small>원</small>';
   }
 
   function renderStatusbar(rows) {
