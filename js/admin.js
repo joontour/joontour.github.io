@@ -415,6 +415,7 @@
     renderSheet(rows);
     renderStatusbar(rows);
     if (state.view === 'cal') renderCalendar();
+    if (state.dense) fitDenseWidth();
   }
 
   /* 상태 탭 숫자 — 지금 고른 달 안에서 센다 (전체 달이면 예전과 같다) */
@@ -471,6 +472,28 @@
       closeMenu();
     }
     if (!silent && changed) toast(state.dense ? '요약 보기 — 금액 5열을 숨겼습니다' : '전체 보기 — 모든 열을 보여 줍니다');
+    fitDenseWidth();
+  }
+
+  /* 요약 보기에서 남는 가로 폭을 메모 열에 준다 (표가 화면 폭을 채우도록) */
+  const DENSE_COLS_W = 1134;   /* 전체 보기 열 폭 합 — 메모(230) 포함 */
+  const DENSE_MEMO_W = 230;
+  function fitDenseWidth() {
+    const grid = $('#grid');
+    if (!grid) return;
+    const memoCol = grid.querySelector('colgroup col.xc-memo');
+    const scroll = $('#sheetScroll');
+    if (!state.dense || !memoCol || !scroll) {
+      grid.style.width = '';
+      if (memoCol) memoCol.style.width = '';
+      return;
+    }
+    const avail = scroll.clientWidth;
+    if (!avail || avail < 400) return;   /* 달력 보기 등으로 숨겨져 있을 때 */
+    const base = DENSE_COLS_W - DENSE_MEMO_W;
+    const table = Math.max(DENSE_COLS_W, avail - 2);
+    memoCol.style.width = (table - base) + 'px';
+    grid.style.width = table + 'px';
   }
 
   const DENSE_KEY = 'joontour.admin.viewScope';
@@ -578,6 +601,7 @@
     if (sb) sb.hidden = isCal;
     if (cal) cal.hidden = !isCal;
     if (isCal) { closeMenu(); closeCalModal(); renderCalendar(); }
+    else fitDenseWidth();
   }
 
   function renderCalendar() {
@@ -1785,7 +1809,7 @@
       if (e.key === 'Escape') closeMenu();
     });
     $('#sheetScroll').addEventListener('scroll', closeMenu);
-    window.addEventListener('resize', closeMenu);
+    window.addEventListener('resize', function () { closeMenu(); fitDenseWidth(); });
   }
 
   /* ---------------- 시작 ---------------- */

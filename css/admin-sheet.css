@@ -711,7 +711,8 @@ thead .xcols th.xddayhead { font-size: 11px; letter-spacing: -0.02em; padding: 0
 table.xgrid.is-sum col.xc-money,
 table.xgrid.is-sum th.xc-money,
 table.xgrid.is-sum td.xc-money { display: none; }
-/* 숨김 5열(92+100+76+76+92)을 뺀 나머지 폭 합 = 1134px.
-   표 폭을 그 합에 고정해야 남는 폭이 숨긴 열에 다시 배분되지 않는다. */
+/* 숨김 5열(92+100+76+76+92)을 뺀 나머지 폭 합 = 1134px (메모 열 포함).
+   화면이 더 넓으면 남는 폭을 메모 열에 주어 표가 화면을 채우게 한다(admin.js fitDenseWidth).
+   표 폭을 열 폭 합과 똑같이 맞춰야 숨긴 0폭 열에 폭이 다시 배분되지 않는다. */
 table.xgrid.is-sum col.xc-money { width: 0 !important; }
-table.xgrid.is-sum { width: 1134px; min-width: 1134px; }
+table.xgrid.is-sum { width: 1134px; min-width: 680px; }
