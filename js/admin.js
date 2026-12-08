@@ -1198,7 +1198,7 @@
     const st = r.status;
     return '<tr class="' + cStatusCls(st) + (r.booking_id ? ' c-row--linked' : '') + '" data-cid="' + esc(r.id) + '" data-st="' + esc(st) + '">' +
       '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
-      '<td class="cstatus" data-ci="0"><input class="cellin csel" data-c="status" data-st="' + esc(st) + '" type="text" list="cStatusList" autocomplete="off" spellcheck="false" value="' + esc(st) + '" aria-label="상태"></td>' +
+      '<td class="cstatus" data-ci="0"><input class="cellin csel" data-c="status" data-st="' + esc(st) + '" type="text" autocomplete="off" spellcheck="false" value="' + esc(st) + '" aria-label="상태"></td>' +
       cInput('inquired_at', fmtCellDate(r.inquired_at), { ci: 1, td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '문의날짜', title: fmtLongDate(r.inquired_at) }) +
       cInput('name', r.name, { ci: 2, td: 'cname', maxlength: 60, label: '이름' }) +
       cInput('contact', r.contact, { ci: 3, maxlength: 60, label: '연락처' }) +
@@ -1731,17 +1731,6 @@
       openCMenu(btn.getAttribute('data-cmenu'), btn);
     });
 
-    /* 상태 칸을 눌러도 브라우저 추천목록이 펼쳐지지 않게 — 칸만 선택되고 바로 입력된다.
-       목록은 엑셀 데이터 유효성처럼 Alt+↓ 로 연다. */
-    const cselPick = function (e) {
-      const el = e.target;
-      if (!el || el.tagName !== 'INPUT' || !el.classList.contains('csel')) return;
-      e.preventDefault();
-      el.focus();
-      if (e.type === 'mousedown') { try { el.select(); } catch (err) {} }
-    };
-    tbody.addEventListener('mousedown', cselPick);
-    tbody.addEventListener('click', cselPick);
 
     const tabs = $('#cTabs');
     if (tabs) {
