@@ -1015,8 +1015,8 @@
     const lastDatedId = dated.length ? dated[dated.length - 1].id : null;
     const tailId = (lastDatedId && !undated.length) ? lastDatedId : null;
 
-    function monthGapHtml() {
-      return '<tr class="xmonthgap" aria-hidden="true"><th class="xgutter"></th><td colspan="22"></td></tr>';
+    function monthGapHtml(dark) {
+      return '<tr class="xmonthgap' + (dark ? ' xmonthgap--dark' : '') + '" aria-hidden="true"><th class="xgutter"></th><td colspan="22"></td></tr>';
     }
 
     function rowHtml(r) {
@@ -1054,12 +1054,20 @@
         '</tr>';
     }
 
+    function toneIsDark(tone) { return tone === 'past' || tone === 'cancel'; }
+
     dated.forEach(function (r, i) {
-      if (i > 0 && monthKeyOf(r) !== monthKeyOf(dated[i - 1])) html += monthGapHtml();
+      if (i > 0 && monthKeyOf(r) !== monthKeyOf(dated[i - 1])) {
+        const p = dated[i - 1];
+        html += monthGapHtml(toneIsDark(rowTone(p.depart_date, p.status)));
+      }
       html += rowHtml(r);
     });
     /* 마지막 달과 출발일 미정 사이에도 빈 줄 1칸 */
-    if (undated.length && dated.length) html += monthGapHtml();
+    if (undated.length && dated.length) {
+      const p = dated[dated.length - 1];
+      html += monthGapHtml(toneIsDark(rowTone(p.depart_date, p.status)));
+    }
     if (undated.length) {
       if (dated.length) html += '<tr class="xsplit"><td colspan="22">출발일 미정 · ' + undated.length + '건</td></tr>';
       undated.forEach(function (r) { html += rowHtml(r); });
