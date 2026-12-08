@@ -1731,6 +1731,16 @@
       openCMenu(btn.getAttribute('data-cmenu'), btn);
     });
 
+    /* 상태 칸을 눌러도 브라우저 추천목록이 펼쳐지지 않게 — 칸만 선택되고 바로 입력된다.
+       목록은 엑셀 데이터 유효성처럼 Alt+↓ 로 연다. */
+    tbody.addEventListener('mousedown', function (e) {
+      const el = e.target;
+      if (!el || el.tagName !== 'INPUT' || !el.classList.contains('csel')) return;
+      e.preventDefault();
+      el.focus();
+      try { el.select(); } catch (err) {}
+    });
+
     const tabs = $('#cTabs');
     if (tabs) {
       tabs.addEventListener('click', function (e) {
@@ -2780,6 +2790,7 @@
     const key = e.key;
     const vertical = key === 'ArrowUp' || key === 'ArrowDown';
     if (!vertical && key !== 'ArrowLeft' && key !== 'ArrowRight') return false;
+    if (e.altKey || e.ctrlKey || e.metaKey) return false;   /* Alt+↓ 등 조합 키는 브라우저 기본 동작(목록 열기·단어 이동) */
     const dir = (key === 'ArrowUp' || key === 'ArrowLeft') ? -1 : 1;
     const tag = el.tagName;
     if (tag === 'SELECT') {
