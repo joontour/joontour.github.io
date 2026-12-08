@@ -1733,13 +1733,15 @@
 
     /* 상태 칸을 눌러도 브라우저 추천목록이 펼쳐지지 않게 — 칸만 선택되고 바로 입력된다.
        목록은 엑셀 데이터 유효성처럼 Alt+↓ 로 연다. */
-    tbody.addEventListener('mousedown', function (e) {
+    const cselPick = function (e) {
       const el = e.target;
       if (!el || el.tagName !== 'INPUT' || !el.classList.contains('csel')) return;
       e.preventDefault();
       el.focus();
-      try { el.select(); } catch (err) {}
-    });
+      if (e.type === 'mousedown') { try { el.select(); } catch (err) {} }
+    };
+    tbody.addEventListener('mousedown', cselPick);
+    tbody.addEventListener('click', cselPick);
 
     const tabs = $('#cTabs');
     if (tabs) {
