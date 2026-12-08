@@ -892,7 +892,7 @@ tfoot .xfoot.xfoot--monthend td { border-top-width: 1px; border-top-color: #ccd2
   overflow: hidden;
 }
 .xconsult .xsheet { border: none; border-radius: 0; box-shadow: none; background: transparent; }
-.xconsult .xsheet__scroll { max-height: calc(100vh - 268px); }
+.xconsult .xsheet__scroll { max-height: calc(100vh - 322px); }
 table.xcgrid { min-width: 1338px; }
 table.xcgrid tbody td { height: 36px; }
 table.xcgrid tbody th.xgutter { border-left: 3px solid transparent; }
@@ -974,4 +974,43 @@ thead .xcols th.ccontent .fx-note {
   .xconsult .xsheet__scroll { max-height: none; }
   table.xcgrid { min-width: 1080px; }
   .xcstat { font-size: 10.5px; gap: 8px; }
+}
+
+/* =============================================================
+   상담 일지 페이지 나누기 (100건씩)
+   -------------------------------------------------------------
+   6,000건을 한 번에 그리지 않고 100건만 그린다.
+   검색어·상태 탭을 바꾸면 1페이지로 돌아간다.
+   ============================================================= */
+.cpager {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 7px 12px; background: #fff; border-top: 1px solid var(--line-soft);
+  font-size: 12px; color: #55645c;
+}
+.cpager[hidden] { display: none; }
+.cpager__info { font-variant-numeric: tabular-nums; color: #4a5d52; }
+.cpager__info b { color: #1b4d3e; font-weight: 700; }
+.cpager__spacer { flex: 1; }
+.cpager__btn {
+  min-width: 30px; height: 28px; padding: 0 9px;
+  border: 1px solid #d3dad5; border-radius: 6px; background: #fff;
+  font: inherit; font-size: 12px; color: #3d4f45; cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.cpager__btn:hover:not(:disabled) { background: #f2f6f3; border-color: #b9c7be; }
+.cpager__btn:disabled { opacity: .38; cursor: default; }
+.cpager__btn.is-on { background: #1b4d3e; border-color: #1b4d3e; color: #fff; font-weight: 700; }
+.cpager__nums { display: inline-flex; gap: 4px; align-items: center; }
+.cpager__gap { color: #9aa5a0; padding: 0 2px; }
+.cpager__jump { display: inline-flex; align-items: center; gap: 4px; color: #6f7c75; }
+.cpager__jump input {
+  width: 52px; height: 28px; border: 1px solid #d3dad5; border-radius: 0;
+  border-radius: 6px; text-align: center; font: inherit; font-size: 12px;
+  color: #2c3a33; background: #fff; outline: none;
+}
+.cpager__jump input:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(27,77,62,.12); }
+@media (max-width: 760px) {
+  .cpager { font-size: 11px; gap: 4px; padding: 6px 8px; }
+  .cpager__btn { height: 26px; padding: 0 7px; }
+  .cpager__nums { display: none; }
 }

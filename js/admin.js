@@ -35,6 +35,8 @@
     crows: [],
     cq: '',
     cstat: 'all',
+    cpage: 1,      /* 100건씩 페이지 나누기 — 지금 페이지 */
+    cHayVer: 0,    /* 검색용 문자열 캐시 버전 (행을 고치면 올린다) */
     cLoaded: false,
     cError: '',
     cAdding: false,
@@ -1007,14 +1009,16 @@
     };
   }
 
-  /* 문의날짜 최신순 — 날짜 없는 건은 맨 아래 */
+  /* 최신순 — 엑셀 맨 아래(가장 나중에 적은 상담)가 1페이지 맨 위.
+     등록 순서(created_at)를 1순위로 본다. 문의날짜는 적혀 있는 건이 적어서
+     (6천 건 중 6백여 건) 그것만으로 정렬하면 최신순이 깨진다. */
   function sortConsult() {
     state.crows.sort(function (a, b) {
+      const ac = String(a.created_at || ''), bc = String(b.created_at || '');
+      if (ac !== bc) return ac < bc ? 1 : -1;
       const ad = a.inquired_at || '', bd = b.inquired_at || '';
-      if (ad && bd && ad !== bd) return ad < bd ? 1 : -1;
-      if (ad && !bd) return -1;
-      if (!ad && bd) return 1;
-      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      if (ad !== bd) return ad < bd ? 1 : -1;
+      return 0;
     });
   }
 
@@ -1023,10 +1027,23 @@
     return null;
   }
 
+  /* 검색 — 이름·연락처·지역·내용·메모를 한 번에 훑고,
+     숫자만 친 검색어(01063310830 · 63310830 · 0830)는 하이픈을 빼고 연락처·이름과 비교한다. */
+  function cHay(r) {
+    if (r._v !== state.cHayVer) {
+      r._hay = [r.name, r.contact, r.region, r.content, r.memo, r.status].join(' ').toLowerCase();
+      r._num = digits(r.contact) + ' ' + digits(r.name);
+      r._v = state.cHayVer;
+    }
+    return r._hay;
+  }
   function cSearchHit(r) {
     const q = state.cq.trim().toLowerCase();
     if (!q) return true;
-    return [r.name, r.contact, r.region, r.content, r.memo, r.status].join(' ').toLowerCase().indexOf(q) >= 0;
+    if (cHay(r).indexOf(q) >= 0) return true;
+    const qd = q.replace(/[^0-9]/g, '');
+    if (qd.length >= 3) return r._num.indexOf(qd) >= 0;
+    return false;
   }
   function cFiltered() {
     return state.crows.filter(function (r) {
@@ -1038,10 +1055,24 @@
   async function loadConsultations() {
     const tbody = $('#cRows');
     if (tbody) tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#6f7a74;padding:34px">상담 일지를 불러오는 중…</td></tr>';
-    let res;
-    try { res = await state.sb.from('consultations').select('*'); }
-    catch (e) { res = { error: e }; }
-    if (res.error) {
+    /* Supabase(PostgREST)는 한 번에 1,000건까지만 준다 → 1,000건씩 나누어 모두 받는다.
+       6천 건이면 7번 요청(약 1MB)이고, 받은 뒤 검색·페이지 이동은 메모리에서 한다. */
+    const CHUNK = 1000;
+    let all = [], from = 0, guard = 0, res;
+    try {
+      while (guard < 60) {
+        guard += 1;
+        res = await state.sb.from('consultations').select('*')
+          .order('created_at', { ascending: false }).order('id', { ascending: true })
+          .range(from, from + CHUNK - 1);
+        if (res.error) break;
+        const part = res.data || [];
+        all = all.concat(part);
+        if (part.length < CHUNK) break;
+        from += CHUNK;
+      }
+    } catch (e) { res = { error: e }; }
+    if (res && res.error) {
       state.cLoaded = false;
       state.cError = String((res.error && res.error.message) || res.error || '');
       renderConsultError();
@@ -1049,7 +1080,8 @@
     }
     state.cLoaded = true;
     state.cError = '';
-    state.crows = (res.data || []).map(normalizeConsult);
+    state.crows = all.map(normalizeConsult);
+    state.cpage = 1;
     sortConsult();
     renderConsult();
     markSaved();
@@ -1070,27 +1102,85 @@
     renderConsultTabs(0);
   }
 
+  /* 상담 일지 한 페이지에 보이는 건수 */
+  const C_PAGE = 100;
+
+  function cPageCount(total) { return Math.max(1, Math.ceil(total / C_PAGE)); }
+
   function renderConsult() {
     if (state.cError) { renderConsultError(); return; }
     renderConsultTabs();
     const rows = cFiltered();
     const tbody = $('#cRows');
     if (!tbody) return;
+    const pages = cPageCount(rows.length);
+    if (state.cpage > pages) state.cpage = pages;
+    if (state.cpage < 1) state.cpage = 1;
+    const start = (state.cpage - 1) * C_PAGE;
+    const view = rows.slice(start, start + C_PAGE);
     if (!rows.length) {
       const hasAny = state.crows.length > 0;
       tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:30px;color:#6f7a74">' +
         (hasAny ? '조건에 맞는 상담이 없습니다. 필터나 검색어를 바꿔 보세요.' : '아직 상담 기록이 없습니다. <b>+ 상담 추가</b>로 첫 상담을 적어 보세요.') +
         '</td></tr>';
-      renderConsultFoot([]);
-      renderConsultStat([]);
+      renderConsultFoot([], 0, 0);
+      renderConsultStat([], 0, 0);
+      renderConsultPager(0);
       return;
     }
-    let html = '', n = 0;
-    rows.forEach(function (r) { n += 1; html += cRowHtml(r, n); });
+    let html = '', n = start;
+    view.forEach(function (r) { n += 1; html += cRowHtml(r, n); });
     tbody.innerHTML = html;
     cAutoSizeAll();
-    renderConsultFoot(rows);
-    renderConsultStat(rows);
+    renderConsultFoot(view, rows.length, start);
+    renderConsultStat(view, rows.length, start);
+    renderConsultPager(rows.length);
+  }
+
+  /* 페이지 이동 버튼 — « 처음 · ‹ 이전 · 번호 · 다음 › · 끝 » */
+  function renderConsultPager(total) {
+    const el = $('#cPager');
+    if (!el) return;
+    if (!total) { el.hidden = true; el.innerHTML = ''; return; }
+    const pages = cPageCount(total);
+    const p = state.cpage;
+    const mk = function (to, label, o) {
+      o = o || {};
+      return '<button class="cpager__btn' + (o.on ? ' is-on' : '') + '" type="button" data-cpage="' + to + '"' +
+        (o.dis ? ' disabled' : '') + (o.title ? ' title="' + esc(o.title) + '"' : '') + '>' + label + '</button>';
+    };
+    let nums = '';
+    const win = 2;
+    let lo = Math.max(1, p - win), hi = Math.min(pages, p + win);
+    if (lo > 1) {
+      nums += mk(1, '1', { on: p === 1 });
+      if (lo > 2) nums += '<span class="cpager__gap">…</span>';
+    }
+    for (let i = lo; i <= hi; i += 1) nums += mk(i, String(i), { on: i === p });
+    if (hi < pages) {
+      if (hi < pages - 1) nums += '<span class="cpager__gap">…</span>';
+      nums += mk(pages, String(pages), { on: p === pages });
+    }
+    el.hidden = false;
+    el.innerHTML =
+      '<span class="cpager__info">전체 <b>' + total.toLocaleString('ko-KR') + '</b>건 · <b>' + p + '</b> / ' + pages + ' 페이지</span>' +
+      '<span class="cpager__spacer"></span>' +
+      mk(1, '« 처음', { dis: p <= 1, title: '첫 페이지' }) +
+      mk(p - 1, '‹ 이전', { dis: p <= 1, title: '이전 페이지' }) +
+      '<span class="cpager__nums">' + nums + '</span>' +
+      mk(p + 1, '다음 ›', { dis: p >= pages, title: '다음 페이지' }) +
+      mk(pages, '끝 »', { dis: p >= pages, title: '마지막 페이지' }) +
+      '<span class="cpager__jump">페이지 <input id="cPageJump" type="text" inputmode="numeric" maxlength="4" aria-label="페이지 번호" value=""> 이동</span>';
+  }
+
+  function cGoPage(p) {
+    const pages = cPageCount(cFiltered().length);
+    const n = Math.min(pages, Math.max(1, Number(p) || 1));
+    if (n === state.cpage) return;
+    state.cpage = n;
+    renderConsult();
+    const sc = $('#consultScroll');
+    if (sc) sc.scrollTop = 0;
   }
 
   function cInput(col, value, opts) {
@@ -1137,20 +1227,23 @@
     box.innerHTML = html;
   }
 
-  function renderConsultFoot(rows) {
+  function renderConsultFoot(rows, total, start) {
     const tf = $('#cFoot');
     if (!tf) return;
     if (!rows || !rows.length) { tf.innerHTML = ''; return; }
     let pax = 0;
     rows.forEach(function (r) { pax += Number(r.pax) || 0; });
+    const label = total > rows.length
+      ? '이 페이지 ' + rows.length + '건 · 전체 ' + total.toLocaleString('ko-KR') + '건'
+      : rows.length + '건';
     tf.innerHTML = '<tr class="xfoot">' +
       '<th class="xgutter" title="지금 표시된 상담 건수">합계</th>' +
-      '<td class="xfoot__rows" colspan="8">' + rows.length + '건</td>' +
+      '<td class="xfoot__rows" colspan="8">' + label + '</td>' +
       '<td class="xnum" style="text-align:right">' + pax + '</td>' +
       '<td class="xact"></td></tr>';
   }
 
-  function renderConsultStat(rows) {
+  function renderConsultStat(rows, total, start) {
     const el = $('#cStat');
     if (!el) return;
     const all = state.crows;
@@ -1159,10 +1252,10 @@
     const hold = all.filter(function (r) { return r.status === '보류(X)'; }).length;
     const linked = all.filter(function (r) { return !!r.booking_id; }).length;
     let pax = 0; (rows || []).forEach(function (r) { pax += Number(r.pax) || 0; });
-    el.innerHTML = '상담 <b>' + all.length + '</b>건 · 진행중 <b>' + act + '</b> · 완료 <b>' + done + '</b> · 보류 <b>' + hold + '</b>' +
+    el.innerHTML = '상담 <b>' + all.length.toLocaleString('ko-KR') + '</b>건 · 진행중 <b>' + act + '</b> · 완료 <b>' + done + '</b> · 보류 <b>' + hold + '</b>' +
       (linked ? ' · 예약 전환 <b>' + linked + '</b>' : '') +
       '<span class="xcstat__spacer"></span>' +
-      '지금 표시 <b>' + (rows || []).length + '</b>건 · 인원 <b>' + pax + '</b>명' +
+      '이 페이지 <b>' + (rows || []).length + '</b>건 · 인원 <b>' + pax + '</b>명' +
       '<span class="xcstat__spacer"></span>' +
       '<span class="xcstat__hint"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 내용 줄바꿈 · <kbd>Esc</kbd> 입력 취소</span>';
   }
@@ -1272,6 +1365,7 @@
     el.dataset.prev = next;
 
     if (!Object.keys(patch).length) return;
+    state.cHayVer += 1;
     cQueuePatch(row.id, patch);
     if (col === 'status' && state.cstat !== 'all' && state.cstat !== row.status) renderConsult();
   }
@@ -1329,8 +1423,15 @@
       }
       const row = normalizeConsult(res.data);
       state.crows.push(row);
+      state.cHayVer += 1;
+      state.cstat = 'all';
+      state.cpage = 1;
+      if (state.cq) {
+        state.cq = '';
+        const qi = $('#cSearchInput');
+        if (qi) qi.value = '';
+      }
       sortConsult();
-      if (state.cstat !== 'all' && state.cstat !== row.status) state.cstat = 'all';
       renderConsult();
       const tr = $('#cRows tr[data-cid="' + row.id + '"]');
       if (tr) { tr.scrollIntoView({ block: 'nearest' }); cFocus(tr, 'name'); }
@@ -1348,6 +1449,7 @@
     const res = await state.sb.from('consultations').delete().eq('id', row.id);
     if (res.error) { toast('삭제하지 못했습니다: ' + res.error.message, true); return; }
     state.crows = state.crows.filter(function (r) { return r.id !== row.id; });
+    state.cHayVer += 1;
     renderConsult();
     toast('상담 행을 삭제했습니다');
   }
@@ -1514,6 +1616,7 @@
     Object.keys(patch).forEach(function (k) {
       if (k in row) row[k] = patch[k];
     });
+    state.cHayVer += 1;
   }
 
   function bindConsult() {
@@ -1612,7 +1715,25 @@
         const btn = e.target.closest('[data-ctab]');
         if (!btn) return;
         state.cstat = btn.getAttribute('data-ctab');
+        state.cpage = 1;
         renderConsult();
+      });
+    }
+
+    const pager = $('#cPager');
+    if (pager) {
+      pager.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-cpage]');
+        if (!btn || btn.disabled) return;
+        cGoPage(Number(btn.getAttribute('data-cpage')));
+      });
+      pager.addEventListener('keydown', function (e) {
+        if (!e.target || e.target.id !== 'cPageJump') return;
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const v = digits(e.target.value);
+        if (v) { cGoPage(Number(v)); return; }
+        e.target.value = '';
       });
     }
 
@@ -1622,8 +1743,9 @@
       q.addEventListener('input', function () {
         const v = q.value;
         clearTimeout(timer);
-        timer = setTimeout(function () { state.cq = v; renderConsult(); }, 160);
+        timer = setTimeout(function () { state.cq = v; state.cpage = 1; renderConsult(); }, 120);
       });
+      q.addEventListener('search', function () { state.cq = q.value; state.cpage = 1; renderConsult(); });
     }
 
     const addBtn = $('#cNewBtn');
