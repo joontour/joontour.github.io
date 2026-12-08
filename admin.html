@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261207d">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261208a">
 </head>
 <body>
 
@@ -163,11 +163,13 @@
         <div class="xsum__label">총 예약 · 인원</div>
         <div class="xsum__value" id="sumCount">0<small>건</small></div>
         <div class="xsum__sub" id="sumCountSub">전체 0건 중 표시 0건</div>
+        <div class="xsum__pax" id="sumPaxSplit"></div>
       </div>
       <div class="xsum__card">
         <div class="xsum__label">총 매출 (전체 여행요금)</div>
         <div class="xsum__value" id="sumTotal">0<small>원</small></div>
         <div class="xsum__sub" id="sumExtra">추가비용 0원 별도</div>
+        <div class="xsum__sub" id="sumProfit">수익 0원</div>
       </div>
       <div class="xsum__card xsum__card--due">
         <div class="xsum__label">총 미수 잔금</div>
@@ -208,37 +210,44 @@
         <table class="xgrid" id="grid">
           <colgroup>
             <col style="width:38px">
-            <col style="width:84px">
-            <col style="width:90px">
-            <col style="width:92px">
-            <col style="width:80px">
             <col style="width:48px">
-            <col style="width:70px">
-            <col style="width:70px">
-            <col style="width:96px">
-            <col style="width:100px">
-            <col style="width:108px">
+            <col style="width:82px">
+            <col style="width:86px">
+            <col style="width:92px">
             <col style="width:84px">
-            <col style="width:88px">
-            <col style="width:98px">
-            <col style="width:78px">
-            <col style="width:240px">
+            <col style="width:42px">
+            <col style="width:46px">
+            <col style="width:50px">
+            <col style="width:48px">
+            <col style="width:74px">
+            <col style="width:74px">
+            <col style="width:92px">
+            <col style="width:100px">
+            <col style="width:76px">
+            <col style="width:76px">
+            <col style="width:92px">
+            <col style="width:92px">
+            <col style="width:230px">
             <col style="width:40px">
           </colgroup>
           <thead>
             <tr class="xletters">
               <th class="xgutter"></th>
               <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
-              <th>H</th><th>I</th><th>J</th><th>K</th><th>L</th><th>M</th><th>N</th><th>O</th>
+              <th>H</th><th>I</th><th>J</th><th>K</th><th>L</th><th>M</th><th>N</th>
+              <th>O</th><th>P</th><th>Q</th><th>R</th>
               <th></th>
             </tr>
             <tr class="xcols">
               <th class="xgutter">#</th>
+              <th class="ctr" title="출발일까지 남은 날 (+지난 날 · 0 오늘 · -남은 날)">DDAY <span class="fx-dot">fx</span></th>
               <th>예약일</th>
               <th>출발일</th>
               <th>여행사</th>
               <th>대표자</th>
-              <th class="ctr">인원</th>
+              <th class="ctr xpax--direct" title="직판(준투어 직접 모객)">직판</th>
+              <th class="ctr xpax--agency" title="여행사 모객">여행사</th>
+              <th class="ctr xpax--air" title="항공 티켓·항공만">항공</th>
               <th title="일정(몇박며칠)">박수</th>
               <th>지역</th>
               <th>랜드</th>
@@ -247,7 +256,7 @@
               <th class="num">추가비용</th>
               <th class="num">예약금</th>
               <th class="num">잔금 <span class="fx-dot">fx</span></th>
-              <th class="ctr">DDAY <span class="fx-dot">fx</span></th>
+              <th class="num">수익</th>
               <th>메모</th>
               <th></th>
             </tr>
@@ -277,6 +286,7 @@
       <span id="stPax">인원 합계 <b>0</b>명</span>
       <span id="stTotal">전체 여행요금 합계 <b>0</b>원</span>
       <span id="stDue">미수 잔금 <b>0</b>원</span>
+      <span id="stProfit">수익 합계 <b>0</b>원</span>
       <span class="xstatusbar__spacer"></span>
       <span class="xkeys"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Esc</kbd> 입력 취소</span>
     </div>
@@ -304,6 +314,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261207f"></script>
+<script src="js/admin.js?v=20261208a"></script>
 </body>
 </html>

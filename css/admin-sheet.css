@@ -14,6 +14,12 @@
   --head: #f4f5f6;
   --peach: #fbe2c8;
   --peach-ink: #b9621a;
+  --lime: #e2efd9;
+  --lime-ink: #3f7a3a;
+  --sky: #dbe8f7;
+  --sky-ink: #1f4e79;
+  --profit: #f6f1e4;
+  --profit-ink: #7a5f22;
   --blue: #dbe8f7;
   --blue-ink: #1f4e79;
   --calc: #f1f2f3;
@@ -94,6 +100,15 @@
 }
 .xsum__value small { font-size: 11px; font-weight: 500; color: var(--ink-soft); margin-left: 2px; }
 .xsum__sub { font-size: 10.5px; color: var(--ink-soft); margin-top: 2px; }
+.xsum__pax { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.xsum__paxitem {
+  font-size: 10.5px; color: #4a564f; border-radius: 4px; padding: 1px 6px;
+  border: 1px solid rgba(0, 0, 0, .06);
+}
+.xsum__paxitem b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.xsum__paxitem.xpax--direct { background: var(--peach); color: var(--peach-ink); }
+.xsum__paxitem.xpax--agency { background: var(--lime); color: var(--lime-ink); }
+.xsum__paxitem.xpax--air { background: var(--sky); color: var(--sky-ink); }
 .xsum__card--due .xsum__value { color: #a9631c; }
 .xsum__card--soon .xsum__value { color: #b2371f; }
 
@@ -178,7 +193,7 @@
 }
 table.xgrid {
   border-collapse: separate; border-spacing: 0;
-  width: 100%; min-width: 1560px; table-layout: fixed;
+  width: 100%; min-width: 1620px; table-layout: fixed;
 }
 table.xgrid th, table.xgrid td {
   border-right: 1px solid var(--line-soft);
@@ -227,7 +242,19 @@ tbody tr:hover th.xgutter { background: #eff4f1; color: #55705f; }
 /* 셀 */
 table.xgrid td { font-size: 12.5px; color: #2c3a33; font-variant-numeric: tabular-nums; }
 td.xnum { text-align: right; }
-td.xpax { background: var(--peach); }
+td.xpax { text-align: center; font-weight: 600; }
+td.xpax--direct { background: var(--peach); }
+td.xpax--agency { background: var(--lime); }
+td.xpax--air { background: var(--sky); }
+td.xpax--direct .cellin { color: var(--peach-ink); }
+td.xpax--agency .cellin { color: var(--lime-ink); }
+td.xpax--air .cellin { color: var(--sky-ink); }
+thead .xcols th.xpax--direct { background: #f8ddc0; }
+thead .xcols th.xpax--agency { background: #dfeccf; }
+thead .xcols th.xpax--air { background: #d3e3f6; }
+td.xprofit { background: var(--profit); font-weight: 600; }
+td.xprofit .cellin { color: var(--profit-ink); }
+thead .xcols th.xprofit { background: #efe8d6; }
 td.xregion { background: var(--blue); }
 td.xleader .cellin { color: #1b4ea0; font-weight: 700; }
 td.xcalc { background: var(--calc); color: #5f6b66; text-align: right; }
@@ -277,7 +304,10 @@ tbody tr[data-st="완납"] th.xgutter { border-left-color: #1b4d3e; }
 tbody tr[data-st="여행완료"] th.xgutter { border-left-color: #7c8aa5; }
 tbody tr[data-st="취소"] th.xgutter { border-left-color: #c4552e; }
 tbody tr[data-st="취소"] td { color: #9aa5a0; }
-tbody tr[data-st="취소"] td.xpax, tbody tr[data-st="취소"] td.xregion { background: #f4f5f4; }
+tbody tr[data-st="취소"] td.xpax, tbody tr[data-st="취소"] td.xregion, tbody tr[data-st="취소"] td.xprofit { background: #f4f5f4; }
+tbody tr[data-st="취소"] td.xpax--direct .cellin,
+tbody tr[data-st="취소"] td.xpax--agency .cellin,
+tbody tr[data-st="취소"] td.xpax--air .cellin { color: #9aa5a0; }
 
 /* ---------- 출발일 기준 행 채우기 (남색 = 출발 지남 · 연노랑 = D-15 이내) ----------
    인원(주황)·지역(파랑)·계산(fx 회색) 등 개별 셀 배경보다 우선해
