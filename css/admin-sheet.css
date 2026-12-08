@@ -673,3 +673,6 @@ tr.is-flash th.xgutter { animation: xflash 1.8s ease-out; }
   .calmodal__card { max-height: 90vh; }
   .caltm__dl { grid-template-columns: 1fr; }
 }
+
+/* DDAY 머리글 — 좁은 칸에서도 글자가 잘리지 않게 */
+thead .xcols th.xddayhead { font-size: 11px; letter-spacing: -0.02em; padding: 0 2px; }
