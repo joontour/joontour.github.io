@@ -30,7 +30,15 @@
     view: 'sheet',
     cal: null,
     month: 'all',   /* 월별 탭 — 'all' | 'undated' | 'YYYY-MM' */
-    dense: false    /* 요약 보기 — 금액 5열(1인·전체·추가비용·예약금·잔금) + 총수익 숨김 */
+    dense: false,   /* 요약 보기 — 금액 5열(1인·전체·추가비용·예약금·잔금) + 총수익 숨김 */
+    /* 상담 일지 */
+    crows: [],
+    cq: '',
+    cstat: 'all',
+    cLoaded: false,
+    cError: '',
+    cAdding: false,
+    cMenuId: null,
   };
 
   /* ---------------- 공통 유틸 ---------------- */
@@ -208,6 +216,9 @@
   async function signOut() {
     try { await state.sb.auth.signOut(); } catch (e) {}
     state.rows = [];
+    state.crows = [];
+    state.cLoaded = false;
+    state.cError = '';
     setAuthMode('login');
     setView('login');
   }
@@ -498,6 +509,7 @@
     renderFoot();
     renderStatusbar(rows);
     if (state.view === 'cal') renderCalendar();
+    if (state.view === 'consult' && state.cLoaded && !state.cError) renderConsult();
     if (state.dense) fitDenseWidth();
   }
 
@@ -703,17 +715,28 @@
   }
 
   function setAdminView(v) {
-    state.view = v === 'cal' ? 'cal' : 'sheet';
+    state.view = (v === 'cal' || v === 'consult') ? v : 'sheet';
     const isCal = state.view === 'cal';
-    const bSheet = $('#viewSheet'), bCal = $('#viewCal');
-    if (bSheet) { bSheet.classList.toggle('is-on', !isCal); bSheet.setAttribute('aria-selected', String(!isCal)); }
+    const isConsult = state.view === 'consult';
+    const bSheet = $('#viewSheet'), bCal = $('#viewCal'), bCons = $('#viewConsult');
+    if (bSheet) { bSheet.classList.toggle('is-on', !isCal && !isConsult); bSheet.setAttribute('aria-selected', String(!isCal && !isConsult)); }
     if (bCal) { bCal.classList.toggle('is-on', isCal); bCal.setAttribute('aria-selected', String(isCal)); }
-    const sheet = $('.xsheet'), fx = $('.xformula'), sb = $('.xstatusbar'), cal = $('#calPanel');
-    if (sheet) sheet.hidden = isCal;
-    if (fx) fx.hidden = isCal;
-    if (sb) sb.hidden = isCal;
+    if (bCons) { bCons.classList.toggle('is-on', isConsult); bCons.setAttribute('aria-selected', String(isConsult)); }
+    const sheet = $('#sheetPanel'), fx = $('.xformula'), sb = $('.xstatusbar'), cal = $('#calPanel'), cons = $('#consultPanel');
+    if (sheet) sheet.hidden = isCal || isConsult;
+    if (fx) fx.hidden = isCal || isConsult;
+    if (sb) sb.hidden = isCal || isConsult;
     if (cal) cal.hidden = !isCal;
-    if (isCal) { closeMenu(); closeCalModal(); renderCalendar(); }
+    if (cons) cons.hidden = !isConsult;
+    /* 툴바 — 상담 일지는 자기 상태 필터·검색·추가 버튼을 쓴다 */
+    ['#statusTabs', '#searchWrap', '#csvBtn', '#newBtn', '#monthBar'].forEach(function (s) {
+      const el = $(s); if (el) el.hidden = isConsult;
+    });
+    ['#cTabs', '#cSearchWrap', '#cNewBtn'].forEach(function (s) {
+      const el = $(s); if (el) el.hidden = !isConsult;
+    });
+    if (isCal) { closeMenu(); closeCMenu(); closeCalModal(); renderCalendar(); }
+    else if (isConsult) { closeMenu(); closeCalModal(); if (!state.cLoaded) loadConsultations(); else renderConsult(); }
     else fitDenseWidth();
   }
 
@@ -919,6 +942,726 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closeCalModal();
     });
+  }
+
+  /* =============================================================
+     상담 일지 (세 번째 탭) — public.consultations
+     -------------------------------------------------------------
+     ▶ 셀 클릭 → 바로 입력 → Enter/Tab/포커스 아웃 시 자동 저장
+     ▶ Ctrl+V 로 엑셀 여러 칸·여러 줄 붙여넣기 (엑셀 시리얼 날짜 40399 → 2010-08-09)
+     ▶ 행 메뉴 → 예약 표로 넘기기 · 행 삭제
+     ▶ 표가 DB에 없으면(consultations.sql 미적용) 안내만 띄우고 나머지 탭은 그대로
+     ============================================================= */
+  const C_STATUSES = ['진행중', '완료', '보류(X)'];
+  const C_COLS = ['status', 'inquired_at', 'name', 'contact', 'region', 'content', 'depart_date', 'memo', 'pax'];
+  const C_MISSING = '상담 일지 표(public.consultations)가 DB에 아직 없습니다. supabase/consultations.sql 을 Supabase SQL Editor에서 한 번 실행해 주세요.';
+
+  /* 엑셀 시리얼 날짜 40399 → 2010-08-09 (엑셀 기준일 1899-12-30) */
+  function parseExcelSerial(raw) {
+    const s = String(raw == null ? '' : raw).replace(/^'/, '').trim();
+    if (!/^\d{5}(\.\d+)?$/.test(s)) return undefined;
+    const n = Math.floor(Number(s));
+    const dt = new Date(Date.UTC(1899, 11, 30) + n * 86400000);
+    const y = dt.getUTCFullYear();
+    if (!(y >= 1900 && y <= 2100)) return undefined;
+    return y + '-' + pad(dt.getUTCMonth() + 1) + '-' + pad(dt.getUTCDate());
+  }
+  /* 날짜 해석 — 엑셀 시리얼 · 261225 · 2026-12-25 · 26.12.25 · 12/25 모두 */
+  function parseDateFlexible(raw) {
+    const serial = parseExcelSerial(raw);
+    if (serial) return serial;
+    return parseDateInput(raw);
+  }
+
+  function cStatusCls(st) {
+    if (st === '완료') return 'c-row--done';
+    if (st === '보류(X)') return 'c-row--hold';
+    return 'c-row--open';
+  }
+
+  function normalizeConsult(r) {
+    return {
+      id: r.id,
+      status: C_STATUSES.indexOf(r.status) >= 0 ? r.status : '진행중',
+      inquired_at: r.inquired_at || null,
+      name: r.name || '',
+      contact: r.contact || '',
+      region: r.region || '',
+      content: r.content || '',
+      depart_date: r.depart_date || null,
+      memo: r.memo || '',
+      pax: r.pax == null ? null : Number(r.pax),
+      booking_id: r.booking_id || null,
+      created_at: r.created_at || ''
+    };
+  }
+
+  /* 문의날짜 최신순 — 날짜 없는 건은 맨 아래 */
+  function sortConsult() {
+    state.crows.sort(function (a, b) {
+      const ad = a.inquired_at || '', bd = b.inquired_at || '';
+      if (ad && bd && ad !== bd) return ad < bd ? 1 : -1;
+      if (ad && !bd) return -1;
+      if (!ad && bd) return 1;
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+  }
+
+  function cFind(id) {
+    for (let i = 0; i < state.crows.length; i++) if (state.crows[i].id === id) return state.crows[i];
+    return null;
+  }
+
+  function cSearchHit(r) {
+    const q = state.cq.trim().toLowerCase();
+    if (!q) return true;
+    return [r.name, r.contact, r.region, r.content, r.memo, r.status].join(' ').toLowerCase().indexOf(q) >= 0;
+  }
+  function cFiltered() {
+    return state.crows.filter(function (r) {
+      if (state.cstat !== 'all' && r.status !== state.cstat) return false;
+      return cSearchHit(r);
+    });
+  }
+
+  async function loadConsultations() {
+    const tbody = $('#cRows');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#6f7a74;padding:34px">상담 일지를 불러오는 중…</td></tr>';
+    let res;
+    try { res = await state.sb.from('consultations').select('*'); }
+    catch (e) { res = { error: e }; }
+    if (res.error) {
+      state.cLoaded = false;
+      state.cError = String((res.error && res.error.message) || res.error || '');
+      renderConsultError();
+      return;
+    }
+    state.cLoaded = true;
+    state.cError = '';
+    state.crows = (res.data || []).map(normalizeConsult);
+    sortConsult();
+    renderConsult();
+    markSaved();
+  }
+
+  function renderConsultError() {
+    const msg = state.cError || '';
+    const missing = !msg || /does not exist|42P01|Could not find the table|schema cache|relation/i.test(msg);
+    const text = missing ? C_MISSING : ('상담 일지를 불러오지 못했습니다 · ' + esc(msg));
+    const tbody = $('#cRows');
+    if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="11">' +
+      '<div class="xempty"><h3>상담 일지를 열 수 없습니다</h3><p>' + text + '</p></div></td></tr>';
+    }
+    const tf = $('#cFoot'); if (tf) tf.innerHTML = '';
+    const stat = $('#cStat');
+    if (stat) stat.innerHTML = '<span class="xcstat__warn">상담 일지 표를 사용할 수 없습니다</span><span class="xcstat__spacer"></span><span>표 보기·달력 보기는 그대로 사용할 수 있습니다</span>';
+    renderConsultTabs(0);
+  }
+
+  function renderConsult() {
+    if (state.cError) { renderConsultError(); return; }
+    renderConsultTabs();
+    const rows = cFiltered();
+    const tbody = $('#cRows');
+    if (!tbody) return;
+    if (!rows.length) {
+      const hasAny = state.crows.length > 0;
+      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:30px;color:#6f7a74">' +
+        (hasAny ? '조건에 맞는 상담이 없습니다. 필터나 검색어를 바꿔 보세요.' : '아직 상담 기록이 없습니다. <b>+ 상담 추가</b>로 첫 상담을 적어 보세요.') +
+        '</td></tr>';
+      renderConsultFoot([]);
+      renderConsultStat([]);
+      return;
+    }
+    let html = '', n = 0;
+    rows.forEach(function (r) { n += 1; html += cRowHtml(r, n); });
+    tbody.innerHTML = html;
+    cAutoSizeAll();
+    renderConsultFoot(rows);
+    renderConsultStat(rows);
+  }
+
+  function cInput(col, value, opts) {
+    const o = opts || {};
+    return '<td class="' + (o.td || '') + '" data-ci="' + o.ci + '">' +
+      '<input class="cin" data-c="' + col + '" type="text" autocomplete="off" spellcheck="false"' +
+      (o.inputmode ? ' inputmode="' + o.inputmode + '"' : '') +
+      (o.maxlength ? ' maxlength="' + o.maxlength + '"' : '') +
+      ' value="' + esc(value) + '" aria-label="' + esc(o.label || col) + '"' +
+      (o.title ? ' title="' + esc(o.title) + '"' : '') + '>' +
+      '</td>';
+  }
+
+  function cRowHtml(r, n) {
+    const st = r.status;
+    let opts = '';
+    C_STATUSES.forEach(function (s) {
+      opts += '<option value="' + esc(s) + '"' + (s === st ? ' selected' : '') + '>' + esc(s) + '</option>';
+    });
+    return '<tr class="' + cStatusCls(st) + (r.booking_id ? ' c-row--linked' : '') + '" data-cid="' + esc(r.id) + '" data-st="' + esc(st) + '">' +
+      '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
+      '<td class="cstatus" data-ci="0"><select class="csel" data-c="status" data-st="' + esc(st) + '" aria-label="상태">' + opts + '</select></td>' +
+      cInput('inquired_at', fmtCellDate(r.inquired_at), { ci: 1, td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '문의날짜', title: fmtLongDate(r.inquired_at) }) +
+      cInput('name', r.name, { ci: 2, td: 'cname', maxlength: 60, label: '이름' }) +
+      cInput('contact', r.contact, { ci: 3, maxlength: 60, label: '연락처' }) +
+      cInput('region', r.region, { ci: 4, td: 'xregion', maxlength: 120, label: '나라/지역' }) +
+      '<td class="cctext" data-ci="5"><textarea class="cin" data-c="content" rows="1" spellcheck="false" aria-label="내용">' + esc(r.content) + '</textarea></td>' +
+      cInput('depart_date', fmtCellDate(r.depart_date), { ci: 6, td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '희망출발일', title: fmtLongDate(r.depart_date) }) +
+      cInput('memo', r.memo, { ci: 7, maxlength: 500, label: '메모·체류기간' }) +
+      cInput('pax', r.pax ? String(r.pax) : '', { ci: 8, td: 'xnum ctr', inputmode: 'numeric', maxlength: 3, label: '인원' }) +
+      '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-cmenu="' + esc(r.id) + '" aria-label="상담 행 메뉴">⋯</button></td>' +
+      '</tr>';
+  }
+
+  function renderConsultTabs(total) {
+    const box = $('#cTabs');
+    if (!box) return;
+    const list = state.crows;
+    const n = total == null ? list.length : total;
+    const tabs = [{ key: 'all', label: '전체', n: n }].concat(C_STATUSES.map(function (s) {
+      return { key: s, label: s, n: list.filter(function (r) { return r.status === s; }).length };
+    }));
+    let html = '';
+    tabs.forEach(function (t) {
+      html += '<button class="xtab' + (state.cstat === t.key ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' +
+        (state.cstat === t.key) + '" data-ctab="' + esc(t.key) + '">' + esc(t.label) + ' <b>' + t.n + '</b></button>';
+    });
+    box.innerHTML = html;
+  }
+
+  function renderConsultFoot(rows) {
+    const tf = $('#cFoot');
+    if (!tf) return;
+    if (!rows || !rows.length) { tf.innerHTML = ''; return; }
+    let pax = 0;
+    rows.forEach(function (r) { pax += Number(r.pax) || 0; });
+    tf.innerHTML = '<tr class="xfoot">' +
+      '<th class="xgutter" title="지금 표시된 상담 건수">합계</th>' +
+      '<td class="xfoot__rows" colspan="8">' + rows.length + '건</td>' +
+      '<td class="xnum" style="text-align:right">' + pax + '</td>' +
+      '<td class="xact"></td></tr>';
+  }
+
+  function renderConsultStat(rows) {
+    const el = $('#cStat');
+    if (!el) return;
+    const all = state.crows;
+    const act = all.filter(function (r) { return r.status === '진행중'; }).length;
+    const done = all.filter(function (r) { return r.status === '완료'; }).length;
+    const hold = all.filter(function (r) { return r.status === '보류(X)'; }).length;
+    const linked = all.filter(function (r) { return !!r.booking_id; }).length;
+    let pax = 0; (rows || []).forEach(function (r) { pax += Number(r.pax) || 0; });
+    el.innerHTML = '상담 <b>' + all.length + '</b>건 · 진행중 <b>' + act + '</b> · 완료 <b>' + done + '</b> · 보류 <b>' + hold + '</b>' +
+      (linked ? ' · 예약 전환 <b>' + linked + '</b>' : '') +
+      '<span class="xcstat__spacer"></span>' +
+      '지금 표시 <b>' + (rows || []).length + '</b>건 · 인원 <b>' + pax + '</b>명' +
+      '<span class="xcstat__spacer"></span>' +
+      '<span class="xcstat__hint"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 내용 줄바꿈 · <kbd>Esc</kbd> 입력 취소</span>';
+  }
+
+  /* 내용 칸 높이를 글자 수에 맞춘다 */
+  function cAutoSize(ta) {
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(190, Math.max(32, ta.scrollHeight)) + 'px';
+  }
+  function cAutoSizeAll() {
+    $$('#cRows td.cctext textarea').forEach(cAutoSize);
+  }
+
+  /* ---------------- 상담 셀 저장 ---------------- */
+  const cQueues = new Map();
+  function cQueuePatch(id, patch) {
+    const item = cQueues.get(id) || { data: {}, busy: false };
+    Object.assign(item.data, patch);
+    cQueues.set(id, item);
+    if (!item.busy) cRunQueue(id);
+  }
+  async function cRunQueue(id) {
+    const item = cQueues.get(id);
+    if (!item || item.busy) return;
+    item.busy = true;
+    markSaving();
+    while (Object.keys(item.data).length) {
+      const data = item.data;
+      item.data = {};
+      let res = await state.sb.from('consultations').update(data).eq('id', id);
+      if (res.error && /JWT|token|401/i.test(String(res.error.message || '') + ' ' + String(res.error.code || ''))) {
+        try { await state.sb.auth.refreshSession(); } catch (e) {}
+        res = await state.sb.from('consultations').update(data).eq('id', id);
+      }
+      if (res.error) {
+        toast('상담을 저장하지 못했습니다: ' + res.error.message, true);
+        markError();
+        Object.assign(item.data, data, item.data);
+        break;
+      }
+      renderConsultTabs();
+    }
+    item.busy = false;
+    if (!Object.keys(item.data).length) markSaved();
+  }
+
+  function cFieldValue(row, col) {
+    if (col === 'inquired_at' || col === 'depart_date') return row[col] || '';
+    if (col === 'pax') return row.pax ? String(row.pax) : '';
+    return row[col] == null ? '' : String(row[col]);
+  }
+
+  function cCommit(el) {
+    const td = el.closest('td');
+    const tr = el.closest('tr');
+    if (!td || !tr || !tr.dataset.cid) return;
+    const row = cFind(tr.dataset.cid);
+    if (!row) return;
+    const col = el.dataset.c;
+    const prev = el.dataset.prev != null ? el.dataset.prev : cFieldValue(row, col);
+    const patch = {};
+    let next = '';
+
+    if (col === 'inquired_at' || col === 'depart_date') {
+      const iso = parseDateFlexible(el.value);
+      if (iso === undefined) {
+        toast('날짜를 알아보지 못했습니다 · 예) 261208 / 2026-12-08 / 40399', true);
+        el.value = fmtCellDate(row[col]);
+        return;
+      }
+      next = iso || '';
+      el.value = fmtCellDate(iso);
+      if (next !== prev) { patch[col] = iso || null; row[col] = iso || null; }
+    } else if (col === 'pax') {
+      const d = digits(el.value);
+      let v = d ? Number(d) : null;
+      if (v != null && v > 500) { v = 500; toast('인원은 500명까지 넣을 수 있습니다', true); }
+      next = v == null ? '' : String(v);
+      el.value = next;
+      if (next !== prev) { patch.pax = v; row.pax = v; }
+    } else if (col === 'status') {
+      const v = C_STATUSES.indexOf(el.value) >= 0 ? el.value : '진행중';
+      next = v;
+      if (next !== prev) { patch.status = v; row.status = v; }
+      el.dataset.st = v;
+      tr.setAttribute('data-st', v);
+      tr.className = cStatusCls(v) + (row.booking_id ? ' c-row--linked' : '');
+    } else {
+      const v = String(el.value || '').trim();
+      next = v;
+      if (col === 'content') {
+        el.value = v;
+        if (next !== prev) { patch.content = v; row.content = v; }
+        cAutoSize(el);
+      } else {
+        el.value = v;
+        if (next !== prev) { patch[col] = v; row[col] = v; }
+      }
+    }
+    el.dataset.prev = next;
+
+    if (!Object.keys(patch).length) return;
+    cQueuePatch(row.id, patch);
+    if (col === 'status' && state.cstat !== 'all' && state.cstat !== row.status) renderConsult();
+  }
+
+  /* ---------------- 상담 셀 이동 ---------------- */
+  function cTrs() { return $$('#cRows tr[data-cid]'); }
+  function cFocus(tr, col, atEnd) {
+    if (!tr) return;
+    const el = tr.querySelector('[data-c="' + col + '"]');
+    if (!el) return;
+    el.focus();
+    if (el.tagName === 'TEXTAREA') { const l = el.value.length; try { el.setSelectionRange(l, l); } catch (e) {} }
+    else if (atEnd) { const l = el.value.length; try { el.setSelectionRange(l, l); } catch (e) {} }
+    else { try { el.select(); } catch (e) {} }
+  }
+  function cMove(el, dir) {
+    const tr = el.closest('tr');
+    const col = el.dataset.c;
+    const list = cTrs();
+    const i = list.indexOf(tr);
+    const next = list[i + dir];
+    if (!next) return false;
+    cFocus(next, col);
+    return true;
+  }
+  function cNextCell(el) {
+    const td = el.closest('td');
+    const tr = el.closest('tr');
+    if (!td || !tr) return;
+    let d = td.nextElementSibling;
+    while (d) {
+      const f = d.querySelector ? d.querySelector('.cin') : null;
+      if (f) { f.focus(); try { f.select(); } catch (e) {} return; }
+      d = d.nextElementSibling;
+    }
+    const list = cTrs();
+    const i = list.indexOf(tr);
+    if (i >= 0 && list[i + 1]) cFocus(list[i + 1], 'status');
+  }
+
+  /* ---------------- 상담 추가·삭제·예약 전환 ---------------- */
+  async function addConsult() {
+    if (state.cAdding) return;
+    state.cAdding = true;
+    const btn = $('#cNewBtn');
+    busy(btn, true, '추가 중…');
+    try {
+      const res = await state.sb.from('consultations').insert({
+        status: '진행중', inquired_at: todayKST()
+      }).select().single();
+      if (res.error) {
+        const missing = /does not exist|42P01|Could not find the table|schema cache/i.test(String(res.error.message || ''));
+        toast(missing ? C_MISSING : ('상담을 추가하지 못했습니다: ' + res.error.message), true);
+        return;
+      }
+      const row = normalizeConsult(res.data);
+      state.crows.push(row);
+      sortConsult();
+      if (state.cstat !== 'all' && state.cstat !== row.status) state.cstat = 'all';
+      renderConsult();
+      const tr = $('#cRows tr[data-cid="' + row.id + '"]');
+      if (tr) { tr.scrollIntoView({ block: 'nearest' }); cFocus(tr, 'name'); }
+      markSaved();
+      toast('상담을 추가했습니다 · 이름부터 적어 주세요');
+    } finally {
+      state.cAdding = false;
+      busy(btn, false);
+    }
+  }
+
+  async function deleteConsult(row) {
+    const label = (row.name || '이름 없음') + (row.inquired_at ? ' · ' + fmtLongDate(row.inquired_at) : '');
+    if (!window.confirm('이 상담 행을 삭제할까요?\n\n' + label + '\n\n삭제하면 되돌릴 수 없습니다.')) return;
+    const res = await state.sb.from('consultations').delete().eq('id', row.id);
+    if (res.error) { toast('삭제하지 못했습니다: ' + res.error.message, true); return; }
+    state.crows = state.crows.filter(function (r) { return r.id !== row.id; });
+    renderConsult();
+    toast('상담 행을 삭제했습니다');
+  }
+
+  async function consultToBooking(row) {
+    const label = (row.name || '이름 없음') + (row.depart_date ? ' · 희망출발 ' + fmtLongDate(row.depart_date) : '');
+    const ask = row.booking_id
+      ? '이미 예약 표로 넘긴 상담입니다.\n\n' + label + '\n\n한 번 더 예약 행을 만들까요?'
+      : '이 상담을 예약 표에 새 행으로 넘길까요?\n\n' + label + '\n\n예약일은 ' + (row.inquired_at ? fmtLongDate(row.inquired_at) : '오늘') + ', 상태는 상담·가예약으로 들어갑니다.';
+    if (!window.confirm(ask)) return;
+    const memoParts = [];
+    if (row.content) memoParts.push(row.content);
+    if (row.memo) memoParts.push(row.memo);
+    const memo = ('[상담] ' + memoParts.join('\n')).slice(0, 4000);
+    const payload = {
+      customer_name: row.name || '미입력',
+      leader_name: row.name || '',
+      status: '상담·가예약',
+      reserved_at: row.inquired_at || todayKST(),
+      depart_date: row.depart_date || null,
+      region: row.region || '',
+      pax: row.pax && row.pax > 0 ? row.pax : null,
+      memo: memo
+    };
+    const res = await state.sb.from('bookings').insert(payload).select().single();
+    if (res.error) { toast('예약으로 넘기지 못했습니다: ' + res.error.message, true); return; }
+    const up = await state.sb.from('consultations').update({ booking_id: res.data.id }).eq('id', row.id);
+    row.booking_id = res.data.id;
+    if (up.error) toast('예약 행은 만들었지만 상담에 연결하지 못했습니다: ' + up.error.message, true);
+    renderConsult();
+    await loadBookings();
+    toast('예약 표에 새 행으로 넘겼습니다 · 표 보기에서 출발일·요금을 채워 주세요');
+  }
+
+  /* ---------------- 상담 행 메뉴 ---------------- */
+  function closeCMenu() {
+    const m = $('#cMenu');
+    if (!m) return;
+    m.hidden = true;
+    m.innerHTML = '';
+    state.cMenuId = null;
+  }
+  function openCMenu(id, anchor) {
+    const row = cFind(id);
+    if (!row) return;
+    state.cMenuId = id;
+    const m = $('#cMenu');
+    let html = '<div class="xmenu__title">상태 바꾸기</div>';
+    C_STATUSES.forEach(function (s) {
+      html += '<button type="button" data-cset="' + esc(s) + '" class="' + (row.status === s ? 'is-on' : '') + '">' + esc(s) + '</button>';
+    });
+    html += '<div class="xmenu__sep"></div><button type="button" data-ctobooking="1">↪ 예약 표로 넘기기</button>';
+    html += '<div class="xmenu__sep"></div><button type="button" class="is-danger" data-cdel="1">이 행 삭제</button>';
+    m.innerHTML = html;
+    m.hidden = false;
+    const r = anchor.getBoundingClientRect();
+    const w = m.offsetWidth, h = m.offsetHeight;
+    let left = Math.min(r.right - w, window.innerWidth - w - 8);
+    if (left < 8) left = 8;
+    let top = r.bottom + 4;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+    m.style.left = left + 'px';
+    m.style.top = top + 'px';
+  }
+
+  /* ---------------- 상담 붙여넣기 (Ctrl+V) ---------------- */
+  function cPasteValue(col, raw) {
+    const text = String(raw == null ? '' : raw).trim();
+    if (col === 'inquired_at' || col === 'depart_date') {
+      const iso = parseDateFlexible(text);
+      if (iso === undefined) return null;
+      const p = {}; p[col] = iso || null; return p;
+    }
+    if (col === 'pax') {
+      const d = digits(text);
+      const v = d ? Math.min(500, Number(d)) : null;
+      return { pax: v };
+    }
+    if (col === 'status') {
+      if (/보류|X$/i.test(text)) return { status: '보류(X)' };
+      if (/완료|^완$|done/i.test(text)) return { status: '완료' };
+      if (/진행|상담|^중$/.test(text)) return { status: '진행중' };
+      return null;
+    }
+    const p = {}; p[col] = text; return p;
+  }
+
+  async function cPasteBlock(el, text) {
+    const tr0 = el.closest('tr');
+    const td0 = el.closest('td');
+    const list = cTrs();
+    const startRow = list.indexOf(tr0);
+    let startCol = td0 && td0.dataset.ci != null ? Number(td0.dataset.ci) : -1;
+    if (startRow < 0 || startCol < 0) return;
+
+    const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    if (!lines.length) return;
+    const matrix = lines.map(function (l) { return l.split('\t'); });
+
+    const stats = { cells: 0, rows: 0, bad: 0 };
+    function build(cells, into) {
+      cells.forEach(function (raw, ci) {
+        const idx = startCol + ci;
+        if (idx >= C_COLS.length) return;
+        const val = String(raw == null ? '' : raw).trim();
+        if (!val) return;
+        const p = cPasteValue(C_COLS[idx], val);
+        if (!p) { stats.bad += 1; return; }
+        Object.assign(into, p);
+        stats.cells += 1;
+      });
+    }
+
+    const targets = list.slice(startRow).map(function (tr) { return cFind(tr.dataset.cid); }).filter(Boolean);
+    markSaving();
+    let failed = 0;
+
+    const exist = Math.min(matrix.length, targets.length);
+    for (let i = 0; i < exist; i++) {
+      const row = targets[i];
+      const patch = {};
+      build(matrix[i], patch);
+      if (!Object.keys(patch).length) continue;
+      const res = await state.sb.from('consultations').update(patch).eq('id', row.id);
+      if (res.error) { failed += 1; continue; }
+      applyConsultPatch(row, patch);
+      stats.rows += 1;
+    }
+
+    const rest = matrix.slice(exist);
+    if (rest.length) {
+      const payloads = rest.map(function (cells) {
+        const p = { status: '진행중', inquired_at: todayKST() };
+        build(cells, p);
+        return p;
+      });
+      const res = await state.sb.from('consultations').insert(payloads).select();
+      if (res.error) {
+        failed += payloads.length;
+        toast('붙여넣은 줄을 저장하지 못했습니다: ' + res.error.message, true);
+      } else {
+        (res.data || []).forEach(function (r) { state.crows.push(normalizeConsult(r)); });
+        stats.rows += (res.data || []).length;
+      }
+    }
+
+    sortConsult();
+    renderConsult();
+
+    if (stats.rows) {
+      markSaved();
+      let msg = stats.rows + '줄 · ' + stats.cells + '칸을 붙여넣었습니다';
+      if (stats.bad) msg += ' · 형식을 알아보지 못한 ' + stats.bad + '칸은 그대로 둠';
+      toast(msg, false);
+    } else if (!failed) {
+      markSaved();
+      toast('붙여넣을 값이 없습니다', true);
+    }
+    if (failed) { markError(); toast(failed + '줄은 저장하지 못했습니다', true); }
+  }
+
+  function applyConsultPatch(row, patch) {
+    Object.keys(patch).forEach(function (k) {
+      if (k in row) row[k] = patch[k];
+    });
+  }
+
+  function bindConsult() {
+    const tbody = $('#cRows');
+    if (!tbody) return;
+
+    tbody.addEventListener('focusin', function (e) {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('cin')) return;
+      const tr0 = el.closest('tr');
+      const row0 = tr0 && tr0.dataset.cid ? cFind(tr0.dataset.cid) : null;
+      el.dataset.prev = row0 ? cFieldValue(row0, el.dataset.c) : el.value;
+      if (el.tagName !== 'TEXTAREA') { try { el.select(); } catch (err) {} }
+    });
+
+    tbody.addEventListener('input', function (e) {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('cin')) return;
+      const col = el.dataset.c;
+      if (col === 'pax') {
+        const d = digits(el.value);
+        if (el.value !== d) el.value = d;
+      }
+      if (el.tagName === 'TEXTAREA') cAutoSize(el);
+    });
+
+    tbody.addEventListener('change', function (e) {
+      const el = e.target;
+      if (el.classList && el.classList.contains('csel')) cCommit(el);
+    });
+
+    tbody.addEventListener('focusout', function (e) {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('cin')) return;
+      cCommit(el);
+    });
+
+    tbody.addEventListener('paste', function (e) {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('cin')) return;
+      const cb = e.clipboardData || window.clipboardData;
+      const text = cb ? cb.getData('text/plain') : '';
+      if (!text) return;
+      const probe = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+      if (probe.indexOf('\t') < 0 && probe.indexOf('\n') < 0) return;
+      e.preventDefault();
+      cPasteBlock(el, text);
+    });
+
+    tbody.addEventListener('keydown', function (e) {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains('cin')) return;
+      const key = e.key;
+      const isArea = el.tagName === 'TEXTAREA';
+
+      if (key === 'Enter') {
+        if (isArea && e.shiftKey) { cAutoSize(el); return; }   /* Shift+Enter = 내용 줄바꿈 */
+        e.preventDefault();
+        cCommit(el);
+        cMove(el, e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (key === 'Tab') {
+        e.preventDefault();
+        cCommit(el);
+        if (e.shiftKey) cMove(el, -1); else cNextCell(el);
+        return;
+      }
+      if (key === 'Escape') {
+        e.preventDefault();
+        const tr = el.closest('tr');
+        const row = tr && tr.dataset.cid ? cFind(tr.dataset.cid) : null;
+        if (row) {
+          const col = el.dataset.c;
+          if (col === 'inquired_at' || col === 'depart_date') el.value = fmtCellDate(row[col]);
+          else if (col === 'pax') el.value = row.pax ? String(row.pax) : '';
+          else el.value = row[col] == null ? '' : String(row[col]);
+          el.dataset.prev = cFieldValue(row, col);
+          if (isArea) cAutoSize(el);
+        }
+        el.blur();
+        return;
+      }
+      if (!isArea) {
+        if (key === 'ArrowDown') { e.preventDefault(); cMove(el, 1); return; }
+        if (key === 'ArrowUp') { e.preventDefault(); cMove(el, -1); return; }
+      }
+    });
+
+    tbody.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-cmenu]');
+      if (!btn) return;
+      e.stopPropagation();
+      openCMenu(btn.getAttribute('data-cmenu'), btn);
+    });
+
+    const tabs = $('#cTabs');
+    if (tabs) {
+      tabs.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-ctab]');
+        if (!btn) return;
+        state.cstat = btn.getAttribute('data-ctab');
+        renderConsult();
+      });
+    }
+
+    const q = $('#cSearchInput');
+    if (q) {
+      let timer = null;
+      q.addEventListener('input', function () {
+        const v = q.value;
+        clearTimeout(timer);
+        timer = setTimeout(function () { state.cq = v; renderConsult(); }, 160);
+      });
+    }
+
+    const addBtn = $('#cNewBtn');
+    if (addBtn) addBtn.addEventListener('click', addConsult);
+
+    const menu = $('#cMenu');
+    if (menu) {
+      menu.addEventListener('click', function (e) {
+        const setBtn = e.target.closest('[data-cset]');
+        if (setBtn) {
+          const row = cFind(state.cMenuId);
+          const st = setBtn.getAttribute('data-cset');
+          closeCMenu();
+          if (!row) return;
+          row.status = st;
+          cQueuePatch(row.id, { status: st });
+          renderConsult();
+          return;
+        }
+        const toBooking = e.target.closest('[data-ctobooking]');
+        if (toBooking) {
+          const row = cFind(state.cMenuId);
+          closeCMenu();
+          if (row) consultToBooking(row);
+          return;
+        }
+        const del = e.target.closest('[data-cdel]');
+        if (del) {
+          const row = cFind(state.cMenuId);
+          closeCMenu();
+          if (row) deleteConsult(row);
+        }
+      });
+    }
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('#cMenu') && !e.target.closest('[data-cmenu]')) closeCMenu();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeCMenu();
+    });
+    const scroll = $('#consultScroll');
+    if (scroll) scroll.addEventListener('scroll', closeCMenu);
+    window.addEventListener('resize', closeCMenu);
+
+    const vBtn = $('#viewConsult');
+    if (vBtn) vBtn.addEventListener('click', function () { setAdminView('consult'); });
   }
 
   function ddayBadge(row) {
@@ -2072,6 +2815,7 @@
     bindAuth();
     bindSheet();
     bindCalendar();
+    bindConsult();
 
     try { state.dense = localStorage.getItem(DENSE_KEY) === 'sum'; } catch (e) { state.dense = false; }
     measureCols();
