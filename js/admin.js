@@ -973,6 +973,17 @@
     return parseDateInput(raw);
   }
 
+  /* 손으로 적은 상태 → 정해진 세 값 (못 알아보면 null) */
+  function cNormStatus(v) {
+    const t = String(v == null ? '' : v).trim();
+    if (!t) return '진행중';
+    if (C_STATUSES.indexOf(t) >= 0) return t;
+    if (/보류|^x$|^X$/.test(t)) return '보류(X)';
+    if (/완/.test(t)) return '완료';
+    if (/진행|상담|^중$/.test(t)) return '진행중';
+    return null;
+  }
+
   function cStatusCls(st) {
     if (st === '완료') return 'c-row--done';
     if (st === '보류(X)') return 'c-row--hold';
@@ -1095,13 +1106,9 @@
 
   function cRowHtml(r, n) {
     const st = r.status;
-    let opts = '';
-    C_STATUSES.forEach(function (s) {
-      opts += '<option value="' + esc(s) + '"' + (s === st ? ' selected' : '') + '>' + esc(s) + '</option>';
-    });
     return '<tr class="' + cStatusCls(st) + (r.booking_id ? ' c-row--linked' : '') + '" data-cid="' + esc(r.id) + '" data-st="' + esc(st) + '">' +
       '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
-      '<td class="cstatus" data-ci="0"><select class="csel" data-c="status" data-st="' + esc(st) + '" aria-label="상태">' + opts + '</select></td>' +
+      '<td class="cstatus" data-ci="0"><input class="cin csel" data-c="status" data-st="' + esc(st) + '" type="text" list="cStatusList" autocomplete="off" spellcheck="false" value="' + esc(st) + '" aria-label="상태"></td>' +
       cInput('inquired_at', fmtCellDate(r.inquired_at), { ci: 1, td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '문의날짜', title: fmtLongDate(r.inquired_at) }) +
       cInput('name', r.name, { ci: 2, td: 'cname', maxlength: 60, label: '이름' }) +
       cInput('contact', r.contact, { ci: 3, maxlength: 60, label: '연락처' }) +
@@ -1238,8 +1245,14 @@
       el.value = next;
       if (next !== prev) { patch.pax = v; row.pax = v; }
     } else if (col === 'status') {
-      const v = C_STATUSES.indexOf(el.value) >= 0 ? el.value : '진행중';
+      const v = cNormStatus(el.value);
+      if (!v) {
+        toast('상태는 진행중 · 완료 · 보류(X) 중에서 골라 주세요', true);
+        el.value = row.status;
+        return;
+      }
       next = v;
+      el.value = v;
       if (next !== prev) { patch.status = v; row.status = v; }
       el.dataset.st = v;
       tr.setAttribute('data-st', v);
@@ -1527,11 +1540,6 @@
       if (el.tagName === 'TEXTAREA') cAutoSize(el);
     });
 
-    tbody.addEventListener('change', function (e) {
-      const el = e.target;
-      if (el.classList && el.classList.contains('csel')) cCommit(el);
-    });
-
     tbody.addEventListener('focusout', function (e) {
       const el = e.target;
       if (!el.classList || !el.classList.contains('cin')) return;
@@ -1541,7 +1549,7 @@
     tbody.addEventListener('paste', function (e) {
       const el = e.target;
       /* 입력칸·상태 드롭다운 어느 쪽에 붙여도 표의 그 칸부터 채운다 */
-      if (!el.classList || !(el.classList.contains('cin') || el.classList.contains('csel'))) return;
+      if (!el.classList || !el.classList.contains('cin')) return;
       const cb = e.clipboardData || window.clipboardData;
       const text = cb ? cb.getData('text/plain') : '';
       if (!text) return;
