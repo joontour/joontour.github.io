@@ -257,6 +257,8 @@
   font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
 }
 .profit__value.is-minus { color: #1f4e79; }
+.profit__save { align-self: center; margin-left: 2.5mm; flex: 0 0 auto; }
+@media print { .profit__save { display: none !important; } }
 
 .paper__foot {
   display: flex; justify-content: space-between;

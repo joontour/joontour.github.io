@@ -838,7 +838,9 @@
     }
     state.busy = true;
     const btn = $('#saveBtn');
+    const btnBottom = $('#saveBtnBottom');
     busy(btn, true, '저장 중…');
+    busy(btnBottom, true, '저장 중…');
     let res;
     try {
       if (state.id) res = await state.sb.from('settlements').update(payload).eq('id', state.id).select().single();
@@ -847,6 +849,7 @@
       res = { error: err };
     }
     busy(btn, false);
+    busy(btnBottom, false);
     state.busy = false;
     if (res.error) {
       toast('저장하지 못했습니다 · ' + (res.error.message || res.error), true);
@@ -1013,6 +1016,8 @@
       newDoc();
     });
     $('#saveBtn').addEventListener('click', function () { save(false); });
+    const saveBtnBottom = $('#saveBtnBottom');
+    if (saveBtnBottom) saveBtnBottom.addEventListener('click', function () { save(false); });
     $('#printBtn').addEventListener('click', doPrint);
     $('#delBtn').addEventListener('click', removeDoc);
 
