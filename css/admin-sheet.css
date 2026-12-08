@@ -885,6 +885,7 @@ tfoot .xfoot.xfoot--monthend td { border-top-width: 1px; border-top-color: #ccd2
    내용은 여러 줄 textarea(Shift+Enter 줄바꿈)로 둔다.
    ============================================================= */
 .xtool > [hidden] { display: none !important; }
+#cSearchWrap input { width: 216px; }
 .xconsult {
   background: #fff; border: 1px solid #d9dedb; border-top: none;
   border-radius: 0 0 9px 9px; box-shadow: 0 8px 24px rgba(40, 55, 47, .07);
