@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
 <link rel="stylesheet" href="css/admin-sheet.css?v=20261208c">
-<link rel="stylesheet" href="css/settlement.css?v=20261208a">
+<link rel="stylesheet" href="css/settlement.css?v=20261210b">
 </head>
 <body>
 
@@ -147,6 +147,7 @@
                   <th>지역</th>
                   <th>담당자</th>
                   <th>추가비용</th>
+                  <th class="th-total">총 여행요금</th>
                 </tr>
                 <tr class="pt__values">
                   <td><input id="fDepart" class="cell ctr" placeholder="261125" inputmode="numeric" autocomplete="off" aria-label="출발일"></td>
@@ -157,6 +158,7 @@
                   <td><input id="fRegion" class="cell ctr" autocomplete="off" aria-label="지역"></td>
                   <td><input id="fManager" class="cell ctr" autocomplete="off" aria-label="담당자"></td>
                   <td><input id="fExtra" class="cell num" inputmode="numeric" autocomplete="off" aria-label="추가비용"></td>
+                  <td class="num grand total" id="fTotal" aria-label="총 여행요금"></td>
                 </tr>
               </tbody>
             </table>
@@ -254,6 +256,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/settlement.js?v=20261210a"></script>
+<script src="js/settlement.js?v=20261210b"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@
    ▶ 입금  : NH / KB 표 · 은행 거래내역 붙여넣기로 줄 단위 자동 정리
    ▶ 출금  : 항목별 NH / KB · 항공 소계 자동
    ▶ 계산  : 수익 = 입금 합계 − 출금 합계  (DB 저장 안 함)
+   ▶ 총 여행요금 = 1인 여행요금 × 인원 + 추가비용 (상단 표 맨 오른쪽, 자동 표시)
    ▶ 인쇄  : @page A4 portrait 10mm · #paper 만 1장 출력
    ============================================================= */
 (function () {
@@ -547,6 +548,9 @@
     const air = $('[data-airsub]');
     if (air) air.textContent = won(airTotal());
     $('#contractVal').textContent = won(s.contract);
+    /* 상단 행사 정보 표 맨 오른쪽 '총 여행요금' — 읽기 전용 칸에 바로 표시 */
+    const totEl = $('#fTotal');
+    if (totEl) totEl.textContent = s.contract > 0 ? won(s.contract) : '';
     $('#contractWrap').hidden = !(s.contract > 0);
     $('#inVal').textContent = won(s.inT);
     $('#outVal').textContent = won(s.outT);
