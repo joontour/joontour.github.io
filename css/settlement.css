@@ -238,6 +238,18 @@
 }
 .sechead__add:hover { background: #f2f7f4; border-style: solid; }
 
+/* 입금 머리글 옆 실시간 '미수' 배지 */
+.sechead__due {
+  display: inline-flex; align-items: center;
+  font-size: 8.6pt; font-weight: 800; letter-spacing: -0.01em;
+  padding: .7mm 2.4mm; border-radius: 999px;
+  border: 1px solid transparent; white-space: nowrap; line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.sechead__due[hidden] { display: none; }
+.sechead__due.is-due { background: #fdeceb; color: var(--s-red); border-color: #e7aca6; }
+.sechead__due.is-paid { background: #e9f4ec; color: #1c6b3f; border-color: #aed3bb; }
+
 /* 행 삭제 버튼 (화면 전용) */
 .rowdel {
   position: absolute; right: 1px; top: 50%; transform: translateY(-50%);
@@ -347,6 +359,8 @@
   .paper .cell:hover, .paper .cell:focus { background: transparent !important; box-shadow: none !important; }
   .cell::placeholder { color: transparent !important; }
   .rowdel { display: none !important; }
+  .sechead { flex-wrap: nowrap; }
+  .sechead__due { padding: .5mm 2mm; border-width: .9pt; }
   .pt, .pt tr, .pt th, .pt td { page-break-inside: avoid; }
   .profit { page-break-inside: avoid; }
   .paper__head, .paper__foot { page-break-inside: avoid; }

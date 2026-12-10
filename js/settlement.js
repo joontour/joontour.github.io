@@ -559,6 +559,23 @@
     const due = s.contract - s.inT;
     $('#dueWrap').hidden = !(s.contract > 0 && due > 0);
     $('#dueVal').textContent = won(due);
+    /* 입금 머리글 옆 '미수' 배지 — 실시간 */
+    const badge = $('#depDueBadge');
+    if (badge) {
+      if (!(s.contract > 0)) {
+        badge.hidden = true;
+        badge.textContent = '';
+      } else if (due > 0) {
+        badge.hidden = false;
+        badge.className = 'sechead__due is-due';
+        badge.textContent = '미수 ' + won(due) + '원';
+      } else {
+        const over = s.inT - s.contract;
+        badge.hidden = false;
+        badge.className = 'sechead__due is-paid';
+        badge.textContent = over > 0 ? '완납 · 초과 ' + won(over) + '원' : '완납 · 미수 0원';
+      }
+    }
     $('#paperMeta').textContent = '출력 ' + nowStamp() + ' · joontour.com';
   }
 

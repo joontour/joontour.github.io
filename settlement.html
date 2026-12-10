@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
 <link rel="stylesheet" href="css/admin-sheet.css?v=20261208c">
-<link rel="stylesheet" href="css/settlement.css?v=20261210b">
+<link rel="stylesheet" href="css/settlement.css?v=20261210c">
 </head>
 <body>
 
@@ -163,7 +163,7 @@
               </tbody>
             </table>
 
-            <div class="sechead">입금 <small id="depCount">0건</small><button class="sechead__add no-print" id="addDep" type="button">+ 입금 행 추가</button></div>
+            <div class="sechead">입금 <small id="depCount">0건</small><span class="sechead__due" id="depDueBadge" hidden></span><button class="sechead__add no-print" id="addDep" type="button">+ 입금 행 추가</button></div>
             <table class="pt pt--dep" id="depTable">
               <thead>
                 <tr>
@@ -256,6 +256,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/settlement.js?v=20261210b"></script>
+<script src="js/settlement.js?v=20261210c"></script>
 </body>
 </html>
