@@ -452,7 +452,7 @@
   function renderDep() {
     let html = '';
     state.dep.forEach(function (d, i) {
-      html += '<tr>'
+      html += '<tr data-row="' + i + '">'
         + '<td class="no">' + (i + 1) + '<button type="button" class="rowdel" data-del="dep" data-i="' + i + '" title="이 행 삭제" aria-label="행 삭제">✕</button></td>'
         + '<td>' + textCell('dep', i, 'date', isoToShort(d.date), 'ctr', '26.11.10') + '</td>'
         + '<td>' + textCell('dep', i, 'name', d.name, 'ctr') + '</td>'
@@ -474,27 +474,53 @@
     return n;
   }
 
+  function isAirItem(w) { return String((w && w.item) || '').indexOf('항공') >= 0; }
+
+  /* '항공 소계' 행 — 표를 통째로 다시 그리지 않고 이 행만 마지막 항공 줄 뒤로 옮긴다.
+     (입력칸 DOM을 유지해야 한글 IME 조합이 끊기지 않는다) */
+  function ensureAirSub() {
+    const tbody = $('#wdRows');
+    if (!tbody) return;
+    const trs = Array.prototype.slice.call(tbody.querySelectorAll('tr[data-row]'));
+    let sub = tbody.querySelector('tr.airsub');
+    let lastAir = -1;
+    trs.forEach(function (tr) {
+      const i = +tr.getAttribute('data-row');
+      if (isAirItem(state.wd[i])) lastAir = i;
+    });
+    if (lastAir < 0) { if (sub) sub.parentNode.removeChild(sub); return; }
+    if (!sub) {
+      sub = document.createElement('tr');
+      sub.className = 'sub airsub';
+      sub.innerHTML = '<td colspan="4" class="num" style="text-align:left;padding-left:2mm">항공 소계</td>'
+        + '<td class="num" data-airsub="1">' + won(airTotal()) + '</td>';
+    }
+    let target = null;
+    trs.forEach(function (tr) { if (+tr.getAttribute('data-row') === lastAir) target = tr; });
+    const after = target ? target.nextElementSibling : null;
+    if (after) {
+      if (sub.nextElementSibling !== after || sub.parentNode !== tbody) tbody.insertBefore(sub, after);
+    } else if (tbody.lastElementChild !== sub) {
+      tbody.appendChild(sub);
+    }
+  }
+
   function renderWd() {
     let html = '';
     const rows = state.wd;
     rows.forEach(function (w, i) {
-      html += '<tr>'
+      html += '<tr data-row="' + i + '">'
         + '<td class="no">' + (i + 1) + '<button type="button" class="rowdel" data-del="wd" data-i="' + i + '" title="이 행 삭제" aria-label="행 삭제">✕</button></td>'
         + '<td>' + textCell('wd', i, 'item', w.item, '', '항목') + '</td>'
         + '<td>' + moneyCell('wd', i, 'nh', w.nh) + '</td>'
         + '<td>' + moneyCell('wd', i, 'kb', w.kb) + '</td>'
         + '<td>' + textCell('wd', i, 'memo', w.memo) + '</td>'
         + '</tr>';
-      const isAir = String(w.item || '').indexOf('항공') >= 0;
-      const nextAir = rows[i + 1] && String(rows[i + 1].item || '').indexOf('항공') >= 0;
-      if (isAir && !nextAir) {
-        html += '<tr class="sub"><td colspan="4" class="num" style="text-align:left;padding-left:2mm">항공 소계</td>'
-          + '<td class="num" data-airsub="1">' + won(airTotal()) + '</td></tr>';
-      }
     });
     if (!rows.length) html = '<tr><td colspan="5" class="ctr" style="color:#8a9490;font-size:8pt">출금 내역이 없습니다</td></tr>';
     $('#wdRows').innerHTML = html;
     $('#wdCount').textContent = rows.length + '건';
+    ensureAirSub();
   }
 
   function renderRows() { renderDep(); renderWd(); }
@@ -535,8 +561,71 @@
   /* =============================================================
      입력 처리 (#paper 위임)
      ============================================================= */
+
+  /* ---------------- 방향키 이동 도우미 ---------------- */
+  function isCell(el) {
+    return !!(el && el.classList && el.classList.contains('cell'));
+  }
+
+  /* 같은 행에서 왼쪽(←)·오른쪽(→) 의 입력칸 */
+  function siblingCell(el, dir) {
+    let td = el.closest('td');
+    if (!td) return null;
+    td = dir < 0 ? td.previousElementSibling : td.nextElementSibling;
+    while (td) {
+      const inp = td.querySelector('input.cell');
+      if (inp) return inp;
+      td = dir < 0 ? td.previousElementSibling : td.nextElementSibling;
+    }
+    return null;
+  }
+
+  /* 같은 표(dep·wd)에서 같은 열의 다음·이전 행 — 입력칸이 없는 줄(항공 소계)은 건너뛴다 */
+  function sameColumnCell(el, dir) {
+    const t = el.getAttribute('data-t'), k = el.getAttribute('data-k');
+    if (!t || !k) return null;
+    const tr = el.closest('tr');
+    if (!tr) return null;
+    let row = tr;
+    while ((row = dir < 0 ? row.previousElementSibling : row.nextElementSibling)) {
+      if (row.tagName !== 'TR') continue;
+      const inp = row.querySelector('input.cell[data-t="' + t + '"][data-k="' + k + '"]');
+      if (inp) return inp;
+    }
+    return null;
+  }
+
+  /* ←/→ 로 넘어갈 자리인지 — 값이 비었거나, 전체 선택이거나, 커서가 크기의 끝에 있을 때만 */
+  function caretAtEdge(el, dir) {
+    const len = (el.value || '').length;
+    let s = 0, e2 = len;
+    try { s = el.selectionStart; e2 = el.selectionEnd; } catch (err) { return true; }
+    if (s == null || e2 == null) return true;
+    if (s === 0 && e2 === len) return true;               /* 전체 선택 */
+    return dir < 0 ? (s === 0 && e2 === 0) : (s === len && e2 === len);
+  }
+
+  function placeCaret(el, dir) {
+    try {
+      if (dir < 0) { const l = (el.value || '').length; el.setSelectionRange(l, l); }
+      else el.setSelectionRange(0, 0);
+    } catch (err) {}
+  }
+
   function bindPaper() {
     const paper = $('#paper');
+    let composing = false;          /* 한글 IME 조합 중인가 */
+
+    /* 조합 중에는 표를 다시 그리지 않는다 — DOM을 새로 그리면 조합이 강제로 끊긴다 */
+    paper.addEventListener('compositionstart', function () { composing = true; });
+    paper.addEventListener('compositionend', function (e) {
+      composing = false;
+      const el = e.target;
+      if (isCell(el) && el.getAttribute('data-k') === 'item') {
+        ensureAirSub();
+        recalc();
+      }
+    });
 
     paper.addEventListener('focusin', function (e) {
       const el = e.target;
@@ -571,11 +660,9 @@
       if (k === 'item') {
         const obj = state.wd[+el.dataset.i];
         if (obj) obj.item = el.value;
-        // 항공 소계 위치가 바뀔 수 있으므로 다시 그리되 포커스 유지
-        const i = +el.dataset.i, sel = el.selectionStart;
-        renderWd();
-        const again = paper.querySelector('input[data-t="wd"][data-k="item"][data-i="' + i + '"]');
-        if (again) { again.focus(); try { again.setSelectionRange(sel, sel); } catch (err) {} }
+        /* 예전에는 여기서 renderWd()로 표를 다시 그려 포커스를 잃으며 한글이 끊겼다.
+           이제는 입력칸을 그대로 두고 '항공 소계' 행 위치만 옮긴다. */
+        if (!composing && !e.isComposing) ensureAirSub();
         recalc();
         markEdited();
         return;
@@ -617,6 +704,49 @@
         recalc();
         markEdited();
       }
+    });
+
+    /* ---------------- 방향키·Enter 로 엑셀처럼 칸 이동 ----------------
+       ↑/↓ : 같은 표의 위·아래 행, 같은 열 (입력칸이 없는 '항공 소계' 줄은 건너뜀)
+       ←/→ : 커서가 첫자리(←)·끝자리(→)이거나 전체 선택일 때 옆 칸으로
+       한글 조합 중(e.isComposing)에는 가로채지 않는다. */
+    paper.addEventListener('keydown', function (e) {
+      const el = e.target;
+      if (!isCell(el)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const key = e.key;
+
+      if (key === 'Enter') {
+        if (!el.getAttribute('data-t')) return;          /* 행사 정보 칸은 기본 동작 */
+        e.preventDefault();
+        el.blur();                                        /* 숫자·날짜 서식 마무리 */
+        const to = sameColumnCell(el, e.shiftKey ? -1 : 1);
+        if (to) { to.focus(); try { to.select(); } catch (err) {} }
+        else el.focus();
+        return;
+      }
+
+      const vertical = key === 'ArrowUp' || key === 'ArrowDown';
+      if (!vertical && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+      if (e.isComposing || composing || e.keyCode === 229) return;   /* IME 조합 중 */
+      const dir = (vertical ? (key === 'ArrowUp' ? -1 : 1) : (key === 'ArrowLeft' ? -1 : 1));
+
+      if (vertical) {
+        const to = sameColumnCell(el, dir);
+        if (!to) return;                                  /* 표 끝 — 기본 동작 */
+        e.preventDefault();
+        el.blur();
+        to.focus();
+        try { to.select(); } catch (err) {}
+        return;
+      }
+      if (!caretAtEdge(el, dir)) return;                  /* 글자 중간 고칠 때는 커서만 */
+      const to = siblingCell(el, dir);
+      if (!to) return;
+      e.preventDefault();
+      el.blur();
+      to.focus();
+      placeCaret(to, dir);
     });
 
     // 행사 정보 칸
@@ -1070,7 +1200,7 @@
     $('#addDep').addEventListener('click', function () {
       state.dep.push({ date: '', name: '', nh: null, kb: null, memo: '' });
       renderDep(); recalc(); markEdited();
-      const rows = $('#depRows').querySelectorAll('tr');
+      const rows = $('#depRows').querySelectorAll('tr[data-row]');
       const last = rows[rows.length - 1];
       const inp = last && last.querySelector('input[data-k="date"]');
       if (inp) inp.focus();
@@ -1078,7 +1208,7 @@
     $('#addWd').addEventListener('click', function () {
       state.wd.push({ item: '', nh: null, kb: null, memo: '' });
       renderWd(); recalc(); markEdited();
-      const rows = $('#wdRows').querySelectorAll('tr');
+      const rows = $('#wdRows').querySelectorAll('tr[data-row]');
       const last = rows[rows.length - 1];
       const inp = last && last.querySelector('input[data-k="item"]');
       if (inp) inp.focus();
