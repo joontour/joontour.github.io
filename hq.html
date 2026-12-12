@@ -217,6 +217,12 @@ button{font-family:inherit;color:inherit}
 .memo__body{min-width:0;flex:1}
 .memo__title{display:block;font-size:13.5px;font-weight:600;color:var(--text-2);line-height:1.45}
 .memo__meta{display:block;margin-top:1px;font-size:11.5px;color:var(--text-3);line-height:1.5}
+.memo__num{flex:0 0 auto;width:23px;height:23px;border-radius:8px;display:grid;place-items:center;margin-top:1px;
+  font-size:11.5px;font-weight:700;color:var(--gold-soft);
+  background:rgba(212,175,106,.11);border:1px solid rgba(212,175,106,.3)}
+.memo__code{display:inline-block;margin-top:3px;padding:4px 8px;border-radius:8px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.45;
+  color:#cfe6dd;background:rgba(110,219,184,.08);border:1px solid rgba(110,219,184,.24);word-break:break-word}
 
 /* ---------- 통계 ---------- */
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -521,6 +527,56 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
             </li>
           </ul>
         </div>
+      </div>
+
+      <!-- ===== AI 영상 비결 (상시 참고) ===== -->
+      <div class="card memo" id="ai-video-tips">
+        <div class="card__head">
+          <h2 class="card__title">🎬 AI 티 확 줄이는 영상 비결 5가지 <small>구글 플로우 · Veo</small></h2>
+        </div>
+        <p class="card__note" style="margin-top:0">2026-12-12 정리 · 까먹으면 꺼내 보는 체크리스트</p>
+
+        <ul class="memo__list">
+          <li class="memo__item">
+            <span class="memo__num" aria-hidden="true">1</span>
+            <div class="memo__body">
+              <span class="memo__title">표정·동작은 최대한 잔잔하게</span>
+              <span class="memo__meta">‘입 벌리고 놀라는 표정’이나 큰 손짓은 3D CG처럼 어색해집니다. 그냥 걸으며 살짝 미소 짓는 정도가 가장 자연스러워요.</span>
+            </div>
+          </li>
+          <li class="memo__item">
+            <span class="memo__num" aria-hidden="true">2</span>
+            <div class="memo__body">
+              <span class="memo__title">손가락·글씨 소품 빼기</span>
+              <span class="memo__meta">손이 정면에 크게 나오거나 핸드폰·간판에 한글 글씨가 들어가면 AI 티가 바로 납니다. 상반신 위주로 깔끔하게.</span>
+            </div>
+          </li>
+          <li class="memo__item">
+            <span class="memo__num" aria-hidden="true">3</span>
+            <div class="memo__body">
+              <span class="memo__title">인물은 가까이, 배경은 흐리게(아웃포커싱)</span>
+              <span class="memo__meta">전신 + 잔가지 배경은 화질이 뭉개집니다. 상반신 클로즈업 + 뒷배경 흐림이 들어가야 선명해요.</span>
+            </div>
+          </li>
+          <li class="memo__item">
+            <span class="memo__num" aria-hidden="true">4</span>
+            <div class="memo__body">
+              <span class="memo__title">직접 찍은 사진으로 시작하기</span>
+              <span class="memo__meta">태국에서 직접 찍은 고화질 사진(또는 이미지)을 첫 프레임으로 넣고, ‘살짝 웃으며 바람에 머리가 흔들린다’ 정도만 움직임을 주면 가장 자연스러워요.</span>
+            </div>
+          </li>
+          <li class="memo__item">
+            <span class="memo__num" aria-hidden="true">5</span>
+            <div class="memo__body">
+              <span class="memo__title">GIF 말고 무조건 MP4로 저장하기</span>
+              <span class="memo__meta">GIF는 최대 256색 제한에 해상도·프레임도 낮아, 고화질 쇼츠·릴스에 넣으면 피부·배경이 뭉개지고 혼자만 흐릿해집니다. 구글 플로우에서 받을 때는 반드시 MP4로 저장하세요.</span>
+            </div>
+          </li>
+        </ul>
+
+        <p class="memo__meta" style="margin-top:12px">프롬프트 추천 키워드 (복사용)</p>
+        <span class="memo__code">natural sunlight, candid shot, shallow depth of field</span>
+        <p class="card__note">자연광 · 야외 스냅 촬영 · 배경 흐림. <b>Veo(비오)</b>는 구글 플로우 안에서 실제로 영상을 그려 주는 구글 AI 동영상 생성 엔진입니다.</p>
       </div>
 
       <div class="card">
