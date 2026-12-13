@@ -31,12 +31,12 @@
     + '.vstat{--vsink:#243029;--vssub:#6d7a70;--vsline:#d9dedb;--vsbg:#fff;--vsaccent:#1b4d3e;--vschip:#f2f6f3;'
     + 'font-size:11.5px;color:var(--vsink);line-height:1.4}'
     + '.vstat[hidden]{display:none!important}'
-    + '.vstat__box{display:flex;align-items:center;gap:16px;flex-wrap:wrap;'
-    + 'background:var(--vsbg);border:1px solid var(--vsline);border-left:3px solid var(--vsaccent);'
+    + '.vstat__box{background:var(--vsbg);border:1px solid var(--vsline);border-left:3px solid var(--vsaccent);'
     + 'border-radius:9px;padding:8px 12px 9px;margin-bottom:10px}'
-    + '.vstat__head{display:flex;align-items:baseline;gap:6px;flex:0 0 auto}'
+    + '.vstat__top{display:flex;align-items:baseline;gap:6px}'
     + '.vstat__title{font-size:11px;font-weight:700;letter-spacing:.01em;color:var(--vsaccent)}'
     + '.vstat__meta{font-size:10px;color:var(--vssub)}'
+    + '.vstat__body{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;margin-top:3px}'
     + '.vstat__kpis{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}'
     + '.vstat__k{display:flex;align-items:baseline;gap:3px;white-space:nowrap}'
     + '.vstat__k em{font-style:normal;font-size:10.5px;color:var(--vssub)}'
@@ -61,8 +61,8 @@
     + '@media(max-width:640px){.vstat__box{gap:8px 12px;padding:8px 10px}.vstat__k b{font-size:15px}'
     + '.vstat__kpis{gap:10px}.vstat__dev{width:54px}}'
     /* ---------------- hq.html — 네이비·골드 톤 ---------------- */
-    + '.vstat[data-theme="hq"]{--vsink:#edf2f7;--vssub:#a9b7c9;--vsline:rgba(237,242,247,.16);'
-    + '--vsbg:rgba(255,255,255,.045);--vsaccent:#d4af6a;--vschip:rgba(255,255,255,.07)}'
+    + '.vstat[data-theme="hq"]{--vsink:#edf2f7;--vssub:#a9b7c9;--vsline:rgba(237,242,247,.18);'
+    + '--vsbg:rgba(255,255,255,.075);--vsaccent:#d4af6a;--vschip:rgba(255,255,255,.09)}'
     + '.vstat[data-theme="hq"] .vstat__box{border-radius:13px;padding:11px 14px 12px;margin-bottom:12px;'
     + 'box-shadow:0 10px 26px rgba(12,18,28,.18)}'
     + '.vstat[data-theme="hq"] .vstat__k--today b{color:#f0d698}'
@@ -107,14 +107,14 @@
   }
 
   function skeleton() {
-    shell('<div class="vstat__head"><span class="vstat__title">📊 홈페이지 방문</span>'
+    shell('<div class="vstat__top"><span class="vstat__title">📊 홈페이지 방문</span>'
       + '<span class="vstat__meta">불러오는 중…</span></div>');
   }
 
   function renderError(msg) {
-    shell('<div class="vstat__head"><span class="vstat__title">📊 홈페이지 방문</span></div>'
+    shell('<div class="vstat__top"><span class="vstat__title">📊 홈페이지 방문</span>'
       + '<span class="vstat__err">' + esc(msg) + '</span>'
-      + reloadBtn());
+      + reloadBtn() + '</div>');
   }
 
   function reloadBtn() {
@@ -175,10 +175,12 @@
       var hh = pad2((now.getUTCHours() + 9) % 24), mm = pad2(now.getUTCMinutes());
 
       shell(
-        '<div class="vstat__head">'
+        '<div class="vstat__top">'
           + '<span class="vstat__title">📊 홈페이지 방문</span>'
           + '<span class="vstat__meta">KST 오늘 00시 기준 · ' + hh + ':' + mm + '</span>'
+          + reloadBtn()
         + '</div>'
+        + '<div class="vstat__body">'
         + '<div class="vstat__kpis">'
           + '<span class="vstat__k vstat__k--today"><em>오늘</em><b>' + num(todayN) + '</b><small>건</small></span>'
           + '<span class="vstat__k"><em>최근 7일</em><b>' + num(weekN) + '</b><small>건</small></span>'
@@ -192,7 +194,7 @@
         + '<div class="vstat__srcs">'
           + (tags || '<span class="vstat__none">오늘 유입 기록 없음</span>')
         + '</div>'
-        + reloadBtn()
+        + '</div>'
       );
       loading = false;
     }).catch(function () {
