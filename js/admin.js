@@ -3097,6 +3097,8 @@
     state.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
+    /* 방문자 통계 카드(js/visits-stats.js)가 같은 로그인 세션을 쓰도록 공유 */
+    try { window.jtSb = state.sb; } catch (e) {}
     bindAuth();
     bindSheet();
     bindCalendar();

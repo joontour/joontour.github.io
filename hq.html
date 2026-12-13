@@ -403,6 +403,9 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
         </div>
       </div>
 
+      <!-- ===== 홈페이지 방문자 통계 (Supabase public.visits) ===== -->
+      <div data-visits-stats data-theme="hq" hidden></div>
+
       <!-- ===== 오늘의 할 일 메모 ===== -->
       <div class="card memo">
         <div class="card__head">
@@ -1053,6 +1056,8 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
     state.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
+    /* 방문자 통계 카드(js/visits-stats.js)가 같은 로그인 세션을 쓰도록 공유 */
+    try { window.jtSb = state.sb; } catch (e) {}
     return state.sb;
   }
 
@@ -1245,6 +1250,7 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
   });
 
   /* ---------------- 시작 ---------------- */
+  initClient();   /* 방문자 통계 카드도 같은 클라이언트·세션을 쓰도록 미리 만들어 둡니다 */
   renderToday();
   var hash = (location.hash || '').replace('#', '');
   setTab(hash || 'hq');
@@ -1254,5 +1260,6 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
   if ('serviceWorker' in navigator) { /* 앱 아이콘은 웹매니페스트로 처리합니다. */ }
 })();
 </script>
+<script src="js/visits-stats.js?v=20261213a"></script>
 </body>
 </html>

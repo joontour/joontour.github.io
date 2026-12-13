@@ -23,7 +23,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/base.css?v=20261203e">
-<link rel="stylesheet" href="css/v3.css?v=20261203k">
+<link rel="stylesheet" href="css/v3.css?v=20261213a">
 </head>
 <body class="v3">
 
@@ -71,6 +71,27 @@
     </div>
   </section>
 
+  <!-- ============ 채널 바로가기 (블로그 · 페이스북) ============ -->
+  <section class="channel-band" aria-label="준투어 채널 바로가기">
+    <div class="container">
+      <div class="channel-band__inner" data-reveal>
+        <p class="channel-band__label"><b>준투어 소식은 여기서 가장 먼저 올려요.</b><br>편하게 눌러서 둘러보세요.</p>
+        <div class="channel-band__links">
+          <a class="channel-btn channel-btn--naver" href="https://blog.naver.com/s695374" target="_blank" rel="noopener" aria-label="네이버 블로그 '태국골프 내손안에' 바로가기 (새 창 열림)">
+            <span class="channel-btn__mark" aria-hidden="true">N</span>
+            <span class="channel-btn__text"><b>네이버 블로그</b><small>'태국골프 내손안에' 바로가기</small></span>
+            <span class="channel-btn__arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="channel-btn channel-btn--facebook" href="https://www.facebook.com/shin.sanghoon.14" target="_blank" rel="noopener" aria-label="페이스북 '신상훈' 바로가기 (새 창 열림)">
+            <span class="channel-btn__mark" aria-hidden="true">f</span>
+            <span class="channel-btn__text"><b>페이스북</b><small>'신상훈' 바로가기</small></span>
+            <span class="channel-btn__arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ 준투어 소개 ============ -->
   <section class="section about" id="about">
     <div class="container about__inner">
@@ -85,11 +106,18 @@
         <p>먼저 올려놓고 파는 게 아니라, 제가 먼저 다녀와서 코스 컨디션과 이동 시간, 숙소와 식사까지 다 겪어 본 뒤에 소개해요. 그렇게 쌓인 기록이 네이버 블로그 <strong>‘태국골프 내손안에’</strong>에 있고, 이 홈페이지의 골프장 이야기도 그 글과 사진을 그대로 담았어요.</p>
         <p>현지 담당자와 바로 연락이 닿아요. 현지와 바로 소통합니다.<br>날짜와 인원 알려주시면 가능 여부 확인해서 가장 빠르게 안내드릴게요.</p>
         <p class="about__sign">준투어 대표 <b>신상훈</b> 드림</p>
-        <a class="blog-badge" href="https://blog.naver.com/s695374" target="_blank" rel="noopener" aria-label="네이버 블로그 '태국골프 내손안에' 바로가기 (새 창 열림)">
-          <span class="blog-badge__mark" aria-hidden="true">N</span>
-          <span class="blog-badge__text">네이버 블로그 <b>'태국골프 내손안에'</b> 바로가기</span>
-          <span class="blog-badge__arrow" aria-hidden="true">↗</span>
-        </a>
+        <div class="about__channels">
+          <a class="blog-badge" href="https://blog.naver.com/s695374" target="_blank" rel="noopener" aria-label="네이버 블로그 '태국골프 내손안에' 바로가기 (새 창 열림)">
+            <span class="blog-badge__mark" aria-hidden="true">N</span>
+            <span class="blog-badge__text">네이버 블로그 <b>'태국골프 내손안에'</b> 바로가기</span>
+            <span class="blog-badge__arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="blog-badge blog-badge--fb" href="https://www.facebook.com/shin.sanghoon.14" target="_blank" rel="noopener" aria-label="페이스북 '신상훈' 바로가기 (새 창 열림)">
+            <span class="blog-badge__mark" aria-hidden="true">f</span>
+            <span class="blog-badge__text">페이스북 <b>'신상훈'</b> 바로가기</span>
+            <span class="blog-badge__arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
       </div>
     </div>
 
@@ -244,9 +272,10 @@
 <div class="modal" id="modal" aria-hidden="true"></div>
 <div class="modal" id="boardModal" aria-hidden="true"></div>
 
-<script src="js/data.js?v=20261203l"></script>
+<script src="js/data.js?v=20261213a"></script>
 <script src="js/app.js?v=20261203a"></script>
 <script src="js/vendor/supabase.js"></script>
 <script src="js/board.js?v=20261203j"></script>
+<script src="js/visits.js?v=20261213a"></script>
 </body>
 </html>
