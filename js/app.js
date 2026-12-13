@@ -59,13 +59,16 @@
     });
   }
 
+  /* 썸네일 규칙 — 사진 폴더의 thumbN.jpg. 없으면 원본으로 넘어갑니다(깨진 이미지 방지). */
+  const thumbOf = (src) => String(src).replace(/\/(\d+)\.(?:jpe?g|png|webp)$/i, '/thumb$1.jpg');
+
   /* ---------------- 골프장 카드 ---------------- */
   function cardHTML(c) {
-    const thumb = c.images[0].replace(/\/(\d+)\.jpg$/, '/thumb$1.jpg');
+    const thumb = thumbOf(c.images[0]);
     return '' +
       '<button class="course-card" type="button" data-course="' + c.id + '" aria-label="' + c.name + ' 자세히 보기">' +
         '<span class="course-card__media">' +
-          '<img src="' + thumb + '" alt="' + c.name + ' 전경" loading="lazy" decoding="async">' +
+          '<img src="' + thumb + '" alt="' + c.name + ' 전경" loading="lazy" decoding="async" data-orig="' + c.images[0] + '" onerror="this.onerror=null;this.src=this.dataset.orig">' +
           '<span class="course-card__region">' + c.regionLabel + '</span>' +
         '</span>' +
         '<span class="course-card__body">' +
@@ -131,7 +134,7 @@
           '<div class="jm__thumbs">' +
             c.images.map((src, i) =>
               '<button class="jm__thumb' + (i === 0 ? ' is-active' : '') + '" type="button" data-src="' + src + '" aria-label="사진 ' + (i + 1) + '">' +
-                '<img src="' + src.replace(/\/(\d+)\.jpg$/, '/thumb$1.jpg') + '" alt="" loading="lazy">' +
+                '<img src="' + thumbOf(src) + '" alt="" loading="lazy" data-orig="' + src + '" onerror="this.onerror=null;this.src=this.dataset.orig">' +
               '</button>').join('') +
           '</div>' +
           '<div class="jm__content">' +
