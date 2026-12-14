@@ -493,10 +493,15 @@
     return false;
   }
 
-  /* **텍스트** 로 직접 강조한 조각 → 초록 / 자동 감지 → 줄 전체 초록 */
+  /* **텍스트** 로 직접 강조한 조각 → 초록 / 자동 감지 → 줄 전체 초록
+     항공 출도착 줄은 앞 시간 숫자만 진하게 */
   function schHTML(text) {
     return String(text || '').split(/\r?\n/).map(function (line) {
       if (!line.trim()) return '';
+      var fm = /^(\s*)(\d{1,2}:\d{2})(\s+)([\s\S]*)$/.exec(line);
+      if (fm && FLIGHT_LINE.test(fm[4].trim())) {
+        return esc(fm[1]) + '<span class="d-flighttime">' + esc(fm[2]) + '</span>' + esc(fm[3]) + esc(fm[4]);
+      }
       if (/\*\*[^*]+\*\*/.test(line)) {
         var out = '', last = 0, m, re = /\*\*([^*]+)\*\*/g;
         while ((m = re.exec(line))) {
