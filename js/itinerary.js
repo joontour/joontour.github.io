@@ -704,7 +704,7 @@
     return '<tr>' +
       '<td class="tbi__k">' + kind + '</td>' +
       (date ? '<td class="tbi__d">' + date + '</td>' : '') +
-      '<td class="tbi__r">' + fltSpan(legName, 'route', esc(leg.route || ''), 'flt-route', 'ICN-FUK') + '</td>' +
+      '<td class="tbi__r">' + fltSpan(legName, 'route', esc(leg.route || ''), 'flt-route', legName === 'out' ? 'FUK-ICN' : 'ICN-FUK') + '</td>' +
       '<td class="tbi__a">' + fltSpan(legName, 'airline', esc((leg.airline || '').trim()), '', '항공사') +
         fltSpan(legName, 'no', no ? esc(no) : '', 'flt-no', '＋편명') + '</td>' +
       '<td class="tbi__t">' + time + '</td>' +
@@ -1270,8 +1270,10 @@
     var vw = window.innerWidth, vh = window.innerHeight;
     var left = Math.max(8, Math.min(r.left, vw - w - 8));
     var top = r.bottom + 8;
-    if (top + h > vh - 8) top = Math.max(8, r.top - h - 8);
-    if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+    if (top + h > vh - 8) top = r.top - h - 8;            /* 아래가 좁으면 칸 위로 */
+    var minTop = (h + 70 < vh) ? 62 : 8;                  /* 위 붙박이 앱바는 가리지 않게 */
+    if (top < minTop) top = minTop;
+    if (top + h > vh - 8) top = Math.max(minTop, vh - h - 8);
     el.style.left = Math.round(left) + 'px';
     el.style.top = Math.round(top) + 'px';
   }
@@ -1317,7 +1319,8 @@
     if (!box) return;
     var rows = groupRows();
     if (!rows.length) return;
-    var cur = rows.filter(function (r) { return r.from === i; })[0] || rows[0];
+    var cur = rows.filter(function (r) { return r.from === i; })[0] ||
+      rows.filter(function (r) { return i >= r.from && i <= r.to; })[0] || rows[0];
     var s = parseDate(state.start);
     var last = state.days.length - 1;
     var opts = rows.map(function (r) {
