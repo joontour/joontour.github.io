@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261214p">
+<link rel="stylesheet" href="css/itinerary.css?v=20261214q">
 </head>
 <body class="it-body">
 
@@ -182,6 +182,9 @@
           <label class="f f--xs" id="fInAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
             <input id="fInAirlineCustom" type="text" autocomplete="off">
           </label>
+          <label class="f f--xs"><span>편명 (선택 — 비우면 표시 안 함)</span>
+            <input id="fInNo" type="text" maxlength="10" placeholder="7C2203" autocomplete="off" spellcheck="false">
+          </label>
           <div class="f2">
             <label class="f f--xs"><span>출발 (4자리)</span><input id="fInDep" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="1930" autocomplete="off"></label>
             <label class="f f--xs"><span>도착 (4자리)</span><input id="fInArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="2330" autocomplete="off"></label>
@@ -197,6 +200,9 @@
           </div>
           <label class="f f--xs" id="fOutAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
             <input id="fOutAirlineCustom" type="text" autocomplete="off">
+          </label>
+          <label class="f f--xs"><span>편명 (선택 — 비우면 표시 안 함)</span>
+            <input id="fOutNo" type="text" maxlength="10" placeholder="7C2204" autocomplete="off" spellcheck="false">
           </label>
           <div class="f2">
             <label class="f f--xs"><span>출발 (4자리)</span><input id="fOutDep" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0100" autocomplete="off"></label>
@@ -264,6 +270,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261214p"></script>
+<script src="js/itinerary.js?v=20261214q"></script>
 </body>
 </html>

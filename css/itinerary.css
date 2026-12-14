@@ -209,6 +209,7 @@ h1,h2,p{margin:0}
 .tbi .tbi__d{padding-right:13px;white-space:nowrap;color:#3f4d5c;font-weight:500}
 .tbi .tbi__r{padding-right:13px;white-space:nowrap}
 .tbi .tbi__a{padding-right:15px;white-space:nowrap}
+.tbi .tbi__a b{margin-left:5px;font-weight:600;font-size:12.5px;color:#33465c;letter-spacing:.02em}
 .tbi .tbi__t{text-align:left;white-space:nowrap;color:#16233a;font-weight:500}
 .tbi .tbi__t em{font-style:normal;color:#b9621a;font-size:11px;font-weight:600;margin-left:3px}
 

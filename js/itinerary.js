@@ -32,8 +32,8 @@
       nights: 5,
       redeye: true,
       noFlight: false,
-      fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '19:30', arr: '23:30', next: false },
-      fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '01:00', arr: '08:25', next: false },
+      fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '19:30', arr: '23:30', no: '', next: false },
+      fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '01:00', arr: '08:25', no: '', next: false },
       includes: [
         '· 제주항공 왕복 항공권 · 수하물 1인 15KG',
         '· 여행자보험',
@@ -115,8 +115,8 @@
       nights: 10,
       redeye: true,
       noFlight: true,
-      fltIn: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
-      fltOut: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
+      fltIn: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
+      fltOut: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
       includes: [
         '· 여행자보험',
         '· 케이프라차 호텔 2인1실 (4성급 수준)',
@@ -201,8 +201,8 @@
     return {
       title: '', notice: '', recipient: '', sender: '준투어 신상훈', pax: 2, teamName: '', price: '',
       start: iso(addDays(today, 21)), nights: 4, redeye: true, noFlight: false,
-      fltIn: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
-      fltOut: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
+      fltIn: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
+      fltOut: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
       includes: '', excludes: '', booking: '', features: '', meeting: '', hotel: '', footnote: '',
       days: [blankDay(), blankDay(), blankDay(), blankDay(), blankDay()]
     };
@@ -318,10 +318,19 @@
     return String(line == null ? '' : line).replace(/^\s*\d{1,2}:\d{2}\s*/, '');
   }
 
-  function legTimeLine(line, t) {
-    var bare = stripLeadTime(line).replace(/^\s+/, '');
+  /* 줄 끝의 편명「(7C2203)」을 때어낸다 — 괄호 안에 숫자가 있고 짧은 것만 */
+  function stripLeadNo(line) {
+    return String(line == null ? '' : line).replace(/\s*\(([^()]{1,12})\)\s*$/, function (all, inner) {
+      return (/(?=.*\d)[A-Za-z0-9\- ]+/.test(inner)) ? '' : all;
+    });
+  }
+
+  function legTimeLine(line, t, no) {
+    var bare = stripLeadNo(stripLeadTime(line)).replace(/^\s+/, '');
     var tm = fmtTime(t);
-    return tm ? tm + ' ' + bare : bare;
+    var n = String(no || '').trim();
+    var out = tm ? tm + ' ' + bare : bare;
+    return (out && n) ? out + ' (' + n + ')' : out;
   }
 
   /* 항공 시간을 1일차(IN)·마지막 날(OUT)의 출발/도착 줄에 그대로 맞춘다.
@@ -337,12 +346,12 @@
       var lines = String(day.schedule || '').split('\n');
       var seen = {}, dirty = false;
       for (var k = 0; k < lines.length; k++) {
-        var m = FLIGHT_LINE.exec(stripLeadTime(lines[k]).trim());
+        var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(lines[k])).trim());
         if (!m) continue;
         var kind = m[2];
         if (seen[kind]) continue;
         seen[kind] = true;
-        var next = legTimeLine(lines[k], kind === '출발' ? leg.dep : leg.arr);
+        var next = legTimeLine(lines[k], kind === '출발' ? leg.dep : leg.arr, leg.no);
         if (next !== lines[k]) { lines[k] = next; dirty = true; }
       }
       if (dirty) { day.schedule = lines.join('\n'); touched.push(i); }
@@ -414,6 +423,7 @@
     if (!leg) return '';
     if (!leg.dep && !leg.arr && !leg.route) return '';
     var had = (leg.airline || '').trim();
+    var no = String(leg.no || '').trim();
     var date = flightDate(kind);
     var time = '';
     if (leg.dep || leg.arr) {
@@ -424,7 +434,7 @@
       '<td class="tbi__k">' + kind + '</td>' +
       (date ? '<td class="tbi__d">' + date + '</td>' : '') +
       '<td class="tbi__r">' + esc(leg.route || '') + '</td>' +
-      '<td class="tbi__a">' + esc(had) + '</td>' +
+      '<td class="tbi__a">' + esc(had) + (no ? '<b>' + esc(no) + '</b>' : '') + '</td>' +
       (time ? '<td class="tbi__t">' + time + '</td>' : '<td></td>') +
       '</tr>';
   }
@@ -523,7 +533,7 @@
     return String(text || '').split(/\r?\n/).map(function (line) {
       if (!line.trim()) return '';
       var fm = /^(\s*)(\d{1,2}:\d{2})(\s+)([\s\S]*)$/.exec(line);
-      if (fm && FLIGHT_LINE.test(fm[4].trim())) {
+      if (fm && FLIGHT_LINE.test(stripLeadNo(fm[4]).trim())) {
         return esc(fm[1]) + '<span class="d-flighttime">' + esc(fm[2]) + '</span>' + esc(fm[3]) + esc(fm[4]);
       }
       if (/\*\*[^*]+\*\*/.test(line)) {
@@ -893,10 +903,12 @@
     $('fInRoute').value = state.fltIn.route || '';
     $('fInDep').value = state.fltIn.dep || '';
     $('fInArr').value = state.fltIn.arr || '';
+    $('fInNo').value = state.fltIn.no || '';
     $('fInNext').checked = !!state.fltIn.next;
     $('fOutRoute').value = state.fltOut.route || '';
     $('fOutDep').value = state.fltOut.dep || '';
     $('fOutArr').value = state.fltOut.arr || '';
+    $('fOutNo').value = state.fltOut.no || '';
     $('fOutNext').checked = !!state.fltOut.next;
     $('fIncludes').value = state.includes || '';
     $('fExcludes').value = state.excludes || '';
@@ -1034,6 +1046,23 @@
       $(t[0]).addEventListener('change', function () {
         state[t[1]].next = this.checked;
         renderSheet(); save();
+      });
+    });
+
+    /* 편명 (선택) — 넣으면 항공스케줄·1일차/마지막 날 출발·도착 줄에 함께 붙는다 */
+    [['fInNo', 'fltIn'], ['fOutNo', 'fltOut']].forEach(function (t) {
+      var el = $(t[0]);
+      if (!el) return;
+      el.addEventListener('input', function () {
+        state[t[1]].no = this.value.trim();
+        applyFlightTimes();
+        scheduleRender();
+      });
+      el.addEventListener('change', function () {
+        state[t[1]].no = this.value.trim();
+        applyFlightTimes();
+        renderSheet();
+        save();
       });
     });
   }
@@ -1213,8 +1242,13 @@
   /* 예전에 저장된 일정표(localStorage·DB)에 빠진 칸을 기본값으로 맞춤 */
   function normalizeState(s) {
     if (!s || !Array.isArray(s.days) || !s.start) return null;
-    if (!s.fltIn) s.fltIn = { airline: '', route: '', dep: '', arr: '', next: false };
-    if (!s.fltOut) s.fltOut = { airline: '', route: '', dep: '', arr: '', next: false };
+    if (!s.fltIn) s.fltIn = { airline: '', route: '', dep: '', arr: '', no: '', next: false };
+    if (!s.fltOut) s.fltOut = { airline: '', route: '', dep: '', arr: '', no: '', next: false };
+    if (typeof s.fltIn.no !== 'string') s.fltIn.no = '';
+    if (typeof s.fltOut.no !== 'string') s.fltOut.no = '';
+    /* 날짜가 읽을 수 없는 값이면(예전 오류) 오늘로 맞춰 둔다 — 화면이 조용히 다른 날짜로 가는 것을 막음 */
+    var st = looseDate(s.start);
+    s.start = st || iso(new Date());
     if (typeof s.sender !== 'string') s.sender = '준투어 신상훈';
     if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
     if (typeof s.redeye !== 'boolean') s.redeye = true;
@@ -1408,7 +1442,7 @@
       [['IN', state.fltIn], ['OUT', state.fltOut]].forEach(function (t) {
         var leg = t[1];
         if (!leg.dep && !leg.arr && !leg.route) return;
-        var line = '항공 : ' + t[0] + ' ' + flightDate(t[0]) + ' ' + (leg.route || '') + ' ' + (leg.airline || '') + ' ';
+        var line = '항공 : ' + t[0] + ' ' + flightDate(t[0]) + ' ' + (leg.route || '') + ' ' + (leg.airline || '') + (leg.no ? ' ' + leg.no : '') + ' ';
         if (leg.dep || leg.arr) {
           line += fmtTime(leg.dep) + ' → ' + fmtTime(leg.arr) + (leg.next ? ' (+1일)' : '');
         }
