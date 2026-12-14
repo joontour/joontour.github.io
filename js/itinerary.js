@@ -1,0 +1,933 @@
+/* ===================================================================
+   준투어 일정표 제작기 — itinerary.js
+   · 템플릿(다이너스티 / 시라차) 불러오기
+   · 출발일·박수 → 기간 / 일자별 날짜·요일 자동 계산
+   · 1930 → 19:30 시간 자동 포맷
+   · html2canvas → 클립보드 이미지 복사 / JPG·PNG 저장 / 텍스트 복사
+   =================================================================== */
+(function () {
+  'use strict';
+
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  var LS_KEY = 'joontour.itinerary.v1';
+  var CUSTOM = '기타(직접입력)';
+  var AIRLINES = [
+    '제주항공', '진에어', '티웨이항공', '에어서울', '에어부산', '이스타항공',
+    '대한항공', '아시아나항공', '타이항공', '타이에어아시아', '에어프레미아', CUSTOM
+  ];
+
+  /* ----------------------------------------------------------------
+     템플릿
+     ---------------------------------------------------------------- */
+  var PRESETS = {
+    dynasty: {
+      title: '태국 다이너스티 골프리조트',
+      notice: '※ 12월 7일 실시간 항공요금으로 바로 발권 기준입니다. 항공요금은 변경될 수 있습니다.',
+      recipient: '김○○ 고객님',
+      pax: 2,
+      teamName: '김○○ 고객님',
+      price: '1인 163만원 / 현금 기준',
+      start: '2027-01-10',
+      nights: 5,
+      noFlight: false,
+      fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '19:30', arr: '23:30', next: false },
+      fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '01:00', arr: '08:25', next: false },
+      includes: [
+        '· 제주항공 왕복 항공권 · 수하물 1인 15KG',
+        '· 여행자보험',
+        '· 실버우즈리조트 2인1실',
+        '· 주중 36홀, 주말 및 현지공휴일 18홀 그린피',
+        '· 하루 아침·점심·저녁 식사',
+        '· 레이트 체크아웃 18시까지'
+      ].join('\n'),
+      excludes: [
+        '· 미센딩&교통비 1인 $100 (2인 이동 시, 4인 이상 기준 1인 $50)',
+        '· 1인 18홀 캐디피 400바트 · 카트 700바트 · 캐디팁 300바트~'
+      ].join('\n'),
+      booking: '',
+      features: [
+        '· 레이트 체크아웃 18:00 까지 포함',
+        '· NCRCC 외부라운드 무료 / 4인 이상 현지 날짜 조율',
+        '· 리조트 지하 1층 태국 전통맛사지 1인 90분 700바트 (팁 100바트 별도)',
+        '· 리조트 1층 야외수영장 이용 가능'
+      ].join('\n'),
+      meeting: [
+        '방콕 공항 B출구 나와 외부 4번 문 앞 환영객 장소에서 [고객님 성함] 피켓을 찾으세요.',
+        '공항 미팅은 공항직원(태국인)이 하며, 호텔에서 한국인 직원이 안내합니다.'
+      ].join('\n'),
+      hotel: 'Silver Woods Resort · 888 Phai Hu Chang, Bang Len District, Nakhon Pathom 73130 태국',
+      footnote: '',
+      days: [
+        {
+          region: '인천 / 방콕', time: '', group: false,
+          schedule: ['인천 출발', '방콕 도착',
+            '기사 미팅 후 호텔로 이동 (약 80분 소요)',
+            '리조트 체크인 후 휴식', 'RESORT : SILVERWOODS RESORT'].join('\n'),
+          meals: '석: 기내식'
+        },
+        {
+          region: '방콕', time: '', group: false,
+          schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
+            '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
+            '석식 후 휴식, 자유시간'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트 한식', '석: 리조트 한식'].join('\n')
+        },
+        {
+          region: '방콕', time: '', group: true,
+          schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
+            '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
+            '* NCRCC 외부라운드 무료 — 현지 조율, 3박 이내 일정 중 1회',
+            '석식 후 휴식, 자유시간'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트 한식', '석: 리조트 한식'].join('\n')
+        },
+        { region: '방콕', time: '', group: true, schedule: '', meals: '' },
+        { region: '방콕', time: '', group: true, schedule: '', meals: '' },
+        {
+          region: '방콕', time: '', group: false,
+          schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
+            '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
+            '레이트 체크아웃 18:00 / 석식 후 공항 이동'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트 한식', '석: 리조트 한식'].join('\n')
+        },
+        {
+          region: '방콕 / 인천', time: '', group: false,
+          schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
+        }
+      ]
+    },
+
+    sirarcha: {
+      title: '시라차 골프 / 매일 다른 골프장 / 한국인직원',
+      notice: '※ 12월 12일 드리는 견적이며, 항공권은 고객님 직접 구입입니다.',
+      recipient: '심○○ 고객님',
+      pax: 2,
+      teamName: '심○○ 고객님',
+      price: '1인 150만원 / 현금기준',
+      start: '2027-01-22',
+      nights: 10,
+      noFlight: true,
+      fltIn: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
+      fltOut: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
+      includes: [
+        '· 여행자보험',
+        '· 케이프라차 호텔 2인1실 (4성급 수준)',
+        '· 하루 18~27홀 그린피',
+        '  - 주중 방프라·로얄레이크사이드 18홀 + 맛사지',
+        '  - 그린우드·프레젠트벨리·파타비아·트레저힐·까오끼오(주중) 27홀',
+        '· 식사 — 조(호텔식), 클럽하우스 중식'
+      ].join('\n'),
+      excludes: [
+        '· 석식',
+        '· 미팅센딩비용 — [왕복] 공항-호텔 이동교통비 $100 / 1인 (2인 이동 기준)',
+        '· 1인 18홀 전동카트 600바트 (트레져힐·그린우드 700바트, 까오끼오 800바트, 로얄레이크사이드 850바트)',
+        '· 1인 18홀 캐디피 400바트 (로얄레이크사이드 500바트), 캐디팁 400바트~ / 1인 18홀'
+      ].join('\n'),
+      booking: [
+        '· 여권사본 + 항공스케줄 알려주세요.',
+        '· 예약금 1인 10만원 입금 부탁드립니다.',
+        '· 잔금은 여행 출발 15일 전까지 입금해 주셔야 합니다.',
+        '· 국민은행 279802-04-072058 신상훈',
+        '· 농협 031-215-18722-08 ㈜준투어'
+      ].join('\n'),
+      features: '',
+      meeting: '',
+      hotel: '',
+      footnote: '※ 골프장 이동거리는 20~50분 정도 소요됩니다.',
+      days: [
+        {
+          region: '인천 / 방콕', time: '', group: false,
+          schedule: ['인천 출발 — 인천공항 개별 수속입니다.',
+            '방콕 도착 / 시라차 이동 (이동거리 약 1시간 20분)',
+            '호텔 도착 후 휴식 | 호텔 : 시라차 케이프라차'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '시라차', time: '전 일', group: true,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '주중 로얄레이크사이드 or 방프라 18홀 or 까오끼오 27홀',
+            '그린우드 · 트레져힐 · 파타비아 · 프레젠트벨리 CC 27홀',
+            '석식 자유시간 | 호텔 : 시라차 케이프라차'].join('\n'),
+          meals: '조: 호텔식\n중: 클럽하우스'
+        },
+        { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
+        {
+          region: '시라차 / 방콕', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 체크아웃',
+            '주중 로얄레이크사이드 or 방프라 18홀 or 까오끼오 27홀',
+            '그린우드 · 트레져힐 · 파타비아 · 프레젠트벨리 CC 27홀',
+            '석식 후 공항으로 이동'].join('\n'),
+          meals: '조: 호텔식\n중: 클럽하우스'
+        },
+        {
+          region: '방콕 / 인천', time: '', group: false,
+          schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
+        }
+      ]
+    }
+  };
+
+  /* ----------------------------------------------------------------
+     상태
+     ---------------------------------------------------------------- */
+  var state = null;
+  var openSet = {};
+  var renderTimer = null;
+  var saveTimer = null;
+  var busy = false;
+
+  function $(id) { return document.getElementById(id); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function blankDay() { return { region: '', time: '', group: false, schedule: '', meals: '' }; }
+
+  function blankState() {
+    var today = new Date();
+    return {
+      title: '', notice: '', recipient: '', pax: 2, teamName: '', price: '',
+      start: iso(addDays(today, 21)), nights: 4, noFlight: false,
+      fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '', arr: '', next: false },
+      fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '', arr: '', next: false },
+      includes: '', excludes: '', booking: '', features: '', meeting: '', hotel: '', footnote: '',
+      days: [blankDay(), blankDay(), blankDay(), blankDay(), blankDay()]
+    };
+  }
+
+  /* ----------------------------------------------------------------
+     날짜 유틸
+     ---------------------------------------------------------------- */
+  function parseDate(v) {
+    if (!v) return new Date();
+    var p = String(v).split('-');
+    return new Date(+p[0], (+p[1]) - 1, +p[2]);
+  }
+  function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+  function iso(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(d) { return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()); }
+  function md(d) { return (d.getMonth() + 1) + '/' + d.getDate(); }
+  function mdw(d) { return md(d) + '(' + WD[d.getDay()] + ')'; }
+  function diffDays(a, b) {
+    var ms = new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate());
+    return Math.round(ms / 86400000);
+  }
+  function endDate() { return addDays(parseDate(state.start), state.nights); }
+  function periodText() { return state.nights + '박 ' + (state.nights + 1) + '일'; }
+  function rangeText() {
+    var a = parseDate(state.start), b = endDate();
+    var left = ymd(a) + '(' + WD[a.getDay()] + ')';
+    var right = (a.getFullYear() === b.getFullYear() ? md(b) : ymd(b)) + '(' + WD[b.getDay()] + ')';
+    return left + ' ~ ' + right;
+  }
+
+  /* ----------------------------------------------------------------
+     HTML 유틸
+     ---------------------------------------------------------------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function br(s) { return esc(s).replace(/\r?\n/g, '<br>'); }
+  function fmtTime(v) {
+    var t = String(v || '').trim();
+    if (!t) return '';
+    var d = t.replace(/\D/g, '');
+    if (t.indexOf(':') > -1) return t;
+    if (d.length === 4) return d.slice(0, 2) + ':' + d.slice(2);
+    if (d.length === 3) return '0' + d.charAt(0) + ':' + d.slice(1);
+    return t;
+  }
+
+  /* ----------------------------------------------------------------
+     일자 묶음 계산
+     ---------------------------------------------------------------- */
+  function groupRows() {
+    var rows = [], i = 0, n = state.days.length;
+    while (i < n) {
+      var d = state.days[i] || blankDay();
+      if (d.group) {
+        var j = i;
+        while (j + 1 < n && state.days[j + 1] && state.days[j + 1].group) j++;
+        rows.push({ from: i, to: j, data: d, merged: j > i });
+        i = j + 1;
+      } else {
+        rows.push({ from: i, to: i, data: d, merged: false });
+        i++;
+      }
+    }
+    return rows;
+  }
+
+  function dayLabel(r) {
+    var a = r.from + 1, b = r.to + 1;
+    return a === b ? a + '일차' : a + '~' + b + '일차';
+  }
+  function dayDateLabel(r) {
+    var s = parseDate(state.start);
+    var a = addDays(s, r.from), b = addDays(s, r.to);
+    return a.getTime() === b.getTime() ? mdw(a) : mdw(a) + '~' + mdw(b);
+  }
+
+  /* ----------------------------------------------------------------
+     일정표(문서) 렌더
+     ---------------------------------------------------------------- */
+  function flightRowHTML(kind, leg) {
+    if (!leg) return '';
+    if (!leg.dep && !leg.arr && !leg.route) return '';
+    var had = (leg.airline || '').trim();
+    var time = '';
+    if (leg.dep || leg.arr) {
+      time = '<span class="tbi__t">' + esc(fmtTime(leg.dep) || '-') + ' → ' + esc(fmtTime(leg.arr) || '-') +
+        (leg.next ? '<em>(+1일)</em>' : '') + '</span>';
+    }
+    return '<tr>' +
+      '<td class="tbi__k">' + kind + '</td>' +
+      '<td class="tbi__r">' + esc(leg.route || '') + '</td>' +
+      '<td class="tbi__a">' + esc(had) + '</td>' +
+      (time ? '<td>' + time + '</td>' : '<td></td>') +
+      '</tr>';
+  }
+
+  function flightBlockHTML() {
+    if (state.noFlight) return '';
+    var a = flightRowHTML('IN', state.fltIn);
+    var b = flightRowHTML('OUT', state.fltOut);
+    if (!a && !b) return '';
+    return '<table class="tbi"><tbody>' + a + b + '</tbody></table>';
+  }
+
+  function summaryHTML() {
+    var rows = [];
+    if ((state.recipient || '').trim()) rows.push(['수 신', esc(state.recipient)]);
+    var team = (state.teamName || state.recipient || '').trim();
+    var pax = parseInt(state.pax, 10);
+    if (team) {
+      rows.push(['팀 명', esc(team) + (pax > 0 ? ' <span class="dim">/ ' + pax + '명</span>' : '')]);
+    }
+    rows.push(['일 정', '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>']);
+    if ((state.price || '').trim()) rows.push(['여행요금', esc(state.price)]);
+    var fl = flightBlockHTML();
+    if (fl) rows.push(['항공스케줄', fl]);
+    if (!rows.length) return '';
+    var html = '<table class="tb tb--sum"><colgroup><col style="width:74px"><col></colgroup><tbody>';
+    rows.forEach(function (r) {
+      html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+
+  function infoHTML() {
+    var rows = [];
+    if ((state.includes || '').trim()) rows.push(['포함사항', state.includes]);
+    if ((state.excludes || '').trim()) rows.push(['불포함\n현지지불', state.excludes]);
+    if ((state.booking || '').trim()) rows.push(['예약안내', state.booking]);
+    if (!rows.length) return '';
+    var html = '<table class="tb tb--info"><colgroup><col style="width:80px"><col></colgroup><tbody>';
+    rows.forEach(function (r) {
+      html += '<tr><th>' + br(r[0]) + '</th><td>' + br(r[1]) + '</td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+
+  function extraHTML() {
+    var rows = [];
+    if ((state.features || '').trim()) rows.push(['특 징', br(state.features)]);
+    if ((state.meeting || '').trim()) rows.push(['공항 미팅', br(state.meeting)]);
+    if ((state.hotel || '').trim()) rows.push(['호텔 주소', br(state.hotel)]);
+    if (!rows.length) return '';
+    var html = '<table class="tb tb--info"><colgroup><col style="width:80px"><col></colgroup><tbody>';
+    rows.forEach(function (r) {
+      html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+
+  function dayTableHTML() {
+    var rows = groupRows();
+    if (!rows.length) return '';
+    var showTime = rows.some(function (r) { return (r.data.time || '').trim(); });
+    var showMeal = rows.some(function (r) { return (r.data.meals || '').trim(); });
+
+    var cols = '<col style="width:88px"><col style="width:72px">' +
+      (showTime ? '<col style="width:48px">' : '') +
+      '<col>' + (showMeal ? '<col style="width:86px">' : '');
+
+    var head = '<tr><th>일 자</th><th>지 역</th>' + (showTime ? '<th>시 간</th>' : '') +
+      '<th>여 행 일 정</th>' + (showMeal ? '<th>식 사</th>' : '') + '</tr>';
+
+    var body = rows.map(function (r) {
+      var d = r.data || blankDay();
+      var region = String(d.region || '').split('/').map(function (t) { return esc(t.trim()); }).filter(Boolean).join('<br>');
+      var html = '<tr>' +
+        '<td class="d-day"><b>' + dayLabel(r) + '</b><span>' + dayDateLabel(r) + '</span></td>' +
+        '<td class="d-reg">' + region + '</td>' +
+        (showTime ? '<td class="d-time">' + esc(d.time || '') + '</td>' : '') +
+        '<td class="d-sch">' + br(d.schedule || '') + '</td>' +
+        (showMeal ? '<td class="d-meal">' + br(d.meals || '') + '</td>' : '') +
+        '</tr>';
+      return html;
+    }).join('');
+
+    return '<div class="sheet__sechead">일 정 표</div>' +
+      '<table class="tb tb--day"><colgroup>' + cols + '</colgroup>' +
+      '<thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+  }
+
+  function sheetHTML() {
+    var h = '<img class="sheet__lh" src="assets/img/letterhead-navy.png" alt="JOON TOUR">';
+    h += '<div class="sheet__pad">';
+    if ((state.title || '').trim()) h += '<h1 class="sheet__title"><i>▶</i>' + esc(state.title) + '</h1>';
+    if ((state.notice || '').trim()) h += '<p class="sheet__notice">' + esc(state.notice) + '</p>';
+    h += summaryHTML();
+    h += infoHTML();
+    h += extraHTML();
+    h += dayTableHTML();
+    if ((state.footnote || '').trim()) h += '<p class="sheet__foot">' + br(state.footnote) + '</p>';
+    h += '</div>';
+    return h;
+  }
+
+  function renderSheet() {
+    $('sheet').innerHTML = sheetHTML();
+    $('oPeriod').textContent = periodText();
+    $('autosave').textContent = '작업 내용은 이 브라우저에 자동 저장됩니다.';
+  }
+
+  function scheduleRender() {
+    if (renderTimer) cancelAnimationFrame(renderTimer);
+    renderTimer = requestAnimationFrame(function () { renderTimer = null; renderSheet(); });
+    scheduleSave();
+  }
+
+  /* ----------------------------------------------------------------
+     입력 패널
+     ---------------------------------------------------------------- */
+  var TEXT_FIELDS = {
+    fTitle: 'title', fNotice: 'notice', fRecipient: 'recipient', fPax: 'pax',
+    fTeamName: 'teamName', fPrice: 'price', fIncludes: 'includes', fExcludes: 'excludes',
+    fBooking: 'booking', fFeatures: 'features', fMeeting: 'meeting', fHotel: 'hotel', fFoot: 'footnote'
+  };
+
+  function fillAirlineSelect(sel) {
+    sel.innerHTML = AIRLINES.map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('');
+  }
+
+  function syncAirlineUI() {
+    [['fInAirline', 'fInAirlineCustomWrap', 'fInAirlineCustom', state.fltIn],
+     ['fOutAirline', 'fOutAirlineCustomWrap', 'fOutAirlineCustom', state.fltOut]].forEach(function (t) {
+      var isCustom = AIRLINES.indexOf(t[3].airline) === -1;
+      t[0] && ($(t[0]).value = isCustom ? CUSTOM : t[3].airline);
+      $(t[1]).hidden = !isCustom;
+      $(t[2]).value = isCustom ? (t[3].airline || '') : '';
+    });
+  }
+
+  function fillForm() {
+    $('fTitle').value = state.title || '';
+    $('fNotice').value = state.notice || '';
+    $('fRecipient').value = state.recipient || '';
+    $('fPax').value = state.pax || '';
+    $('fTeamName').value = state.teamName || '';
+    $('fPrice').value = state.price || '';
+    $('fStart').value = state.start || '';
+    $('fEnd').value = iso(endDate());
+    $('fNights').value = state.nights;
+    $('fNoFlight').checked = !!state.noFlight;
+    $('fInRoute').value = state.fltIn.route || '';
+    $('fInDep').value = state.fltIn.dep || '';
+    $('fInArr').value = state.fltIn.arr || '';
+    $('fInNext').checked = !!state.fltIn.next;
+    $('fOutRoute').value = state.fltOut.route || '';
+    $('fOutDep').value = state.fltOut.dep || '';
+    $('fOutArr').value = state.fltOut.arr || '';
+    $('fOutNext').checked = !!state.fltOut.next;
+    $('fIncludes').value = state.includes || '';
+    $('fExcludes').value = state.excludes || '';
+    $('fBooking').value = state.booking || '';
+    $('fFeatures').value = state.features || '';
+    $('fMeeting').value = state.meeting || '';
+    $('fHotel').value = state.hotel || '';
+    $('fFoot').value = state.footnote || '';
+    syncAirlineUI();
+    renderDayList();
+  }
+
+  function snippetOf(d) {
+    var t = (d.schedule || '').split('\n')[0] || (d.region || '');
+    return t;
+  }
+
+  function renderDayList() {
+    var start = parseDate(state.start);
+    var html = state.days.map(function (d, i) {
+      var dt = addDays(start, i);
+      var open = openSet[i] ? ' open' : '';
+      return '<details class="day" data-i="' + i + '"' + open + '>' +
+        '<summary><span class="day__n">' + (i + 1) + '일차</span>' +
+        '<span class="day__d">' + mdw(dt) + '</span>' +
+        (d.group ? '<span class="day__flag">묶음</span>' : '') +
+        '<span class="day__snip">' + esc(snippetOf(d)) + '</span></summary>' +
+        '<div class="day__body">' +
+        '<div class="f2">' +
+        '<label class="f f--xs"><span>지역</span><input type="text" data-k="region" data-i="' + i + '" value="' + esc(d.region || '') + '" placeholder="방콕" autocomplete="off"></label>' +
+        '<label class="f f--xs"><span>시간</span><input type="text" data-k="time" data-i="' + i + '" value="' + esc(d.time || '') + '" placeholder="전 일" autocomplete="off"></label>' +
+        '</div>' +
+        '<label class="f f--xs"><span>일정</span><textarea data-k="schedule" data-i="' + i + '" rows="4">' + esc(d.schedule || '') + '</textarea></label>' +
+        '<label class="f f--xs"><span>식사</span><textarea data-k="meals" data-i="' + i + '" rows="2" placeholder="조: 리조트&#10;중: 리조트 한식">' + esc(d.meals || '') + '</textarea></label>' +
+        '<label class="chk chk--sm"><input type="checkbox" data-k="group" data-i="' + i + '"' + (d.group ? ' checked' : '') + '> 체류일 묶기 (앞 날과 한 줄로 합침)</label>' +
+        '</div></details>';
+    }).join('');
+    $('dayList').innerHTML = html;
+  }
+
+  function fitDays() {
+    var need = state.nights + 1;
+    while (state.days.length < need) state.days.push(blankDay());
+    if (state.days.length > need) state.days.length = need;
+  }
+
+  function renderAll() {
+    fitDays();
+    fillForm();
+    renderSheet();
+  }
+
+  /* ----------------------------------------------------------------
+     이벤트
+     ---------------------------------------------------------------- */
+  function bindText() {
+    Object.keys(TEXT_FIELDS).forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.addEventListener('input', function () {
+        var key = TEXT_FIELDS[id];
+        state[key] = (id === 'fPax') ? el.value.replace(/\D/g, '') : el.value;
+        scheduleRender();
+      });
+    });
+
+    $('fStart').addEventListener('change', function () {
+      if (!this.value) return;
+      state.start = this.value;
+      fillForm();
+      fitDays();
+      renderDayList();
+      renderSheet();
+      save();
+    });
+
+    $('fEnd').addEventListener('change', function () {
+      if (!this.value) return;
+      var n = diffDays(parseDate(state.start), parseDate(this.value));
+      if (n < 1) { n = 1; }
+      state.nights = Math.min(n, 40);
+      this.value = iso(endDate());
+      $('fNights').value = state.nights;
+      fitDays();
+      renderDayList();
+      renderSheet();
+      save();
+    });
+
+    $('fNights').addEventListener('input', function () {
+      var n = parseInt(this.value, 10);
+      if (!n || n < 1) return;
+      state.nights = Math.min(n, 40);
+      $('fEnd').value = iso(endDate());
+      fitDays();
+      renderDayList();
+      renderSheet();
+      save();
+    });
+
+    $('fNoFlight').addEventListener('change', function () {
+      state.noFlight = this.checked;
+      renderSheet(); save();
+    });
+
+    [['fInAirline', 'fInAirlineCustom', 'fltIn'], ['fOutAirline', 'fOutAirlineCustom', 'fltOut']].forEach(function (t) {
+      $(t[0]).addEventListener('change', function () {
+        state[t[2]].airline = this.value === CUSTOM ? '' : this.value;
+        syncAirlineUI();
+        renderSheet(); save();
+      });
+      $(t[1]).addEventListener('input', function () {
+        state[t[2]].airline = this.value;
+        renderSheet(); save();
+      });
+    });
+
+    [['fInRoute', 'fltIn', 'route'], ['fInDep', 'fltIn', 'dep'], ['fInArr', 'fltIn', 'arr'],
+     ['fOutRoute', 'fltOut', 'route'], ['fOutDep', 'fltOut', 'dep'], ['fOutArr', 'fltOut', 'arr']].forEach(function (t) {
+      $(t[0]).addEventListener('input', function () {
+        state[t[1]][t[2]] = this.value;
+        scheduleRender();
+      });
+    });
+
+    [['fInNext', 'fltIn'], ['fOutNext', 'fltOut']].forEach(function (t) {
+      $(t[0]).addEventListener('change', function () {
+        state[t[1]].next = this.checked;
+        renderSheet(); save();
+      });
+    });
+  }
+
+  function bindTimeInputs() {
+    Array.prototype.forEach.call(document.querySelectorAll('input.t'), function (el) {
+      el.addEventListener('input', function () {
+        var d = el.value.replace(/\D/g, '').slice(0, 4);
+        el.value = d.length === 4 ? d.slice(0, 2) + ':' + d.slice(2) : d;
+      });
+      el.addEventListener('blur', function () {
+        var d = el.value.replace(/\D/g, '');
+        if (d.length === 3) el.value = '0' + d.charAt(0) + ':' + d.slice(1);
+      });
+    });
+  }
+
+  function bindDays() {
+    var box = $('dayList');
+    box.addEventListener('input', function (e) {
+      var el = e.target, i = +el.getAttribute('data-i'), k = el.getAttribute('data-k');
+      if (isNaN(i) || !k || k === 'group') return;
+      state.days[i][k] = el.value;
+      var card = el.closest('.day');
+      if (card) {
+        var snip = card.querySelector('.day__snip');
+        if (snip) snip.textContent = snippetOf(state.days[i]);
+      }
+      scheduleRender();
+    });
+    box.addEventListener('change', function (e) {
+      var el = e.target, i = +el.getAttribute('data-i'), k = el.getAttribute('data-k');
+      if (k !== 'group') return;
+      state.days[i].group = el.checked;
+      renderDayList();
+      renderSheet(); save();
+    });
+    box.addEventListener('toggle', function (e) {
+      var card = e.target;
+      if (!card.classList || !card.classList.contains('day')) return;
+      var i = +card.getAttribute('data-i');
+      if (card.open) openSet[i] = true; else delete openSet[i];
+    }, true);
+  }
+
+  function bindPresets() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-preset');
+        state = (k === 'blank') ? blankState() : clone(PRESETS[k]);
+        openSet = { 0: true };
+        if (state.days.length) openSet[0] = true;
+        renderAll();
+        save();
+        toast('「' + (k === 'blank' ? '빈 일정표' : (k === 'dynasty' ? '다이너스티' : '시라차 4색')) + '」 템플릿을 불러왔습니다.');
+      });
+    });
+  }
+
+  /* ----------------------------------------------------------------
+     저장 / 복원
+     ---------------------------------------------------------------- */
+  function scheduleSave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 600);
+  }
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* 저장 불가 */ }
+    $('autosave').textContent = '저장됨 · ' + new Date().toTimeString().slice(0, 5);
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.days) || !s.start) return null;
+      if (!s.fltIn) s.fltIn = { airline: '', route: '', dep: '', arr: '', next: false };
+      if (!s.fltOut) s.fltOut = { airline: '', route: '', dep: '', arr: '', next: false };
+      if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
+      return s;
+    } catch (e) { return null; }
+  }
+
+  /* ----------------------------------------------------------------
+     토스트
+     ---------------------------------------------------------------- */
+  var toastTimer = null;
+  function toast(msg, kind) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.className = 'toast on' + (kind ? ' toast--' + kind : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = 'toast' + (kind ? ' toast--' + kind : ''); }, 5200);
+  }
+
+  /* ----------------------------------------------------------------
+     캡처
+     ---------------------------------------------------------------- */
+  function ensureLib() {
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    if (ensureLib.p) return ensureLib.p;
+    ensureLib.p = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = 'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js';
+      s.onload = function () { window.html2canvas ? res(window.html2canvas) : rej(new Error('lib')); };
+      s.onerror = function () { rej(new Error('lib')); };
+      document.head.appendChild(s);
+    });
+    return ensureLib.p;
+  }
+
+  function waitImages() {
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('#sheet img'));
+    return Promise.all(imgs.map(function (im) {
+      if (im.complete && im.naturalWidth) return Promise.resolve();
+      return new Promise(function (r) { im.onload = r; im.onerror = r; });
+    }));
+  }
+
+  function nextFrame() {
+    return new Promise(function (r) {
+      requestAnimationFrame(function () { requestAnimationFrame(r); });
+    });
+  }
+
+  function makeCanvas() {
+    return ensureLib().then(function () {
+      renderSheet();
+      var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(function () { }) : Promise.resolve();
+      return Promise.all([fontsReady, waitImages(), nextFrame()]);
+    }).then(function () {
+      var el = $('sheet');
+      document.documentElement.classList.add('capturing');
+      return nextFrame().then(function () {
+        return window.html2canvas(el, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false,
+          width: el.offsetWidth,
+          height: el.offsetHeight,
+          windowWidth: Math.max(document.documentElement.clientWidth, 900)
+        });
+      }).then(function (canvas) {
+        document.documentElement.classList.remove('capturing');
+        return canvas;
+      }, function (err) {
+        document.documentElement.classList.remove('capturing');
+        throw err;
+      });
+    });
+  }
+
+  function fileBase() {
+    var d = (state.start || '').replace(/-/g, '');
+    var who = (state.recipient || '').replace(/[\\/:*?"<>|\s]/g, '');
+    return '준투어 일정표 ' + d + (who ? ' ' + who : '');
+  }
+
+  function downloadCanvas(canvas, type) {
+    var url = (type === 'image/jpeg') ? canvas.toDataURL('image/jpeg', 0.95) : canvas.toDataURL('image/png');
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileBase() + (type === 'image/jpeg' ? '.jpg' : '.png');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function downloadBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function withBusy(fn) {
+    return function () {
+      if (busy) return;
+      busy = true;
+      var buttons = document.querySelectorAll('.act .btn');
+      Array.prototype.forEach.call(buttons, function (b) { b.disabled = true; });
+      var done = function () {
+        busy = false;
+        Array.prototype.forEach.call(buttons, function (b) { b.disabled = false; });
+      };
+      Promise.resolve().then(fn).then(done, function (err) {
+        done();
+        toast('이미지를 만드는 데 실패했습니다. 잠시 뒤 다시 눌러 주세요.', 'warn');
+      });
+    };
+  }
+
+  function copyImage() {
+    return makeCanvas().then(function (canvas) {
+      return new Promise(function (res, rej) {
+        canvas.toBlob(function (blob) {
+          if (!blob) return rej(new Error('blob'));
+          if (!navigator.clipboard || !window.ClipboardItem) {
+            downloadBlob(blob, fileBase() + '.png');
+            return res('fallback');
+          }
+          var item;
+          try { item = new ClipboardItem({ 'image/png': blob }); } catch (e) { item = null; }
+          if (!item) {
+            downloadBlob(blob, fileBase() + '.png');
+            return res('fallback');
+          }
+          navigator.clipboard.write([item]).then(function () { res('ok'); }, function () {
+            downloadBlob(blob, fileBase() + '.png');
+            res('fallback');
+          });
+        }, 'image/png');
+      });
+    }).then(function (result) {
+      if (result === 'ok') {
+        toast('이미지가 복사됐습니다. 카카오톡 대화창에서 Ctrl+V 하세요.', 'ok');
+      } else {
+        toast('이 브라우저는 이미지 복사를 막습니다. PNG로 내려받았으니 카톡에 사진첨부(또는 끌어다 놓기) 해 주세요.', 'warn');
+      }
+    });
+  }
+
+  function saveJpg() {
+    return makeCanvas().then(function (canvas) {
+      downloadCanvas(canvas, 'image/jpeg');
+      toast('JPG로 저장했습니다.', 'ok');
+    });
+  }
+  function savePng() {
+    return makeCanvas().then(function (canvas) {
+      downloadCanvas(canvas, 'image/png');
+      toast('PNG로 저장했습니다.', 'ok');
+    });
+  }
+
+  /* ----------------------------------------------------------------
+     카톡용 텍스트
+     ---------------------------------------------------------------- */
+  function buildText() {
+    var L = [];
+    if ((state.title || '').trim()) L.push('▶ ' + state.title.trim());
+    if ((state.notice || '').trim()) L.push(state.notice.trim());
+    L.push('');
+
+    if ((state.recipient || '').trim()) L.push('수신 : ' + state.recipient.trim());
+    var team = (state.teamName || state.recipient || '').trim();
+    var pax = parseInt(state.pax, 10);
+    if (team) L.push('팀명 : ' + team + (pax > 0 ? ' / ' + pax + '명' : ''));
+    L.push('일정 : ' + rangeText() + ' / ' + periodText());
+    if ((state.price || '').trim()) L.push('여행요금 : ' + state.price.trim());
+
+    if (!state.noFlight) {
+      [['IN', state.fltIn], ['OUT', state.fltOut]].forEach(function (t) {
+        var leg = t[1];
+        if (!leg.dep && !leg.arr && !leg.route) return;
+        var line = '항공 : ' + t[0] + ' ' + (leg.route || '') + ' ' + (leg.airline || '') + ' ';
+        if (leg.dep || leg.arr) {
+          line += fmtTime(leg.dep) + ' → ' + fmtTime(leg.arr) + (leg.next ? ' (+1일)' : '');
+        }
+        L.push(line.replace(/\s+$/, ''));
+      });
+    }
+
+    [['포함사항', state.includes], ['불포함 사항', state.excludes], ['예약 안내', state.booking],
+     ['특 징', state.features], ['공항 미팅', state.meeting], ['호텔 주소', state.hotel]].forEach(function (s) {
+      if (!(s[1] || '').trim()) return;
+      L.push('');
+      L.push('[' + s[0] + ']');
+      L.push(String(s[1]).trim());
+    });
+
+    var rows = groupRows();
+    if (rows.length) {
+      L.push('');
+      L.push('[일정]');
+      rows.forEach(function (r) {
+        var d = r.data || blankDay();
+        var head = dayLabel(r) + ' · ' + dayDateLabel(r);
+        if ((d.region || '').trim()) head += ' · ' + d.region.replace(/\s*\/\s*/g, ' / ');
+        if ((d.time || '').trim()) head += ' · ' + d.time;
+        L.push(head);
+        String(d.schedule || '').split('\n').forEach(function (ln) {
+          if (ln.trim()) L.push('  ' + ln.trim());
+        });
+        if ((d.meals || '').trim()) {
+          L.push('  식사 · ' + d.meals.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).join(' / '));
+        }
+      });
+    }
+
+    if ((state.footnote || '').trim()) { L.push(''); L.push(state.footnote.trim()); }
+    return L.join('\n').replace(/\n{3,}/g, '\n\n');
+  }
+
+  function copyText() {
+    var text = buildText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('일정표 텍스트를 복사했습니다. 카톡에 붙여넣기 하세요.', 'ok');
+      }, fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+    function fallbackCopy() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      toast(ok ? '일정표 텍스트를 복사했습니다.' : '복사가 막혔습니다. 브라우저 주소창이 https인지 확인해 주세요.', ok ? 'ok' : 'warn');
+    }
+  }
+
+  /* ----------------------------------------------------------------
+     시작
+     ---------------------------------------------------------------- */
+  function init() {
+    fillAirlineSelect($('fInAirline'));
+    fillAirlineSelect($('fOutAirline'));
+
+    var saved = load();
+    state = saved || clone(PRESETS.dynasty);
+    openSet = { 0: true };
+
+    bindText();
+    bindTimeInputs();
+    bindDays();
+    bindPresets();
+
+    $('btnCopyImage').addEventListener('click', withBusy(copyImage));
+    $('btnJpg').addEventListener('click', withBusy(saveJpg));
+    $('btnPng').addEventListener('click', withBusy(savePng));
+    $('btnCopyText').addEventListener('click', copyText);
+    $('btnPrint').addEventListener('click', function () { window.print(); });
+
+    renderAll();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

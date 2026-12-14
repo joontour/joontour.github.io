@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>준투어 일정표 제작기 — JOON TOUR</title>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1b4d3e">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=20261207">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/itinerary.css?v=20261214a">
+</head>
+<body class="it-body">
+
+<header class="ibar">
+  <div class="ibar__in">
+    <img class="ibar__mark" src="assets/img/favicon-192.png?v=20261207" alt="" width="26" height="26" aria-hidden="true">
+    <span class="ibar__t">일정표 제작기<small>JOON TOUR ITINERARY</small></span>
+    <span class="ibar__sp"></span>
+    <a class="ibar__b" href="admin.html" title="예약관리">📋 예약관리</a>
+    <a class="ibar__b" href="settlement.html" title="정산서">💰 정산서</a>
+    <a class="ibar__b" href="hq.html" title="비서실 HQ">🗂 비서실</a>
+  </div>
+</header>
+
+<main class="it-wrap">
+  <div class="it-grid">
+
+    <!-- ==================== 입력 ==================== -->
+    <div class="it-col">
+
+      <div class="act" role="group" aria-label="출력">
+        <button class="btn btn--kakao" id="btnCopyImage" type="button">📋 카톡 이미지 복사</button>
+        <button class="btn btn--go" id="btnJpg" type="button">JPG 저장</button>
+        <button class="btn" id="btnPng" type="button">PNG 저장</button>
+        <button class="btn" id="btnCopyText" type="button">텍스트 복사</button>
+        <button class="btn" id="btnPrint" type="button">인쇄 / PDF</button>
+      </div>
+      <p class="act__hint">「카톡 이미지 복사」를 누른 뒤 카카오톡 대화창에서 <b>Ctrl+V</b> — 사진이 그대로 전송됩니다. (휴대폰에서는 저장 후 사진첨부)</p>
+
+      <!-- 템플릿 -->
+      <section class="card">
+        <h2 class="card__h">템플릿 불러오기</h2>
+        <div class="presets">
+          <button class="preset" type="button" data-preset="dynasty">
+            <b>다이너스티</b><span>체류형 · 5박 7일</span>
+          </button>
+          <button class="preset" type="button" data-preset="sirarcha">
+            <b>시라차 4색</b><span>이동형 · 10박 12일</span>
+          </button>
+          <button class="preset" type="button" data-preset="blank">
+            <b>빈 일정표</b><span>처음부터 작성</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 제목 -->
+      <section class="card">
+        <h2 class="card__h">제목 · 안내문</h2>
+        <label class="f"><span>제목</span>
+          <input id="fTitle" type="text" placeholder="태국 다이너스티 골프리조트" autocomplete="off">
+        </label>
+        <label class="f"><span>상단 안내문 (빨간 글씨)</span>
+          <input id="fNotice" type="text" placeholder="※ 12월 7일 실시간 항공요금으로 바로 발권 기준입니다." autocomplete="off">
+        </label>
+      </section>
+
+      <!-- 수신 -->
+      <section class="card">
+        <h2 class="card__h">수신 · 요금</h2>
+        <div class="f2">
+          <label class="f"><span>수신 (고객명)</span>
+            <input id="fRecipient" type="text" placeholder="김○○ 고객님" autocomplete="off">
+          </label>
+          <label class="f"><span>인원 (명)</span>
+            <input id="fPax" type="number" min="1" max="99" step="1" inputmode="numeric">
+          </label>
+        </div>
+        <label class="f"><span>팀명 (비우면 수신과 같게)</span>
+          <input id="fTeamName" type="text" placeholder="김○○ 고객님" autocomplete="off">
+        </label>
+        <label class="f"><span>여행요금</span>
+          <input id="fPrice" type="text" placeholder="1인 163만원 / 현금 기준" autocomplete="off">
+        </label>
+      </section>
+
+      <!-- 기간 -->
+      <section class="card">
+        <h2 class="card__h">여행 기간 <small>날짜는 자동 계산</small></h2>
+        <div class="f2">
+          <label class="f"><span>출발일</span>
+            <input id="fStart" type="date">
+          </label>
+          <label class="f"><span>귀국일</span>
+            <input id="fEnd" type="date">
+          </label>
+        </div>
+        <div class="f2">
+          <label class="f"><span>박수</span>
+            <input id="fNights" type="number" min="1" max="40" step="1" inputmode="numeric">
+          </label>
+          <div class="f"><span>표시</span><output class="out" id="oPeriod">5박 7일</output></div>
+        </div>
+      </section>
+
+      <!-- 항공 -->
+      <section class="card">
+        <h2 class="card__h">항공 스케줄</h2>
+        <label class="chk chk--line"><input id="fNoFlight" type="checkbox"> 항공권 고객님 직접 구입 — 스케줄 넣지 않음</label>
+
+        <div class="leg">
+          <div class="leg__h"><b>IN</b> 가는 편</div>
+          <div class="f2">
+            <label class="f f--xs"><span>항공사</span><select id="fInAirline"></select></label>
+            <label class="f f--xs"><span>구간</span><input id="fInRoute" type="text" placeholder="ICN-BKK" autocomplete="off"></label>
+          </div>
+          <label class="f f--xs" id="fInAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
+            <input id="fInAirlineCustom" type="text" autocomplete="off">
+          </label>
+          <div class="f2">
+            <label class="f f--xs"><span>출발 (4자리)</span><input id="fInDep" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="1930" autocomplete="off"></label>
+            <label class="f f--xs"><span>도착 (4자리)</span><input id="fInArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="2330" autocomplete="off"></label>
+          </div>
+          <label class="chk chk--sm"><input id="fInNext" type="checkbox"> 도착이 다음 날 (+1일)</label>
+        </div>
+
+        <div class="leg">
+          <div class="leg__h"><b>OUT</b> 오는 편</div>
+          <div class="f2">
+            <label class="f f--xs"><span>항공사</span><select id="fOutAirline"></select></label>
+            <label class="f f--xs"><span>구간</span><input id="fOutRoute" type="text" placeholder="BKK-ICN" autocomplete="off"></label>
+          </div>
+          <label class="f f--xs" id="fOutAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
+            <input id="fOutAirlineCustom" type="text" autocomplete="off">
+          </label>
+          <div class="f2">
+            <label class="f f--xs"><span>출발 (4자리)</span><input id="fOutDep" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0100" autocomplete="off"></label>
+            <label class="f f--xs"><span>도착 (4자리)</span><input id="fOutArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0825" autocomplete="off"></label>
+          </div>
+          <label class="chk chk--sm"><input id="fOutNext" type="checkbox"> 도착이 다음 날 (+1일)</label>
+        </div>
+      </section>
+
+      <!-- 내용 -->
+      <section class="card">
+        <h2 class="card__h">내용</h2>
+        <label class="f"><span>포함사항 (한 줄에 하나)</span>
+          <textarea id="fIncludes" rows="5" placeholder="· 제주항공 왕복 항공권 &#10;· 여행자보험"></textarea>
+        </label>
+        <label class="f"><span>불포함 / 현지지불</span>
+          <textarea id="fExcludes" rows="4" placeholder="· 미센딩&교통비 1인 $100"></textarea>
+        </label>
+        <label class="f"><span>예약 안내 (계좌·잔금 등)</span>
+          <textarea id="fBooking" rows="4" placeholder="· 예약금 1인 10만원"></textarea>
+        </label>
+        <label class="f"><span>특징</span>
+          <textarea id="fFeatures" rows="3" placeholder="· 레이트 체크아웃 18:00 까지 포함"></textarea>
+        </label>
+        <label class="f"><span>공항 미팅</span>
+          <textarea id="fMeeting" rows="2" placeholder="공항 B출구 4번 문 앞에서 피켓을 찾으세요."></textarea>
+        </label>
+        <label class="f"><span>호텔 주소</span>
+          <input id="fHotel" type="text" placeholder="Silver Woods Resort · 888 Phai Hu Chang ..." autocomplete="off">
+        </label>
+        <label class="f"><span>맨 아래 각주</span>
+          <input id="fFoot" type="text" placeholder="※ 골프장 이동거리는 20~50분 정도 소요됩니다." autocomplete="off">
+        </label>
+      </section>
+
+      <!-- 일자별 일정 -->
+      <section class="card">
+        <h2 class="card__h">일자별 일정 <small>날짜·요일 자동</small></h2>
+        <p class="tiny">출발일과 박수를 바꾸면 날짜·요일이 다시 계산됩니다. 여러 날 내용이 같으면 <b>체류일 묶기</b>를 켜 한 줄로 합칩니다.</p>
+        <div id="dayList"></div>
+      </section>
+
+      <p class="autosave" id="autosave">작업 내용은 이 브라우저에 자동 저장됩니다.</p>
+    </div>
+
+    <!-- ==================== 미리보기 ==================== -->
+    <div class="it-prev">
+      <div class="it-prev__bar">
+        <b>미리보기</b>
+        <span>화면에 보이는 그대로 이미지가 만들어집니다 (A4 비율 · 794px)</span>
+      </div>
+      <div class="it-scroll">
+        <div class="sheet-hold">
+          <div class="sheet" id="sheet"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="js/itinerary.js?v=20261214a"></script>
+</body>
+</html>
