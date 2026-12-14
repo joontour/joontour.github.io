@@ -524,9 +524,9 @@
     var showTime = rows.some(function (r) { return (r.data.time || '').trim(); });
     var showMeal = rows.some(function (r) { return (r.data.meals || '').trim(); });
 
-    var cols = '<col style="width:110px"><col style="width:72px">' +
-      (showTime ? '<col style="width:48px">' : '') +
-      '<col>' + (showMeal ? '<col style="width:86px">' : '');
+    var cols = '<col style="width:110px"><col style="width:74px">' +
+      (showTime ? '<col style="width:52px">' : '') +
+      '<col>' + (showMeal ? '<col style="width:112px">' : '');
 
     var head = '<tr><th>일 자</th><th>지 역</th>' + (showTime ? '<th>시 간</th>' : '') +
       '<th>여 행 일 정</th>' + (showMeal ? '<th>식 사</th>' : '') + '</tr>';
