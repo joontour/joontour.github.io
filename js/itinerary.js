@@ -226,6 +226,8 @@
   function ymd(d) { return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()); }
   function md(d) { return (d.getMonth() + 1) + '/' + d.getDate(); }
   function mdw(d) { return md(d) + '(' + WD[d.getDay()] + ')'; }
+  /* 항공스케줄용 — 01/10(일) 처럼 두 자리로 */
+  function mdwP(d) { return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '(' + WD[d.getDay()] + ')'; }
   function diffDays(a, b) {
     var ms = new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate());
     return Math.round(ms / 86400000);
@@ -339,23 +341,34 @@
     return rows;
   }
 
-  function dayLabel(r) {
-    var a = r.from + 1, b = r.to + 1;
-    return a === b ? a + '일차' : a + '~' + b + '일차';
-  }
-  function dayDateLabel(r) {
+  /* 일자 칸 — 「N일차」 없이 날짜만. 가운데 체류일 묶음은 「체류일」.
+     첫날 = 출발일, 마지막 날 = 귀국일, 그 사이 = 출발일 + n일 */
+  function dayCellLabel(r) {
     var s = parseDate(state.start);
-    var a = addDays(s, r.from), b = addDays(s, r.to);
-    return a.getTime() === b.getTime() ? mdw(a) : mdw(a) + '~' + mdw(b);
+    var last = state.days.length - 1;
+    if (r.merged) {
+      if (r.from > 0 && r.to < last) return '체류일';
+      var a = addDays(s, r.from), b = addDays(s, r.to);
+      return mdw(a) + '~' + mdw(b);
+    }
+    return mdw(addDays(s, r.from));
   }
 
   /* ----------------------------------------------------------------
      일정표(문서) 렌더
      ---------------------------------------------------------------- */
+  /* 항공 날짜 — IN은 출발일, OUT은 귀국일에서 자동 */
+  function flightDate(kind) {
+    if (kind === 'IN') return mdwP(parseDate(state.start));
+    if (kind === 'OUT') return mdwP(endDate());
+    return '';
+  }
+
   function flightRowHTML(kind, leg) {
     if (!leg) return '';
     if (!leg.dep && !leg.arr && !leg.route) return '';
     var had = (leg.airline || '').trim();
+    var date = flightDate(kind);
     var time = '';
     if (leg.dep || leg.arr) {
       time = esc(fmtTime(leg.dep) || '-') + ' → ' + esc(fmtTime(leg.arr) || '-') +
@@ -363,6 +376,7 @@
     }
     return '<tr>' +
       '<td class="tbi__k">' + kind + '</td>' +
+      (date ? '<td class="tbi__d">' + date + '</td>' : '') +
       '<td class="tbi__r">' + esc(leg.route || '') + '</td>' +
       '<td class="tbi__a">' + esc(had) + '</td>' +
       (time ? '<td class="tbi__t">' + time + '</td>' : '<td></td>') +
@@ -441,6 +455,35 @@
     return html + '</tbody></table>';
   }
 
+  /* 일정 줄 — 골프장 라운드 줄은 진한 초록 굵게 */
+  function isGolfLine(line) {
+    var t = String(line || '');
+    if (!t.trim()) return false;
+    if (/\*\*[^*]+\*\*/.test(t)) return false;          /* 명시 강조는 따로 처리 */
+    if (/라운드/.test(t) && /(CC|골프|그린피|홀)/i.test(t)) return true;
+    if (/\d+\s*홀/.test(t)) return true;
+    if (/CC/i.test(t) && /(라운드|홀)/.test(t)) return true;
+    return false;
+  }
+
+  /* **텍스트** 로 직접 강조한 조각 → 초록 / 자동 감지 → 줄 전체 초록 */
+  function schHTML(text) {
+    return String(text || '').split(/\r?\n/).map(function (line) {
+      if (!line.trim()) return '';
+      if (/\*\*[^*]+\*\*/.test(line)) {
+        var out = '', last = 0, m, re = /\*\*([^*]+)\*\*/g;
+        while ((m = re.exec(line))) {
+          out += esc(line.slice(last, m.index));
+          out += '<span class="d-golf">' + esc(m[1]) + '</span>';
+          last = re.lastIndex;
+        }
+        out += esc(line.slice(last));
+        return out;
+      }
+      return isGolfLine(line) ? '<span class="d-golf">' + esc(line) + '</span>' : esc(line);
+    }).join('<br>');
+  }
+
   function dayTableHTML() {
     var rows = groupRows();
     if (!rows.length) return '';
@@ -457,11 +500,12 @@
     var body = rows.map(function (r) {
       var d = r.data || blankDay();
       var region = String(d.region || '').split('/').map(function (t) { return esc(t.trim()); }).filter(Boolean).join('<br>');
+      var cell = dayCellLabel(r);
       var html = '<tr>' +
-        '<td class="d-day"><b>' + dayLabel(r) + '</b><span>' + dayDateLabel(r) + '</span></td>' +
+        '<td class="d-day' + (cell === '체류일' ? ' d-day--stay' : '') + '"><b>' + esc(cell) + '</b></td>' +
         '<td class="d-reg">' + region + '</td>' +
         (showTime ? '<td class="d-time">' + esc(d.time || '') + '</td>' : '') +
-        '<td class="d-sch">' + br(d.schedule || '') + '</td>' +
+        '<td class="d-sch">' + schHTML(d.schedule || '') + '</td>' +
         (showMeal ? '<td class="d-meal">' + br(d.meals || '') + '</td>' : '') +
         '</tr>';
       return html;
@@ -479,8 +523,8 @@
     if ((state.notice || '').trim()) h += '<p class="sheet__notice">' + esc(state.notice) + '</p>';
     h += summaryHTML();
     h += infoHTML();
-    h += extraHTML();
     h += bookingHTML();
+    h += extraHTML();
     h += dayTableHTML();
     h += afterHTML();
     if ((state.footnote || '').trim()) h += '<p class="sheet__foot">' + br(state.footnote) + '</p>';
@@ -965,7 +1009,7 @@
       [['IN', state.fltIn], ['OUT', state.fltOut]].forEach(function (t) {
         var leg = t[1];
         if (!leg.dep && !leg.arr && !leg.route) return;
-        var line = '항공 : ' + t[0] + ' ' + (leg.route || '') + ' ' + (leg.airline || '') + ' ';
+        var line = '항공 : ' + t[0] + ' ' + flightDate(t[0]) + ' ' + (leg.route || '') + ' ' + (leg.airline || '') + ' ';
         if (leg.dep || leg.arr) {
           line += fmtTime(leg.dep) + ' → ' + fmtTime(leg.arr) + (leg.next ? ' (+1일)' : '');
         }
@@ -987,7 +1031,7 @@
       L.push('[일정]');
       rows.forEach(function (r) {
         var d = r.data || blankDay();
-        var head = dayLabel(r) + ' · ' + dayDateLabel(r);
+        var head = dayCellLabel(r);
         if ((d.region || '').trim()) head += ' · ' + d.region.replace(/\s*\/\s*/g, ' / ');
         if ((d.time || '').trim()) head += ' · ' + d.time;
         L.push(head);
