@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261214c">
+<link rel="stylesheet" href="css/itinerary.css?v=20261214d">
 </head>
 <body class="it-body">
 
@@ -114,6 +114,7 @@
         <h2 class="card__h">항공 스케줄</h2>
         <label class="chk chk--line"><input id="fNoFlight" type="checkbox"> 항공권 고객님 직접 구입 — 스케줄 넣지 않음</label>
 
+        <div id="flightBox">
         <div class="leg">
           <div class="leg__h"><b>IN</b> 가는 편</div>
           <div class="f2">
@@ -144,6 +145,7 @@
             <label class="f f--xs"><span>도착 (4자리)</span><input id="fOutArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0825" autocomplete="off"></label>
           </div>
           <label class="chk chk--sm"><input id="fOutNext" type="checkbox"> 도착이 다음 날 (+1일)</label>
+        </div>
         </div>
       </section>
 
@@ -202,6 +204,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="js/itinerary.js?v=20261214c"></script>
+<script src="js/itinerary.js?v=20261214d"></script>
 </body>
 </html>

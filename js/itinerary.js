@@ -194,8 +194,8 @@
     return {
       title: '', notice: '', recipient: '', pax: 2, teamName: '', price: '',
       start: iso(addDays(today, 21)), nights: 4, redeye: true, noFlight: false,
-      fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '', arr: '', next: false },
-      fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '', arr: '', next: false },
+      fltIn: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
+      fltOut: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
       includes: '', excludes: '', booking: '', features: '', meeting: '', hotel: '', footnote: '',
       days: [blankDay(), blankDay(), blankDay(), blankDay(), blankDay()]
     };
@@ -207,7 +207,9 @@
   function parseDate(v) {
     if (!v) return new Date();
     var p = String(v).split('-');
-    return new Date(+p[0], (+p[1]) - 1, +p[2]);
+    var y = +p[0], m = +p[1], d = +p[2];
+    if (!(y >= 1990 && y <= 2100) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return new Date();
+    return new Date(y, m - 1, d);
   }
   function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
   function iso(d) {
@@ -462,6 +464,7 @@
     $('fHotel').value = state.hotel || '';
     $('fFoot').value = state.footnote || '';
     syncAirlineUI();
+    $('flightBox').hidden = !!state.noFlight;
     renderDayList();
   }
 
@@ -564,6 +567,7 @@
 
     $('fNoFlight').addEventListener('change', function () {
       state.noFlight = this.checked;
+      $('flightBox').hidden = !!state.noFlight;
       renderSheet(); save();
     });
 
