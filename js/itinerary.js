@@ -1124,7 +1124,8 @@
       el.addEventListener('compositionstart', function () { composing = true; });
       el.addEventListener('compositionend', function () { composing = false; commit(false); });
       el.addEventListener('input', function (e) {
-        if (composing || (e && e.isComposing)) return;
+        /* 한글 조합 중 — 안드로이드 크롬은 isComposing이 비어 오는 때가 있어 입력 종류로도 막는다 */
+        if (composing || (e && (e.isComposing || e.inputType === 'insertCompositionText' || e.inputType === 'deleteCompositionText'))) return;
         commit(false);
       });
       el.addEventListener('change', function () { if (!composing) commit(true); });
