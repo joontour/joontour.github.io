@@ -442,12 +442,12 @@
 
   function infoHTML() {
     var rows = [];
-    if ((state.includes || '').trim()) rows.push(['포함사항', edSpan('includes', br(state.includes))]);
-    if ((state.excludes || '').trim()) rows.push(['불포함\n현지지불', edSpan('excludes', br(state.excludes))]);
+    if ((state.includes || '').trim()) rows.push(['포함사항', 'includes', br(state.includes)]);
+    if ((state.excludes || '').trim()) rows.push(['불포함\n현지지불', 'excludes', br(state.excludes)]);
     if (!rows.length) return '';
     var html = '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
+      html += '<tr><th>' + br(r[0]) + '</th><td data-edit="' + r[1] + '"' + ED + '>' + r[2] + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
@@ -456,17 +456,17 @@
   function bookingHTML() {
     if (!(state.booking || '').trim()) return '';
     return '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>' +
-      '<tr><th>예약안내</th><td>' + edSpan('booking', br(state.booking)) + '</td></tr>' +
+      '<tr><th>예약안내</th><td data-edit="booking"' + ED + '>' + br(state.booking) + '</td></tr>' +
       '</tbody></table>';
   }
 
   function extraHTML() {
     var rows = [];
-    if ((state.features || '').trim()) rows.push(['특 징', edSpan('features', br(state.features))]);
+    if ((state.features || '').trim()) rows.push(['특 징', 'features', br(state.features)]);
     if (!rows.length) return '';
     var html = '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
+      html += '<tr><th>' + br(r[0]) + '</th><td data-edit="' + r[1] + '"' + ED + '>' + r[2] + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
@@ -474,12 +474,12 @@
   /* 일정표 바로 아래 — 공항 미팅 / 호텔 주소 */
   function afterHTML() {
     var rows = [];
-    if ((state.meeting || '').trim()) rows.push(['공항 미팅', edSpan('meeting', br(state.meeting))]);
-    if ((state.hotel || '').trim()) rows.push(['호텔 주소', edSpan('hotel', esc(state.hotel))]);
+    if ((state.meeting || '').trim()) rows.push(['공항 미팅', 'meeting', br(state.meeting)]);
+    if ((state.hotel || '').trim()) rows.push(['호텔 주소', 'hotel', esc(state.hotel)]);
     if (!rows.length) return '';
     var html = '<table class="tb tb--info tb--after"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
+      html += '<tr><th>' + br(r[0]) + '</th><td data-edit="' + r[1] + '"' + ED + '>' + r[2] + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
