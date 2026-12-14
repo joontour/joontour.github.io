@@ -250,7 +250,7 @@ h1,h2,p{margin:0}
 .tb--day .d-sch{padding:7px 10px;font-size:13px;line-height:1.6}
 .tb--day .d-golf{color:#145a32;font-weight:700}
 .tb--day .d-flighttime{font-weight:700;color:#0f172a}
-.tb--day .d-time .d-flighttime{display:block;font-size:12.5px;letter-spacing:.02em}
+.tb--day .d-time .d-flighttime{font-size:12.5px;letter-spacing:.02em}
 .tb--day .d-meal{width:112px;font-size:12px;line-height:1.55;padding:7px 8px 6px;color:#45525f}
 
 /* 캡처 모드: 스크롤·스티키 해제 */
