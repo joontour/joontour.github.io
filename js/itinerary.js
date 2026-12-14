@@ -219,6 +219,28 @@
     return new Date(y, m - 1, d);
   }
   function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+
+  /* 사용자가 아무렇게나 쳐도 날짜로 읽는다 — 2027-01-20 / 20270120 / 2027.01.20 / 2027/1/20 / 270120 / 27.1.20 */
+  function looseDate(v) {
+    var s = String(v == null ? '' : v).replace(/\s+/g, '');
+    if (!s) return '';
+    var y, m, d, p;
+    p = s.match(/^(\d{2,4})[-.\/년](\d{1,2})[-.\/월](\d{1,2})일?$/);
+    if (p) {
+      y = +p[1]; m = +p[2]; d = +p[3];
+      if (y < 100) y += 2000;
+    } else if (/^\d{8}$/.test(s)) {
+      y = +s.slice(0, 4); m = +s.slice(4, 6); d = +s.slice(6, 8);
+    } else if (/^\d{6}$/.test(s)) {
+      y = 2000 + (+s.slice(0, 2)); m = +s.slice(2, 4); d = +s.slice(4, 6);
+    } else {
+      return '';
+    }
+    if (!(y >= 1990 && y <= 2100) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return '';
+    var dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
+    return iso(dt);
+  }
   function iso(d) {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
@@ -943,30 +965,7 @@
       });
     });
 
-    $('fStart').addEventListener('change', function () {
-      if (!this.value) return;
-      state.start = this.value;
-      fitDays();
-      applyFlightTimes();
-      fillForm();
-      renderDayList();
-      renderSheet();
-      save();
-    });
-
-    $('fEnd').addEventListener('change', function () {
-      if (!this.value) return;
-      var n = diffDays(parseDate(state.start), parseDate(this.value)) - (state.redeye ? 1 : 0);
-      if (n < 1) { n = 1; }
-      state.nights = Math.min(n, 40);
-      this.value = iso(endDate());
-      $('fNights').value = state.nights;
-      fitDays();
-      applyFlightTimes();
-      renderDayList();
-      renderSheet();
-      save();
-    });
+    bindDateFields();
 
     $('fRedeye').addEventListener('change', function () {
       state.redeye = this.checked;
@@ -1049,6 +1048,98 @@
         var d = el.value.replace(/\D/g, '');
         if (d.length === 3) el.value = '0' + d.charAt(0) + ':' + d.slice(1);
       });
+    });
+  }
+
+  /* ----------------------------------------------------------------
+     출발일·귀국일 — 그냥 쳐도 되는 글자 칸
+     · 2027-01-20 / 20270120 / 2027.01.20 / 2027/1/20 / 270120 모두 받는다
+     · 칠 때는 값을 건드리지 않고(커서 튐 방지), 완성되거나 Enter·칸 밖으로 나갈 때만 YYYY-MM-DD 로 정리
+     ---------------------------------------------------------------- */
+  var DATE_COMPLETE = /^(\d{4}[-.\/]\d{2}[-.\/]\d{2}|\d{8}|\d{6})$/;
+
+  function applyStart(v) {
+    state.start = v;
+    fitDays();
+    applyFlightTimes();
+    $('fStart').value = v;
+    $('fEnd').value = iso(endDate());
+    $('fNights').value = state.nights;
+    renderDayList();
+    renderSheet();
+    save();
+  }
+
+  function applyEnd(v) {
+    var raw = diffDays(parseDate(state.start), parseDate(v)) - (state.redeye ? 1 : 0);
+    var n = raw;
+    if (!(n >= 1)) n = 1;
+    if (n > 40) n = 40;
+    state.nights = n;
+    var fixed = iso(endDate());
+    $('fNights').value = state.nights;
+    $('fEnd').value = fixed;
+    fitDays();
+    applyFlightTimes();
+    renderDayList();
+    renderSheet();
+    save();
+    if (fixed !== v) toast('박수는 1~40박까지라 귀국일을 ' + fixed + '로 맞췄습니다.');
+  }
+
+  function bindDateFields() {
+    [['fStart', 'fStartCal', 'fStartPick', applyStart, 'fStart'],
+     ['fEnd', 'fEndCal', 'fEndPick', applyEnd, 'fEnd']].forEach(function (t) {
+      var el = $(t[0]), cal = $(t[1]), pick = $(t[2]), apply = t[3], id = t[4];
+      if (!el) return;
+
+      function fallback() {
+        return id === 'fStart' ? (state.start || '') : iso(endDate());
+      }
+
+      /* 다 친 날짜·Enter·칸 밖으로 나감 → 정리해서 반영. 못 읽는 글씨면 지금 날짜로 되돌림 */
+      function commit() {
+        var typed = el.value.trim();
+        var v = looseDate(typed);
+        if (v) { apply(v); return; }
+        el.value = fallback();
+        if (typed) toast('날짜는 2027-01-20 처럼 넣어 주세요.');
+      }
+
+      el.addEventListener('input', function () {
+        var s = el.value.trim();
+        if (!DATE_COMPLETE.test(s)) return;   /* 「2027-0」 처럼 아직 치는 중 — 그대로 둔다 */
+        var v = looseDate(s);
+        if (!v) return;
+        apply(v);
+      });
+
+      el.addEventListener('blur', commit);
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      });
+
+      /* 오른쪽 끝 작은 달력 버튼 — 원할 때만 달력으로 */
+      if (!cal || !pick) return;
+      cal.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      cal.addEventListener('click', function () {
+        var cur = looseDate(el.value) || fallback();
+        if (cur) pick.value = cur;
+        var opened = false;
+        try {
+          if (typeof pick.showPicker === 'function') { pick.showPicker(); opened = true; }
+        } catch (err) { opened = false; }
+        if (!opened) {
+          pick.classList.add('is-live');
+          try { pick.focus(); } catch (err) { /* 무시 */ }
+        }
+      });
+      pick.addEventListener('change', function () {
+        pick.classList.remove('is-live');
+        if (!pick.value) return;
+        apply(pick.value);
+      });
+      pick.addEventListener('blur', function () { pick.classList.remove('is-live'); });
     });
   }
 

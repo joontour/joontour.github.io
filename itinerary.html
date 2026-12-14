@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261214o">
+<link rel="stylesheet" href="css/itinerary.css?v=20261214p">
 </head>
 <body class="it-body">
 
@@ -143,12 +143,20 @@
       <section class="card">
         <h2 class="card__h">여행 기간 <small>날짜는 자동 계산</small></h2>
         <div class="f2">
-          <label class="f"><span>출발일</span>
-            <input id="fStart" type="date">
-          </label>
-          <label class="f"><span>귀국일</span>
-            <input id="fEnd" type="date">
-          </label>
+          <div class="f"><span>출발일</span>
+            <div class="dh">
+              <input id="fStart" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD (예: 2027-01-20)" autocomplete="off" spellcheck="false" aria-label="출발일 (YYYY-MM-DD)">
+              <button class="dh__cal" type="button" id="fStartCal" title="달력에서 고르기" aria-label="달력에서 출발일 고르기" tabindex="-1">📅</button>
+              <input class="dh__pick" id="fStartPick" type="date" tabindex="-1" aria-hidden="true">
+            </div>
+          </div>
+          <div class="f"><span>귀국일</span>
+            <div class="dh">
+              <input id="fEnd" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD (예: 2027-01-24)" autocomplete="off" spellcheck="false" aria-label="귀국일 (YYYY-MM-DD)">
+              <button class="dh__cal" type="button" id="fEndCal" title="달력에서 고르기" aria-label="달력에서 귀국일 고르기" tabindex="-1">📅</button>
+              <input class="dh__pick" id="fEndPick" type="date" tabindex="-1" aria-hidden="true">
+            </div>
+          </div>
         </div>
         <div class="f2">
           <label class="f"><span>박수</span>
@@ -256,6 +264,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261214n"></script>
+<script src="js/itinerary.js?v=20261214p"></script>
 </body>
 </html>
