@@ -175,35 +175,36 @@ h1,h2,p{margin:0}
 .sheet__notice{margin:0 0 8px;font-size:10.5px;color:#c0392b;font-weight:500;line-height:1.5}
 
 .tb{width:100%;border-collapse:collapse;table-layout:fixed}
-.tb th,.tb td{border:1px solid #c6cfd8;padding:5px 8px;vertical-align:middle;text-align:left}
+.tb th,.tb td{border:1px solid #c6cfd8;padding:5px 8px;vertical-align:top;text-align:left}
 .tb th{background:#f4f6f8;color:#33465c;font-weight:600;font-size:10.5px;text-align:center;letter-spacing:-.02em;line-height:1.35}
 .tb td{font-size:11.5px;color:#2b3440}
 .tb+.tb{margin-top:8px}
 
-.tb--sum th{width:74px}
-.tb--info th{width:80px}
+.tb--sum th{width:110px}
+.tb--info th{width:110px}
+.tb--after{margin-top:8px}
 .tb .v{font-weight:600;color:#16233a}
 .tb .dim{color:#6b7787;font-weight:400}
 
-.tbi{width:100%;border-collapse:collapse}
-.tbi td{border:0;padding:1px 0;font-size:11px;vertical-align:middle;color:#33465c}
-.tbi .tbi__k{width:40px;font-weight:700;color:var(--green);font-size:10px;letter-spacing:.02em}
-.tbi .tbi__r{width:66px}
-.tbi .tbi__a{width:76px}
-.tbi .tbi__t{text-align:right;white-space:nowrap;color:#16233a;font-weight:500}
+.tbi{width:auto;border-collapse:collapse}
+.tbi td{border:0;padding:1px 0;font-size:11px;vertical-align:top;color:#33465c}
+.tbi .tbi__k{width:34px;padding-right:4px;font-weight:700;color:var(--green);font-size:10px;letter-spacing:.02em;white-space:nowrap}
+.tbi .tbi__r{padding-right:12px;white-space:nowrap}
+.tbi .tbi__a{padding-right:14px;white-space:nowrap}
+.tbi .tbi__t{text-align:left;white-space:nowrap;color:#16233a;font-weight:500}
 .tbi .tbi__t em{font-style:normal;color:#b9621a;font-size:9.5px;font-weight:600;margin-left:3px}
 
 .sheet__sechead{text-align:center;font-size:11px;font-weight:700;letter-spacing:.34em;color:#33465c;margin:13px 0 6px}
 .sheet__foot{margin-top:8px;font-size:10px;color:#5d6b7b;line-height:1.6}
 
 .tb--day th{text-align:center;font-weight:600}
-.tb--day .d-day{width:88px;text-align:center;background:#fbfcfd;padding:4px 4px}
-.tb--day .d-day b{display:block;font-size:11px;font-weight:700;color:#16233a;line-height:1.3}
-.tb--day .d-day span{display:block;font-size:9.5px;font-weight:400;color:#5d6b7b;margin-top:2px;letter-spacing:-.03em;line-height:1.3}
-.tb--day .d-reg{width:72px;text-align:center;font-size:10.5px;line-height:1.5;color:#33465c}
-.tb--day .d-time{width:48px;text-align:center;font-size:10.5px;color:#5d6b7b}
-.tb--day .d-sch{padding:6px 9px;font-size:11px;line-height:1.62}
-.tb--day .d-meal{width:86px;font-size:9.8px;line-height:1.55;color:#45525f}
+.tb--day .d-day{width:110px;text-align:center;background:#fbfcfd;padding:5px 4px}
+.tb--day .d-day b{display:block;font-size:11px;font-weight:700;color:#16233a;line-height:1.62}
+.tb--day .d-day span{display:block;font-size:9.5px;font-weight:400;color:#5d6b7b;margin-top:1px;letter-spacing:-.03em;line-height:1.3}
+.tb--day .d-reg{width:72px;text-align:center;font-size:10.5px;line-height:1.62;color:#33465c}
+.tb--day .d-time{width:48px;text-align:center;font-size:10.5px;line-height:1.62;color:#5d6b7b}
+.tb--day .d-sch{padding:5px 9px;font-size:11px;line-height:1.62}
+.tb--day .d-meal{width:86px;font-size:9.8px;line-height:1.62;padding:6px 8px 5px;color:#45525f}
 
 /* 캡처 모드: 스크롤·스티키 해제 */
 html.capturing .it-scroll{max-height:none!important;overflow:visible!important}

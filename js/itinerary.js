@@ -24,6 +24,7 @@
       title: '태국 다이너스티 골프리조트',
       notice: '※ 12월 7일 실시간 항공요금으로 바로 발권 기준입니다. 항공요금은 변경될 수 있습니다.',
       recipient: '김○○ 고객님',
+      sender: '준투어 신상훈',
       pax: 2,
       teamName: '김○○ 고객님',
       price: '1인 163만원 / 현금 기준',
@@ -45,7 +46,13 @@
         '· 미센딩&교통비 1인 $100 (2인 이동 시, 4인 이상 기준 1인 $50)',
         '· 1인 18홀 캐디피 400바트 · 카트 700바트 · 캐디팁 300바트~'
       ].join('\n'),
-      booking: '',
+      booking: [
+        '· 예약금 1인 10만원 입금 부탁드립니다.',
+        '· 잔금은 여행 출발 15일 전까지 입금해 주셔야 합니다.',
+        '· 여권사본을 보내 주세요.',
+        '· 국민은행 279802-04-072058 신상훈',
+        '· 농협 031-215-18722-08 ㈜준투어'
+      ].join('\n'),
       features: [
         '· 레이트 체크아웃 18:00 까지 포함',
         '· NCRCC 외부라운드 무료 / 4인 이상 현지 날짜 조율',
@@ -61,7 +68,7 @@
       days: [
         {
           region: '인천 / 방콕', time: '', group: false,
-          schedule: ['인천 출발', '방콕 도착',
+          schedule: ['19:30 인천 출발', '23:30 방콕 도착',
             '기사 미팅 후 호텔로 이동 (약 80분 소요)',
             '리조트 체크인 후 휴식', 'RESORT : SILVERWOODS RESORT'].join('\n'),
           meals: ''
@@ -92,7 +99,7 @@
         },
         {
           region: '방콕 / 인천', time: '', group: false,
-          schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
+          schedule: ['01:00 방콕 출발', '08:25 인천 도착'].join('\n'), meals: ''
         }
       ]
     },
@@ -192,7 +199,7 @@
   function blankState() {
     var today = new Date();
     return {
-      title: '', notice: '', recipient: '', pax: 2, teamName: '', price: '',
+      title: '', notice: '', recipient: '', sender: '준투어 신상훈', pax: 2, teamName: '', price: '',
       start: iso(addDays(today, 21)), nights: 4, redeye: true, noFlight: false,
       fltIn: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
       fltOut: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
@@ -250,6 +257,66 @@
     if (d.length === 4) return d.slice(0, 2) + ':' + d.slice(2);
     if (d.length === 3) return '0' + d.charAt(0) + ':' + d.slice(1);
     return t;
+  }
+
+  /* ----------------------------------------------------------------
+     1일차·마지막 날 「출발 / 도착」 줄에 항공 시간 연동
+     ---------------------------------------------------------------- */
+  /* 「인천 출발」 · 「방콕 도착」 · 「인천 출발 — 개별 수속」 같은 줄만 잡는다.
+     「호텔 도착 후 휴식」처럼 뒤에 말이 더 붙은 줄은 잡지 않는다. */
+  var FLIGHT_LINE = /^([가-힣A-Za-z0-9]+)\s*(출발|도착)\s*(?:[\u2014\u2013\-:~].*)?$/;
+
+  function stripLeadTime(line) {
+    return String(line == null ? '' : line).replace(/^\s*\d{1,2}:\d{2}\s*/, '');
+  }
+
+  function legTimeLine(line, t) {
+    var bare = stripLeadTime(line).replace(/^\s+/, '');
+    var tm = fmtTime(t);
+    return tm ? tm + ' ' + bare : bare;
+  }
+
+  /* 항공 시간을 1일차(IN)·마지막 날(OUT)의 출발/도착 줄에 그대로 맞춘다.
+     항공 시간을 지우거나 「직접 구입」을 켜면 앞에 붙어 있던 시간도 지운다. */
+  function syncFlightTimes() {
+    if (!state || !state.days || !state.days.length) return [];
+    var pairs = [[0, state.noFlight ? {} : state.fltIn]];
+    if (state.days.length > 1) pairs.push([state.days.length - 1, state.noFlight ? {} : state.fltOut]);
+    var touched = [];
+    pairs.forEach(function (pair) {
+      var i = pair[0], leg = pair[1] || {}, day = state.days[i];
+      if (!day) return;
+      var lines = String(day.schedule || '').split('\n');
+      var seen = {}, dirty = false;
+      for (var k = 0; k < lines.length; k++) {
+        var m = FLIGHT_LINE.exec(stripLeadTime(lines[k]).trim());
+        if (!m) continue;
+        var kind = m[2];
+        if (seen[kind]) continue;
+        seen[kind] = true;
+        var next = legTimeLine(lines[k], kind === '출발' ? leg.dep : leg.arr);
+        if (next !== lines[k]) { lines[k] = next; dirty = true; }
+      }
+      if (dirty) { day.schedule = lines.join('\n'); touched.push(i); }
+    });
+    return touched;
+  }
+
+  function refreshDayScheduleBox(i) {
+    var ta = document.querySelector('#dayList textarea[data-k="schedule"][data-i="' + i + '"]');
+    if (ta) ta.value = state.days[i].schedule || '';
+    var card = document.querySelector('#dayList .day[data-i="' + i + '"]');
+    if (card) {
+      var snip = card.querySelector('.day__snip');
+      if (snip) snip.textContent = snippetOf(state.days[i]);
+    }
+  }
+
+  /* 연동 후 화면(입력 칸·미리보기)까지 함께 갱신 */
+  function applyFlightTimes() {
+    var touched = syncFlightTimes();
+    touched.forEach(refreshDayScheduleBox);
+    return touched.length;
   }
 
   /* ----------------------------------------------------------------
@@ -312,18 +379,18 @@
 
   function summaryHTML() {
     var rows = [];
-    if ((state.recipient || '').trim()) rows.push(['수 신', esc(state.recipient)]);
-    var team = (state.teamName || state.recipient || '').trim();
     var pax = parseInt(state.pax, 10);
-    if (team) {
-      rows.push(['팀 명', esc(team) + (pax > 0 ? ' <span class="dim">/ ' + pax + '명</span>' : '')]);
-    }
+    var who = (state.recipient || '').trim();
+    if (who) rows.push(['수 신', esc(who) + (pax > 0 ? ' <span class="dim">/ ' + pax + '명</span>' : '')]);
+    if ((state.sender || '').trim()) rows.push(['발 신', esc(state.sender)]);
+    var team = (state.teamName || '').trim();
+    if (team && team !== who) rows.push(['팀 명', esc(team)]);
     rows.push(['일 정', '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>']);
     if ((state.price || '').trim()) rows.push(['여행요금', esc(state.price)]);
     var fl = flightBlockHTML();
     if (fl) rows.push(['항공스케줄', fl]);
     if (!rows.length) return '';
-    var html = '<table class="tb tb--sum"><colgroup><col style="width:74px"><col></colgroup><tbody>';
+    var html = '<table class="tb tb--sum"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
       html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
     });
@@ -334,22 +401,40 @@
     var rows = [];
     if ((state.includes || '').trim()) rows.push(['포함사항', state.includes]);
     if ((state.excludes || '').trim()) rows.push(['불포함\n현지지불', state.excludes]);
-    if ((state.booking || '').trim()) rows.push(['예약안내', state.booking]);
     if (!rows.length) return '';
-    var html = '<table class="tb tb--info"><colgroup><col style="width:80px"><col></colgroup><tbody>';
+    var html = '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
       html += '<tr><th>' + br(r[0]) + '</th><td>' + br(r[1]) + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
 
+  /* 예약안내 — 특징 아래, 일정표 위에 따로 한 칸으로 */
+  function bookingHTML() {
+    if (!(state.booking || '').trim()) return '';
+    return '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>' +
+      '<tr><th>예약안내</th><td>' + br(state.booking) + '</td></tr>' +
+      '</tbody></table>';
+  }
+
   function extraHTML() {
     var rows = [];
     if ((state.features || '').trim()) rows.push(['특 징', br(state.features)]);
+    if (!rows.length) return '';
+    var html = '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>';
+    rows.forEach(function (r) {
+      html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+
+  /* 일정표 바로 아래 — 공항 미팅 / 호텔 주소 */
+  function afterHTML() {
+    var rows = [];
     if ((state.meeting || '').trim()) rows.push(['공항 미팅', br(state.meeting)]);
     if ((state.hotel || '').trim()) rows.push(['호텔 주소', br(state.hotel)]);
     if (!rows.length) return '';
-    var html = '<table class="tb tb--info"><colgroup><col style="width:80px"><col></colgroup><tbody>';
+    var html = '<table class="tb tb--info tb--after"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
       html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
     });
@@ -362,7 +447,7 @@
     var showTime = rows.some(function (r) { return (r.data.time || '').trim(); });
     var showMeal = rows.some(function (r) { return (r.data.meals || '').trim(); });
 
-    var cols = '<col style="width:88px"><col style="width:72px">' +
+    var cols = '<col style="width:110px"><col style="width:72px">' +
       (showTime ? '<col style="width:48px">' : '') +
       '<col>' + (showMeal ? '<col style="width:86px">' : '');
 
@@ -395,7 +480,9 @@
     h += summaryHTML();
     h += infoHTML();
     h += extraHTML();
+    h += bookingHTML();
     h += dayTableHTML();
+    h += afterHTML();
     if ((state.footnote || '').trim()) h += '<p class="sheet__foot">' + br(state.footnote) + '</p>';
     h += '</div>';
     return h;
@@ -417,7 +504,7 @@
      입력 패널
      ---------------------------------------------------------------- */
   var TEXT_FIELDS = {
-    fTitle: 'title', fNotice: 'notice', fRecipient: 'recipient', fPax: 'pax',
+    fTitle: 'title', fNotice: 'notice', fRecipient: 'recipient', fSender: 'sender', fPax: 'pax',
     fTeamName: 'teamName', fPrice: 'price', fIncludes: 'includes', fExcludes: 'excludes',
     fBooking: 'booking', fFeatures: 'features', fMeeting: 'meeting', fHotel: 'hotel', fFoot: 'footnote'
   };
@@ -440,6 +527,7 @@
     $('fTitle').value = state.title || '';
     $('fNotice').value = state.notice || '';
     $('fRecipient').value = state.recipient || '';
+    $('fSender').value = state.sender || '';
     $('fPax').value = state.pax || '';
     $('fTeamName').value = state.teamName || '';
     $('fPrice').value = state.price || '';
@@ -504,6 +592,7 @@
 
   function renderAll() {
     fitDays();
+    applyFlightTimes();
     fillForm();
     renderSheet();
   }
@@ -525,8 +614,9 @@
     $('fStart').addEventListener('change', function () {
       if (!this.value) return;
       state.start = this.value;
-      fillForm();
       fitDays();
+      applyFlightTimes();
+      fillForm();
       renderDayList();
       renderSheet();
       save();
@@ -540,6 +630,7 @@
       this.value = iso(endDate());
       $('fNights').value = state.nights;
       fitDays();
+      applyFlightTimes();
       renderDayList();
       renderSheet();
       save();
@@ -549,6 +640,7 @@
       state.redeye = this.checked;
       $('fEnd').value = iso(endDate());
       fitDays();
+      applyFlightTimes();
       renderDayList();
       renderSheet();
       save();
@@ -560,6 +652,7 @@
       state.nights = Math.min(n, 40);
       $('fEnd').value = iso(endDate());
       fitDays();
+      applyFlightTimes();
       renderDayList();
       renderSheet();
       save();
@@ -568,6 +661,7 @@
     $('fNoFlight').addEventListener('change', function () {
       state.noFlight = this.checked;
       $('flightBox').hidden = !!state.noFlight;
+      applyFlightTimes();
       renderSheet(); save();
     });
 
@@ -585,10 +679,24 @@
 
     [['fInRoute', 'fltIn', 'route'], ['fInDep', 'fltIn', 'dep'], ['fInArr', 'fltIn', 'arr'],
      ['fOutRoute', 'fltOut', 'route'], ['fOutDep', 'fltOut', 'dep'], ['fOutArr', 'fltOut', 'arr']].forEach(function (t) {
-      $(t[0]).addEventListener('input', function () {
+      var el = $(t[0]);
+      var isTime = (t[2] === 'dep' || t[2] === 'arr');
+      el.addEventListener('input', function () {
         state[t[1]][t[2]] = this.value;
+        /* 시간이 다 쳐졌을 때(19:30)만 1일차·마지막 날 줄에 바로 반영 */
+        if (isTime) {
+          var v = String(this.value || '').trim();
+          if (!v || /^(\d{1,2}:\d{2}|\d{3,4})$/.test(v)) applyFlightTimes();
+        }
         scheduleRender();
       });
+      if (isTime) {
+        el.addEventListener('change', function () {
+          state[t[1]][t[2]] = this.value;
+          applyFlightTimes();
+          scheduleRender();
+        });
+      }
     });
 
     [['fInNext', 'fltIn'], ['fOutNext', 'fltOut']].forEach(function (t) {
@@ -673,6 +781,7 @@
       if (!s || !Array.isArray(s.days) || !s.start) return null;
       if (!s.fltIn) s.fltIn = { airline: '', route: '', dep: '', arr: '', next: false };
       if (!s.fltOut) s.fltOut = { airline: '', route: '', dep: '', arr: '', next: false };
+      if (typeof s.sender !== 'string') s.sender = '준투어 신상훈';
       if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
       if (typeof s.redeye !== 'boolean') s.redeye = true;
       return s;
