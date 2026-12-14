@@ -42,7 +42,7 @@
       title: '태국 다이너스티 골프리조트',
       notice: '※ 12월 7일 실시간 항공요금으로 바로 발권 기준입니다. 항공요금은 변경될 수 있습니다.',
       recipient: '김○○ 고객님',
-      sender: '준투어 신상훈',
+      sender: '',
       pax: 2,
       teamName: '김○○ 고객님',
       price: '1인 163만원 / 현금 기준',
@@ -120,7 +120,7 @@
       title: '시라차 골프 / 매일 다른 골프장 / 한국인직원',
       notice: '※ 12월 12일 드리는 견적이며, 항공권은 고객님 직접 구입입니다.',
       recipient: '심○○ 고객님',
-      sender: '준투어 신상훈',
+      sender: '',
       pax: 2,
       teamName: '심○○ 고객님',
       price: '1인 150만원 / 현금기준',
@@ -206,7 +206,7 @@
   function blankState() {
     var today = new Date();
     return {
-      title: '', notice: '', recipient: '', sender: '준투어 신상훈', pax: 2, teamName: '', price: '',
+      title: '', notice: '', recipient: '', sender: '', pax: 2, teamName: '', price: '',
       start: iso(addDays(today, 21)), nights: 4, redeye: true, noFlight: false,
       fltIn: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
       fltOut: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
@@ -506,7 +506,7 @@
     if (team && team !== who) rows.push(['팀 명', edSpan('teamName', esc(team))]);
     rows.push(['일 정', '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>',
       'class="jump" data-jump="fStart" data-jump-label="날짜 입력칸" title="클릭하면 왼쪽 날짜·항공 입력칸으로 이동합니다"']);
-    if ((state.price || '').trim()) rows.push(['여행요금', edSpan('price', esc(state.price))]);
+    if ((state.price || '').trim()) rows.push(['여행요금', edSpan('price', esc(state.price), 'v-price')]);
     var fl = flightBlockHTML();
     if (fl) rows.push(['항공스케줄', fl,
       'class="jump" data-jump="fInRoute" data-jump-label="항공 스케줄 입력칸" title="클릭하면 왼쪽 항공 입력칸으로 이동합니다"']);
@@ -1313,6 +1313,7 @@
 
   /* 예약안내 확정(2026-12-14) 이전 기본값이 그대로 저장돼 있으면 새 기본값으로 올린다.
      대표님이 직접 고친 문구는 옛 기본값과 완전히 같을 때만 바꾼다. */
+  var OLD_SENDER = '준투어 신상훈';
   var OLD_BOOKING = [
     '· 예약금 1인 10만원 입금 부탁드립니다.\n· 잔금은 여행 출발 15일 전까지 입금해 주셔야 합니다.\n· 여권사본을 보내 주세요.\n· 국민은행 279802-04-072058 신상훈\n· 농협 031-215-18722-08 ㈜준투어',
     '· 여권사본 + 항공스케줄 알려주세요.\n· 예약금 1인 10만원 입금 부탁드립니다.\n· 잔금은 여행 출발 15일 전까지 입금해 주셔야 합니다.\n· 국민은행 279802-04-072058 신상훈\n· 농협 031-215-18722-08 ㈜준투어'
@@ -1334,7 +1335,9 @@
     /* 날짜가 읽을 수 없는 값이면(예전 오류) 오늘로 맞춰 둔다 — 화면이 조용히 다른 날짜로 가는 것을 막음 */
     var st = looseDate(s.start);
     s.start = st || iso(new Date());
-    if (typeof s.sender !== 'string') s.sender = '준투어 신상훈';
+    if (typeof s.sender !== 'string') s.sender = '';
+    /* 레터헤드에 이미 「대표 신상훈」이 크게 들어가므로 예전 기본값 발신 줄은 비운다 */
+    else if (s.sender.trim() === OLD_SENDER) s.sender = '';
     if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
     if (typeof s.redeye !== 'boolean') s.redeye = true;
     s.days = s.days.map(function (d) {

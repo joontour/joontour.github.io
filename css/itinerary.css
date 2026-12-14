@@ -201,6 +201,7 @@ h1,h2,p{margin:0}
 .tb--info th{width:110px}
 .tb--after{margin-top:8px}
 .tb .v{font-weight:600;color:#16233a}
+.tb--sum .v-price{font-weight:700;color:#0f172a}
 .tb .dim{color:#6b7787;font-weight:400}
 
 .tbi{width:auto;border-collapse:collapse}
