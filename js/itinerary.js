@@ -706,7 +706,7 @@
       (date ? '<td class="tbi__d">' + date + '</td>' : '') +
       '<td class="tbi__r">' + fltSpan(legName, 'route', esc(leg.route || ''), 'flt-route', 'ICN-FUK') + '</td>' +
       '<td class="tbi__a">' + fltSpan(legName, 'airline', esc((leg.airline || '').trim()), '', '항공사') +
-        fltSpan(legName, 'no', no ? esc(no) : '', 'flt-no', '편명') + '</td>' +
+        fltSpan(legName, 'no', no ? esc(no) : '', 'flt-no', '＋편명') + '</td>' +
       '<td class="tbi__t">' + time + '</td>' +
       '</tr>';
   }
@@ -740,7 +740,7 @@
     rows.push({
       k: '일 정',
       v: '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>' +
-        '<i class="ed-hint">날짜·박수 · 클릭</i>',
+        '<i class="ed-hint">✎ 날짜·박수</i>',
       attr: ' class="jump" data-pop="period" title="클릭하면 출발일·귀국일·박수·귀국 방식을 바꿉니다"'
     });
     rows.push({
@@ -1085,6 +1085,17 @@
     }
   }
 
+  /* 1일차·마지막 날 「시간」 칸만 다시 그린다 (표 전체를 지웠다 그리면 커서가 날아가므로) */
+  function repaintTimeCells() {
+    if (!state || !state.days || !state.days.length) return;
+    var idx = [0];
+    if (state.days.length > 1) idx.push(state.days.length - 1);
+    idx.forEach(function (i) {
+      var cell = document.querySelector('#sheet [data-edit="day"][data-i="' + i + '"][data-k="time"]');
+      if (cell && state.days[i]) cell.innerHTML = timeHTML(state.days[i].time || '');
+    });
+  }
+
   function onSheetFocusOut(e) {
     var t = editTarget(e.target);
     if (!t) return;
@@ -1092,9 +1103,17 @@
     setTimeout(function () {
       if (!document.body.contains(el)) return;
       if (t.type === 'flt') {
-        if (t.k === 'dep' || t.k === 'arr') applyFlightTimes();
+        var lg = legOf(t.leg) || {};
+        var has = !!(lg.route || lg.airline || lg.no || lg.dep || lg.arr);
+        var shown = !!document.querySelector('#sheet [data-edit="flt"][data-leg="' + t.leg + '"]');
+        if (t.k === 'dep' || t.k === 'arr') {
+          applyFlightTimes();
+          repaintTimeCells();
+        }
+        repaintEditable(t, el);
         save();
-        rerenderKeepFocus();
+        /* 항공 줄이 새로 생기거나 통째로 비었을 때만 표를 다시 그린다 */
+        if (has !== shown) rerenderKeepFocus();
         return;
       }
       repaintEditable(t, el);
