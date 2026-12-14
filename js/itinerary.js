@@ -88,30 +88,30 @@
       days: [
         {
           region: '인천\n방콕\n나콘파톰', time: '', group: false,
-          schedule: ['19:30 인천 출발', '23:30 방콕 도착',
+          schedule: ['인천 출발', '방콕 도착',
             '기사 미팅 후 호텔로 이동 (약 80분 소요)',
             '리조트 체크인 후 휴식', 'RESORT : SILVERWOODS RESORT'].join('\n'),
           meals: ''
         },
         {
-          region: '나콘파톰', time: '', group: false,
+          region: '나콘파톰', time: '전 일', group: false,
           schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
             '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
             '석식 후 휴식, 자유시간'].join('\n'),
           meals: ['조: 리조트', '중: 리조트 한식', '석: 리조트 한식'].join('\n')
         },
         {
-          region: '나콘파톰', time: '', group: true,
+          region: '나콘파톰', time: '전 일', group: true,
           schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
             '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
             '* NCRCC 외부라운드 무료 — 현지 조율, 3박 이내 일정 중 1회',
             '석식 후 휴식, 자유시간'].join('\n'),
           meals: ['조: 리조트', '중: 리조트 한식', '석: 리조트 한식'].join('\n')
         },
-        { region: '나콘파톰', time: '', group: true, schedule: '', meals: '' },
-        { region: '나콘파톰', time: '', group: true, schedule: '', meals: '' },
+        { region: '나콘파톰', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '나콘파톰', time: '전 일', group: true, schedule: '', meals: '' },
         {
-          region: '나콘파톰', time: '', group: false,
+          region: '나콘파톰', time: '전 일', group: false,
           schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
             '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
             '레이트 체크아웃 18:00 / 석식 후 공항 이동'].join('\n'),
@@ -119,7 +119,7 @@
         },
         {
           region: '나콘파톰\n방콕\n인천', time: '', group: false,
-          schedule: ['01:00 방콕 출발', '08:25 인천 도착'].join('\n'), meals: ''
+          schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
         }
       ]
     },
@@ -161,7 +161,7 @@
       days: [
         {
           region: '인천\n기타큐슈\n뱃부', time: '', group: false,
-          schedule: ['16:05 인천 출발', '17:30 기타큐슈 도착',
+          schedule: ['인천 출발', '기타큐슈 도착',
             '기사 미팅 뱃부 호텔 이동 1시간 20~30분 이동',
             '* 자유석식',
             'HOTEL : 카메노이 호텔 2인1실'].join('\n'),
@@ -188,8 +188,8 @@
           schedule: ['조식 후 체크아웃 골프장 이동',
             '뱃부 or 뱃부노모리 or 써니힐 or 오기야마CC 18홀 라운드',
             '라운드 후 공항이동',
-            '18:30 기타큐슈 출발',
-            '20:05 인천 도착',
+            '기타큐슈 출발',
+            '인천 도착',
             '* 이동거리: 호텔-뱃부CC 25분, 써니힐CC 30분, 오기야마CC 20분'].join('\n'),
           meals: ['조: 호텔식', '중: 클럽하우스'].join('\n')
         }
@@ -514,9 +514,26 @@
     return dirty;
   }
 
-  /* 항공 시간을 1일차(IN)·마지막 날(OUT)의 출발/도착 줄에 그대로 맞춘다.
-     · 편명은 「출발」 줄에만 — 「도착」 줄에는 시간·도착지만 쓴다
-     · 항공 시간을 지우거나 「직접 구입」을 켜면 앞에 붙어 있던 시간·편명도 지운다 */
+  /* 시간 칸에 넣을 항공 시간 — 출발·도착 두 줄 (없는 쪽은 빼고) */
+  function flightTimeCell(leg) {
+    var out = [];
+    var d = fmtTime(leg && leg.dep), a = fmtTime(leg && leg.arr);
+    if (d) out.push(d);
+    if (a) out.push(a);
+    return out.join('\n');
+  }
+
+  /* 시간 칸이 「19:30 / 23:30」처럼 항공 시간만 들어 있는 칸인지 (자동 생성분인지) */
+  function onlyFlightTimes(v) {
+    var arr = String(v == null ? '' : v).split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!arr.length) return false;
+    return arr.every(function (s) { return /^\d{1,2}:\d{2}$/.test(s); });
+  }
+
+  /* 항공 시간을 1일차(IN)·마지막 날(OUT)의 「시간」 칸과 일정 줄에 맞춘다.
+     · 시간(19:30 / 23:30)은 시간 칸에 두 줄로 — 일정 줄에서는 숫자를 뺀다
+     · 편명은 「출발」 줄에만 — 「도착」 줄에는 붙이지 않는다
+     · 위 항공스케줄의 시간을 고치면 이 두 날의 시간 칸이 바로 따라 바뀐다 */
   function syncFlightTimes() {
     if (!state || !state.days || !state.days.length) return [];
     var pairs = [[0, state.noFlight ? {} : state.fltIn]];
@@ -525,8 +542,18 @@
     pairs.forEach(function (pair) {
       var i = pair[0], leg = pair[1] || {}, day = state.days[i];
       if (!day) return;
-      /* 먼저 도착 줄에 남은 편명 꼬리를 벗기고, 그 다음 줄들을 다시 읽는다 */
-      var dirty = stripArrivalCodes(day);
+      var dirty = false;
+      /* 1) 시간 칸 — 항공 시간이 있으면 두 줄로 넣고, 없어졌으면 자동으로 넣었던 값만 지운다 */
+      var cell = flightTimeCell(leg);
+      var cur = String(day.time || '');
+      if (cell) {
+        if (cur !== cell) { day.time = cell; dirty = true; }
+      } else if (onlyFlightTimes(cur)) {
+        day.time = '';
+        dirty = true;
+      }
+      /* 2) 일정 줄 — 도착 줄 편명 꼬리 제거 + 앞 시간 제거(시간은 시간 칸으로) + 출발 줄 편명 유지 */
+      if (stripArrivalCodes(day)) dirty = true;
       var lines = String(day.schedule || '').split('\n');
       var seen = {};
       for (var k = 0; k < lines.length; k++) {
@@ -535,7 +562,7 @@
         var kind = m[2];
         if (seen[kind]) continue;
         seen[kind] = true;
-        var next = legTimeLine(lines[k], kind === '출발' ? leg.dep : leg.arr, leg.no, kind);
+        var next = cell ? legTimeLine(lines[k], '', leg.no, kind) : legTimeLine(lines[k], '', '', kind);
         if (next !== lines[k]) { lines[k] = next; dirty = true; }
       }
       if (dirty) { day.schedule = lines.join('\n'); touched.push(i); }
@@ -546,6 +573,8 @@
   function refreshDayScheduleBox(i) {
     var ta = document.querySelector('#dayList textarea[data-k="schedule"][data-i="' + i + '"]');
     if (ta) ta.value = state.days[i].schedule || '';
+    var tm = document.querySelector('#dayList [data-k="time"][data-i="' + i + '"]');
+    if (tm) tm.value = state.days[i].time || '';
     var card = document.querySelector('#dayList .day[data-i="' + i + '"]');
     if (card) {
       var snip = card.querySelector('.day__snip');
@@ -732,18 +761,24 @@
     }).join('<br>');
   }
 
+  /* 시간 칸 — 「19:30 / 23:30」 두 줄은 진하게, 「전 일」 같은 글자는 보통 글씨로 */
+  function timeHTML(v) {
+    return String(v == null ? '' : v).split(/\r?\n/).map(function (line) {
+      var t = line.trim();
+      if (!t) return '';
+      return /^\d{1,2}:\d{2}$/.test(t) ? '<span class="d-flighttime">' + esc(t) + '</span>' : esc(t);
+    }).filter(Boolean).join('<br>');
+  }
+
+  /* 일정표는 모든 템플릿이 같은 5열 — 일자 | 지역 | 시간 | 여행일정 | 식사 */
   function dayTableHTML() {
     var rows = groupRows();
     if (!rows.length) return '';
-    var showTime = rows.some(function (r) { return (r.data.time || '').trim(); });
-    var showMeal = rows.some(function (r) { return (r.data.meals || '').trim(); });
 
     var cols = '<col style="width:110px"><col style="width:74px">' +
-      (showTime ? '<col style="width:52px">' : '') +
-      '<col>' + (showMeal ? '<col style="width:112px">' : '');
+      '<col style="width:58px"><col><col style="width:112px">';
 
-    var head = '<tr><th>일 자</th><th>지 역</th>' + (showTime ? '<th>시 간</th>' : '') +
-      '<th>여 행 일 정</th>' + (showMeal ? '<th>식 사</th>' : '') + '</tr>';
+    var head = '<tr><th>일 자</th><th>지 역</th><th>시 간</th><th>여 행 일 정</th><th>식 사</th></tr>';
 
     var body = rows.map(function (r) {
       var d = r.data || blankDay();
@@ -753,9 +788,9 @@
         '<td class="d-day jump' + (cell === '체류일' ? ' d-day--stay' : '') + '" data-jump-day="' + i + '"' +
         ' title="클릭하면 왼쪽 ' + (r.from + 1) + '일차 입력칸으로 이동합니다"><b>' + esc(cell) + '</b></td>' +
         dayEd(i, 'region', regionHTML(d.region), 'd-reg') +
-        (showTime ? dayEd(i, 'time', esc(d.time || ''), 'd-time') : '') +
+        dayEd(i, 'time', timeHTML(d.time), 'd-time') +
         dayEd(i, 'schedule', schHTML(d.schedule || ''), 'd-sch') +
-        (showMeal ? dayEd(i, 'meals', br(d.meals || ''), 'd-meal') : '') +
+        dayEd(i, 'meals', br(d.meals || ''), 'd-meal') +
         '</tr>';
       return html;
     }).join('');
@@ -803,12 +838,9 @@
      ---------------------------------------------------------------- */
   var sheetSig = '';
 
-  /* 일정표 칸 모양(시간·식사 칸 유무)이 바뀌었는지 판단용 서명 */
+  /* 일정표 행 수가 바뀌었는지 판단용 서명 (열은 항상 5열) */
   function dayTableSig() {
-    var rows = groupRows();
-    var st = rows.some(function (r) { return (r.data.time || '').trim(); }) ? 1 : 0;
-    var sm = rows.some(function (r) { return (r.data.meals || '').trim(); }) ? 1 : 0;
-    return rows.length + '-' + st + '-' + sm;
+    return String(groupRows().length);
   }
 
   function editTarget(el) {
@@ -837,7 +869,8 @@
       return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
     }
     if (t.k === 'region') return raw.replace(/[ \t]*\n[ \t]*/g, ' / ').replace(/^\s+|\s+$/g, '');
-    if (t.k === 'time') return raw.replace(/\n+/g, ' ').replace(/^\s+|\s+$/g, '');
+    /* 시간 칸은 「19:30」·「23:30」 두 줄 — 앞뒤 빈 줄만 정리하고 줄바꿈은 살린다 */
+    if (t.k === 'time') return raw.split('\n').map(function (s) { return s.trim(); }).filter(Boolean).join('\n');
     return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
   }
 
@@ -891,7 +924,7 @@
     if (t.k === 'schedule') { el.innerHTML = schHTML(d.schedule || ''); return; }
     if (t.k === 'region') { el.innerHTML = regionHTML(d.region); return; }
     if (t.k === 'meals') { el.innerHTML = br(d.meals || ''); return; }
-    el.innerHTML = esc(d.time || '');
+    el.innerHTML = timeHTML(d.time || '');
   }
 
   function editKeyOf(el) {
@@ -916,7 +949,7 @@
     } catch (e) { try { el.focus(); } catch (e2) { } }
   }
 
-  /* 시간·식사 칸 유무가 바뀌면 표를 다시 그려야 함 — 초점은 되돌려 준다 */
+  /* 칸 수가 아니라 행 수가 바뀌었을 때만 표를 다시 그린다 (열은 항상 5열) */
   function rerenderKeepFocus() {
     var active = document.activeElement;
     var key = (active && active !== document.body && $('sheet').contains(active)) ? editKeyOf(active) : null;
@@ -957,7 +990,7 @@
     if (text == null) return;
     e.preventDefault();
     text = String(text).replace(/\r\n?/g, '\n');
-    if (SINGLE_LINE[t.key] || t.k === 'time') text = text.replace(/\n+/g, ' ');
+    if (SINGLE_LINE[t.key]) text = text.replace(/\n+/g, ' ');
     try { document.execCommand('insertText', false, text); } catch (err) { }
   }
 
@@ -965,7 +998,8 @@
     var t = editTarget(e.target);
     if (!t) return;
     if (e.key === 'Escape') { e.target.blur(); return; }
-    if (e.key === 'Enter' && (SINGLE_LINE[t.key] || t.k === 'time')) {
+    /* 시간 칸은 두 줄까지 (19:30 / 23:30) — Enter를 막지 않는다 */
+    if (e.key === 'Enter' && SINGLE_LINE[t.key]) {
       e.preventDefault();
       e.target.blur();
     }
@@ -1122,7 +1156,7 @@
         '<div class="day__body">' +
         '<div class="f2">' +
         '<label class="f f--xs day__reg"><span>지역 <em>Enter로 여러 줄</em></span><textarea data-k="region" data-i="' + i + '" rows="2" placeholder="인천&#10;방콕&#10;나콘파톰">' + esc(d.region || '') + '</textarea></label>' +
-        '<label class="f f--xs"><span>시간</span><input type="text" data-k="time" data-i="' + i + '" value="' + esc(d.time || '') + '" placeholder="전 일" autocomplete="off"></label>' +
+        '<label class="f f--xs day__time"><span>시간 <em>두 줄까지</em></span><textarea data-k="time" data-i="' + i + '" rows="2" placeholder="전 일&#10;19:30">' + esc(d.time || '') + '</textarea></label>' +
         '</div>' +
         '<label class="f f--xs"><span>일정</span><textarea data-k="schedule" data-i="' + i + '" rows="4">' + esc(d.schedule || '') + '</textarea></label>' +
         '<label class="f f--xs"><span>식사</span><textarea data-k="meals" data-i="' + i + '" rows="2" placeholder="조: 리조트&#10;중: 리조트 한식">' + esc(d.meals || '') + '</textarea></label>' +
@@ -1715,7 +1749,7 @@
         var d = r.data || blankDay();
         var head = dayCellLabel(r);
         if ((d.region || '').trim()) head += ' · ' + regionLine(d.region);
-        if ((d.time || '').trim()) head += ' · ' + d.time;
+        if ((d.time || '').trim()) head += ' · ' + String(d.time).split(/\s*\n\s*/).filter(Boolean).join(' / ');
         L.push(head);
         String(d.schedule || '').split('\n').forEach(function (ln) {
           if (ln.trim()) L.push('  ' + ln.trim());
