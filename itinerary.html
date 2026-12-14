@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261214m">
+<link rel="stylesheet" href="css/itinerary.css?v=20261214n">
 </head>
 <body class="it-body">
 
@@ -56,6 +56,53 @@
           <button class="preset" type="button" data-preset="blank">
             <b>빈 일정표</b><span>처음부터 작성</span>
           </button>
+        </div>
+      </section>
+
+      <!-- 내 저장 일정표 (관리자 DB) -->
+      <section class="card saved" id="savedCard">
+        <h2 class="card__h">내 저장 일정표 <small id="savedWho">관리자 전용</small><button class="saved__out" type="button" id="savedLogout" hidden>로그아웃</button></h2>
+
+        <!-- 로그인 전 -->
+        <div id="savedGate">
+          <p class="tiny">관리자로 로그인하면 저장한 일정표를 어느 PC·휴대폰에서든 그대로 불러올 수 있습니다. 예약관리·정산서에 이미 로그인되어 있으면 자동으로 열립니다.</p>
+          <form id="savedLoginForm" autocomplete="on">
+            <label class="f f--xs"><span>이메일</span>
+              <input id="savedEmail" type="email" inputmode="email" autocomplete="username" placeholder="joontour1@gmail.com" required>
+            </label>
+            <label class="f f--xs"><span>비밀번호</span>
+              <input id="savedPw" type="password" autocomplete="current-password" required>
+            </label>
+            <button class="btn btn--go" type="submit" id="savedLoginBtn">로그인</button>
+            <p class="tiny saved__msg" id="savedLoginMsg" hidden></p>
+          </form>
+        </div>
+
+        <!-- 로그인 후 -->
+        <div id="savedBody" hidden>
+          <div class="saved__cur" id="savedCur" hidden>
+            <span class="saved__curlabel">불러온 일정표</span>
+            <b id="savedCurTitle"></b>
+            <button class="saved__link" type="button" id="savedDetach">새 일정표로</button>
+          </div>
+
+          <label class="f"><span>저장 제목
+            <button class="saved__auto" type="button" id="savedTitleAuto" title="지금 내용으로 제목을 다시 만듭니다">↻ 자동 제목</button>
+          </span>
+            <input id="savedTitle" type="text" maxlength="160" placeholder="270110 신상훈 4명 5박7일 다이너스티" autocomplete="off">
+          </label>
+
+          <div class="saved__acts">
+            <button class="btn btn--go" type="button" id="btnSaveDb">새로 저장</button>
+            <button class="btn" type="button" id="btnSaveAs" hidden>다른 이름으로</button>
+          </div>
+
+          <label class="f saved__searchf"><span>검색</span>
+            <input id="savedSearch" type="search" placeholder="날짜, 고객명, 골프장 검색 (예: 270105, 신상훈)" autocomplete="off">
+          </label>
+
+          <div class="saved__list" id="savedList"></div>
+          <p class="tiny saved__info" id="savedInfo"></p>
         </div>
       </section>
 
@@ -208,6 +255,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="js/itinerary.js?v=20261214m"></script>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/itinerary.js?v=20261214n"></script>
 </body>
 </html>
