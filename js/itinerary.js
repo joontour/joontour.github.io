@@ -29,6 +29,7 @@
       price: '1인 163만원 / 현금 기준',
       start: '2027-01-10',
       nights: 5,
+      redeye: true,
       noFlight: false,
       fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '19:30', arr: '23:30', next: false },
       fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '01:00', arr: '08:25', next: false },
@@ -63,7 +64,7 @@
           schedule: ['인천 출발', '방콕 도착',
             '기사 미팅 후 호텔로 이동 (약 80분 소요)',
             '리조트 체크인 후 휴식', 'RESORT : SILVERWOODS RESORT'].join('\n'),
-          meals: '석: 기내식'
+          meals: ''
         },
         {
           region: '방콕', time: '', group: false,
@@ -105,6 +106,7 @@
       price: '1인 150만원 / 현금기준',
       start: '2027-01-22',
       nights: 10,
+      redeye: true,
       noFlight: true,
       fltIn: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
       fltOut: { airline: '제주항공', route: '', dep: '', arr: '', next: false },
@@ -190,7 +192,7 @@
     var today = new Date();
     return {
       title: '', notice: '', recipient: '', pax: 2, teamName: '', price: '',
-      start: iso(addDays(today, 21)), nights: 4, noFlight: false,
+      start: iso(addDays(today, 21)), nights: 4, redeye: true, noFlight: false,
       fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '', arr: '', next: false },
       fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '', arr: '', next: false },
       includes: '', excludes: '', booking: '', features: '', meeting: '', hotel: '', footnote: '',
@@ -218,12 +220,13 @@
     var ms = new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate());
     return Math.round(ms / 86400000);
   }
-  function endDate() { return addDays(parseDate(state.start), state.nights); }
-  function periodText() { return state.nights + '박 ' + (state.nights + 1) + '일'; }
+  function endDate() { return addDays(parseDate(state.start), state.nights + (state.redeye ? 1 : 0)); }
+  function dayCount() { return state.nights + (state.redeye ? 1 : 0) + 1; }
+  function periodText() { return state.nights + '박 ' + dayCount() + '일'; }
   function rangeText() {
     var a = parseDate(state.start), b = endDate();
     var left = ymd(a) + '(' + WD[a.getDay()] + ')';
-    var right = (a.getFullYear() === b.getFullYear() ? md(b) : ymd(b)) + '(' + WD[b.getDay()] + ')';
+    var right = (a.getFullYear() === b.getFullYear() ? pad(b.getMonth() + 1) + '.' + pad(b.getDate()) : ymd(b)) + '(' + WD[b.getDay()] + ')';
     return left + ' ~ ' + right;
   }
 
@@ -440,6 +443,7 @@
     $('fStart').value = state.start || '';
     $('fEnd').value = iso(endDate());
     $('fNights').value = state.nights;
+    $('fRedeye').checked = state.redeye !== false;
     $('fNoFlight').checked = !!state.noFlight;
     $('fInRoute').value = state.fltIn.route || '';
     $('fInDep').value = state.fltIn.dep || '';
@@ -489,7 +493,7 @@
   }
 
   function fitDays() {
-    var need = state.nights + 1;
+    var need = dayCount();
     while (state.days.length < need) state.days.push(blankDay());
     if (state.days.length > need) state.days.length = need;
   }
@@ -526,11 +530,20 @@
 
     $('fEnd').addEventListener('change', function () {
       if (!this.value) return;
-      var n = diffDays(parseDate(state.start), parseDate(this.value));
+      var n = diffDays(parseDate(state.start), parseDate(this.value)) - (state.redeye ? 1 : 0);
       if (n < 1) { n = 1; }
       state.nights = Math.min(n, 40);
       this.value = iso(endDate());
       $('fNights').value = state.nights;
+      fitDays();
+      renderDayList();
+      renderSheet();
+      save();
+    });
+
+    $('fRedeye').addEventListener('change', function () {
+      state.redeye = this.checked;
+      $('fEnd').value = iso(endDate());
       fitDays();
       renderDayList();
       renderSheet();
@@ -656,6 +669,7 @@
       if (!s.fltIn) s.fltIn = { airline: '', route: '', dep: '', arr: '', next: false };
       if (!s.fltOut) s.fltOut = { airline: '', route: '', dep: '', arr: '', next: false };
       if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
+      if (typeof s.redeye !== 'boolean') s.redeye = true;
       return s;
     } catch (e) { return null; }
   }
