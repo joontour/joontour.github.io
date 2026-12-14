@@ -158,6 +158,7 @@
         { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
         { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
         { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '시라차', time: '전 일', group: true, schedule: '', meals: '' },
         {
           region: '시라차 / 방콕', time: '전 일', group: false,
           schedule: ['호텔 조식 후 체크아웃',
@@ -288,14 +289,14 @@
     var had = (leg.airline || '').trim();
     var time = '';
     if (leg.dep || leg.arr) {
-      time = '<span class="tbi__t">' + esc(fmtTime(leg.dep) || '-') + ' → ' + esc(fmtTime(leg.arr) || '-') +
-        (leg.next ? '<em>(+1일)</em>' : '') + '</span>';
+      time = esc(fmtTime(leg.dep) || '-') + ' → ' + esc(fmtTime(leg.arr) || '-') +
+        (leg.next ? '<em>(+1일)</em>' : '');
     }
     return '<tr>' +
       '<td class="tbi__k">' + kind + '</td>' +
       '<td class="tbi__r">' + esc(leg.route || '') + '</td>' +
       '<td class="tbi__a">' + esc(had) + '</td>' +
-      (time ? '<td>' + time + '</td>' : '<td></td>') +
+      (time ? '<td class="tbi__t">' + time + '</td>' : '<td></td>') +
       '</tr>';
   }
 
