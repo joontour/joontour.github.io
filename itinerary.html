@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261214r">
+<link rel="stylesheet" href="css/itinerary.css?v=20261214s">
 </head>
 <body class="it-body">
 
@@ -49,6 +49,9 @@
         <div class="presets">
           <button class="preset" type="button" data-preset="dynasty">
             <b>다이너스티</b><span>체류형 · 5박 7일</span>
+          </button>
+          <button class="preset" type="button" data-preset="kkj">
+            <b>기타큐슈 벳부</b><span>일본 · 3박 4일</span>
           </button>
           <button class="preset" type="button" data-preset="sirarcha">
             <b>시라차 4색</b><span>이동형 · 10박 12일</span>
@@ -164,7 +167,22 @@
           </label>
           <div class="f"><span>표시</span><output class="out" id="oPeriod">5박 7일</output></div>
         </div>
-        <label class="chk chk--sm"><input id="fRedeye" type="checkbox" checked> 새벽 귀국편 — 마지막 날 밤 비행이라 하루 늘림 (5박 → 7일)</label>
+        <div class="f">
+          <span>귀국 방식 — 박수는 그대로, 기간만 하루 차이</span>
+          <div class="rmode" id="fReturnMode" role="radiogroup" aria-label="귀국 방식 — 당일 귀국 / 밤비행 귀국">
+            <label class="rmode__b" data-mode="same">
+              <input type="radio" name="fReturnMode" id="fRmodeSame" value="same">
+              <span class="rmode__ic" aria-hidden="true">☀️</span>
+              <span class="rmode__tx"><b>당일 귀국</b><small>일본·중국 등 · 3박 → <b>4일</b></small></span>
+            </label>
+            <label class="rmode__b" data-mode="night">
+              <input type="radio" name="fReturnMode" id="fRmodeNight" value="night">
+              <span class="rmode__ic" aria-hidden="true">🌙</span>
+              <span class="rmode__tx"><b>밤비행 귀국</b><small>동남아 등 · 3박 → <b>5일</b></small></span>
+            </label>
+          </div>
+          <p class="rmode__hint" id="rmodeHint"></p>
+        </div>
       </section>
 
       <!-- 항공 -->
@@ -243,7 +261,7 @@
       <!-- 일자별 일정 -->
       <section class="card">
         <h2 class="card__h">일자별 일정 <small>날짜·요일 자동</small></h2>
-        <p class="tiny">출발일과 박수를 바꾸면 날짜·요일이 다시 계산됩니다. 여러 날 내용이 같으면 <b>체류일 묶기</b>를 켜 한 줄로 합칩니다.</p>
+        <p class="tiny">출발일과 박수를 바꾸면 날짜·요일이 다시 계산됩니다. 여러 날 내용이 같으면 <b>체류일 묶기</b>를 켜 한 줄로 합칩니다.<br><b>지역</b> 칸은 Enter로 줄을 나눠 여러 줄로 넣을 수 있습니다 — <b>인천 / 방콕 / 나콘파톰</b>처럼 공항과 실제 골프장·호텔 소재지를 차례로 (「/」로 나눠 써도 됩니다).</p>
         <div id="dayList"></div>
       </section>
 
@@ -270,6 +288,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261214v"></script>
+<script src="js/itinerary.js?v=20261214w"></script>
 </body>
 </html>

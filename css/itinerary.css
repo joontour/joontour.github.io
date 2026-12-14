@@ -102,7 +102,9 @@ h1,h2,p{margin:0}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .f2--3{grid-template-columns:1fr 1fr 1fr}
 .f--xs>span{font-size:10.5px}
+.f--xs>span em{font-style:normal;font-weight:400;color:#b0b9b4;font-size:9.5px;letter-spacing:0;margin-left:2px}
 .f--xs input,.f--xs textarea{font-size:12px;padding:6px 8px}
+.day__reg textarea{min-height:46px;line-height:1.5}
 .out{
   display:block;border:1px dashed #c9d4ce;background:#f4f8f5;border-radius:7px;
   padding:7px 9px;font-size:13px;font-weight:700;color:var(--green);text-align:center;
@@ -129,6 +131,28 @@ h1,h2,p{margin:0}
 .chk--line{padding:7px 9px;border:1px solid var(--line2);background:#f8faf9;border-radius:7px}
 .chk--sm{font-size:11px;margin:0}
 .tiny{margin:-2px 0 9px;font-size:11px;color:var(--ink-soft);line-height:1.5}
+
+/* 귀국 방식 — 당일 귀국(일본·중국) / 밤비행 귀국(동남아) */
+.rmode{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rmode__b{
+  position:relative;display:flex;align-items:flex-start;gap:7px;
+  border:1.5px solid var(--line);background:#fbfcfb;border-radius:9px;padding:9px 9px 8px;
+  cursor:pointer;line-height:1.3;transition:border-color .12s,background-color .12s;
+}
+.rmode__b:hover{border-color:var(--green-mid);background:#f4f9f6}
+.rmode__b input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}
+.rmode__ic{font-size:16px;line-height:1.15;flex:0 0 auto}
+.rmode__tx{min-width:0}
+.rmode__tx>b{display:block;font-size:12.5px;font-weight:700;color:var(--green-deep);letter-spacing:-.02em}
+.rmode__tx>small{display:block;font-size:10.5px;color:var(--ink-soft);margin-top:3px;letter-spacing:0;line-height:1.35}
+.rmode__tx>small>b{font-weight:700;color:var(--green-mid)}
+.rmode__b.is-on{border-color:var(--green);background:#eef6f1;box-shadow:inset 0 0 0 1px var(--green)}
+.rmode__b.is-on .rmode__tx>b{color:var(--green)}
+.rmode__b.is-on::after{content:"✓";position:absolute;top:5px;right:7px;font-size:11px;font-weight:700;color:var(--green);line-height:1}
+.rmode__b:focus-within{outline:2px solid rgba(42,107,87,.32);outline-offset:1px}
+.rmode__hint{margin:7px 0 0;font-size:11px;color:var(--ink-soft);line-height:1.5}
+.rmode__hint b{color:var(--green);font-weight:700}
+@media (max-width:440px){.rmode{grid-template-columns:1fr}}
 
 /* 항공 레그 */
 .leg{border:1px solid var(--line2);border-radius:8px;padding:9px 10px;margin-bottom:8px;background:#fbfcfb}

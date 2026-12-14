@@ -37,6 +37,15 @@
     '농협 031-215-18722-08 ㈜준투어'
   ].join('\n');
 
+  /* 기타큐슈 — 항공요금+예약금 1인 50만원 (원본 HWP 기준) */
+  var BOOKING_KKJ = [
+    '여권사본을 보내주세요. (혹은 여권상 영문·한글 성함, 생년월일 카톡으로 주시면 됩니다)',
+    '항공요금 + 예약금 1인 50만원 입금 부탁드립니다.',
+    '잔금은 여행 출발 15일 전까지 입금 부탁드립니다.',
+    '국민은행 279802-04-072058 신상훈',
+    '농협 031-215-18722-08 ㈜준투어'
+  ].join('\n');
+
   var PRESETS = {
     dynasty: {
       title: '태국 다이너스티 골프리조트',
@@ -79,39 +88,112 @@
       footnote: '',
       days: [
         {
-          region: '인천 / 방콕', time: '', group: false,
+          region: '인천\n방콕\n나콘파톰', time: '', group: false,
           schedule: ['19:30 인천 출발', '23:30 방콕 도착',
             '기사 미팅 후 호텔로 이동 (약 80분 소요)',
             '리조트 체크인 후 휴식', 'RESORT : SILVERWOODS RESORT'].join('\n'),
           meals: ''
         },
         {
-          region: '방콕', time: '', group: false,
+          region: '나콘파톰', time: '', group: false,
           schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
             '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
             '석식 후 휴식, 자유시간'].join('\n'),
           meals: ['조: 리조트', '중: 리조트 한식', '석: 리조트 한식'].join('\n')
         },
         {
-          region: '방콕', time: '', group: true,
+          region: '나콘파톰', time: '', group: true,
           schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
             '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
             '* NCRCC 외부라운드 무료 — 현지 조율, 3박 이내 일정 중 1회',
             '석식 후 휴식, 자유시간'].join('\n'),
           meals: ['조: 리조트', '중: 리조트 한식', '석: 리조트 한식'].join('\n')
         },
-        { region: '방콕', time: '', group: true, schedule: '', meals: '' },
-        { region: '방콕', time: '', group: true, schedule: '', meals: '' },
+        { region: '나콘파톰', time: '', group: true, schedule: '', meals: '' },
+        { region: '나콘파톰', time: '', group: true, schedule: '', meals: '' },
         {
-          region: '방콕', time: '', group: false,
+          region: '나콘파톰', time: '', group: false,
           schedule: ['리조트 조식 후, 골프장 이동 — 캐디·카트 리조트 대기 (이동거리 1분)',
             '다이너스티CC 라운드 주중 36홀 / 주말 및 공휴일 18홀',
             '레이트 체크아웃 18:00 / 석식 후 공항 이동'].join('\n'),
           meals: ['조: 리조트', '중: 리조트 한식', '석: 리조트 한식'].join('\n')
         },
         {
-          region: '방콕 / 인천', time: '', group: false,
+          region: '나콘파톰\n방콕\n인천', time: '', group: false,
           schedule: ['01:00 방콕 출발', '08:25 인천 도착'].join('\n'), meals: ''
+        }
+      ]
+    },
+
+    /* 일본 기타큐슈(벳부) 3박 4일 — 당일 귀국
+       원본: [이현직]261210 기타큐슈 진에어 석석 뱃부 3박4일 HWP */
+    kkj: {
+      title: '일본 뱃부 골프 안내 — 기타큐슈 공항이용',
+      notice: '※ 26년 11월 4일 기준 실시간 항공권 기준입니다.',
+      recipient: '이○○ 고객님',
+      sender: '',
+      pax: 8,
+      teamName: '이○○ 고객님',
+      price: '1인 159만원 / 현금기준',
+      start: '2026-12-10',
+      nights: 3,
+      redeye: false,
+      noFlight: false,
+      fltIn: { airline: '진에어', route: 'ICN-KKJ', dep: '16:05', arr: '17:30', no: '', next: false },
+      fltOut: { airline: '진에어', route: 'KKJ-ICN', dep: '18:30', arr: '20:05', no: '', next: false },
+      includes: [
+        '· 진에어 왕복 항공권 - 수하물 1인 15KG',
+        '· 여행자보험',
+        '· 호텔 – 카메노이 2인1실 / 시내 위치',
+        '· 그린피+카트 – 18홀X3일 / 뱃부(36홀코스) or 뱃부노모리 or 써니힐 or 오기야마CC 18홀',
+        '· 식사 - 리조트 조식',
+        '· 공항-호텔 간 차량비',
+        '· 호텔-골프장 간 차량비',
+        '· 뱃부노모리, 써니힐CC 라운드 시 중식비용 1인 1000엔 포함'
+      ].join('\n'),
+      excludes: [
+        '· 중식(클럽하우스), 석식 - 시내 중심가 위치 시내 자유 석식',
+        '· 코스 내 페어웨이 진입 비용'
+      ].join('\n'),
+      booking: BOOKING_KKJ,
+      features: '',
+      meeting: '',
+      hotel: '',
+      footnote: '',
+      days: [
+        {
+          region: '인천\n기타큐슈\n뱃부', time: '', group: false,
+          schedule: ['16:05 인천 출발', '17:30 기타큐슈 도착',
+            '기사 미팅 뱃부 호텔 이동 1시간 20~30분 이동',
+            '* 자유석식',
+            'HOTEL : 카메노이 호텔 2인1실'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '뱃부', time: '전 일', group: false,
+          schedule: ['조식 후 골프장 이동',
+            '뱃부 or 뱃부노모리 or 써니힐 or 오기야마CC 18홀 라운드',
+            '호텔이동 후 휴식',
+            'HOTEL : 카메노이 호텔 2인1실'].join('\n'),
+          meals: ['조: 호텔식', '중: 클럽하우스', '석: 자유석식'].join('\n')
+        },
+        {
+          region: '뱃부', time: '전 일', group: false,
+          schedule: ['조식 후 골프장 이동',
+            '뱃부 or 뱃부노모리 or 써니힐 or 오기야마CC 18홀 라운드',
+            '호텔이동 후 휴식',
+            'HOTEL : 카메노이 호텔 2인1실'].join('\n'),
+          meals: ['조: 호텔식', '중: 클럽하우스', '석: 자유석식'].join('\n')
+        },
+        {
+          region: '뱃부\n기타큐슈\n인천', time: '', group: false,
+          schedule: ['조식 후 체크아웃 골프장 이동',
+            '뱃부 or 뱃부노모리 or 써니힐 or 오기야마CC 18홀 라운드',
+            '라운드 후 공항이동',
+            '18:30 기타큐슈 출발',
+            '20:05 인천 도착',
+            '* 이동거리: 호텔-뱃부CC 25분, 써니힐CC 30분, 오기야마CC 20분'].join('\n'),
+          meals: ['조: 호텔식', '중: 클럽하우스'].join('\n')
         }
       ]
     },
@@ -263,12 +345,44 @@
   }
   function endDate() { return addDays(parseDate(state.start), state.nights + (state.redeye ? 1 : 0)); }
   function dayCount() { return state.nights + (state.redeye ? 1 : 0) + 1; }
-  function periodText() { return state.nights + '박 ' + dayCount() + '일'; }
-  function rangeText() {
+  function periodText() { return state.nights + '박 ' + dayCount() + '일'; }  function rangeText() {
     var a = parseDate(state.start), b = endDate();
     var left = ymd(a) + '(' + WD[a.getDay()] + ')';
     var right = (a.getFullYear() === b.getFullYear() ? pad(b.getMonth() + 1) + '.' + pad(b.getDate()) : ymd(b)) + '(' + WD[b.getDay()] + ')';
     return left + ' ~ ' + right;
+  }
+
+  /* ----------------------------------------------------------------
+     귀국 방식 — 당일 귀국 / 밤비행 귀국
+     · 당일 귀국(redeye=false): 3박 → 4일, 귀국일 = 출발일 + 3일 (일본·중국)
+     · 밤비행 귀국(redeye=true): 3박 → 5일, 귀국일 = 출발일 + 4일 (동남아)
+     ---------------------------------------------------------------- */
+  function syncReturnModeUI() {
+    var same = !state.redeye;
+    var a = $('fRmodeSame'), n = $('fRmodeNight'), hint = $('rmodeHint');
+    if (!a || !n || !hint) return;
+    a.checked = same;
+    n.checked = !same;
+    Array.prototype.forEach.call(document.querySelectorAll('#fReturnMode .rmode__b'), function (b) {
+      var on = (b.getAttribute('data-mode') === 'same') === same;
+      b.classList.toggle('is-on', on);
+    });
+    var s = parseDate(state.start), e = endDate();
+    hint.innerHTML = '지금 <b>' + periodText() + '</b> · ' + ymd(s) + '(' + WD[s.getDay()] + ') → ' +
+      mdw(e) + ' 귀국 — 박수는 그대로 두고 위 버튼만 바꾸면 기간이 하루 달라집니다.';
+  }
+
+  function setReturnMode(night) {
+    night = !!night;
+    if (!!state.redeye === night) { syncReturnModeUI(); return; }
+    state.redeye = night;
+    $('fEnd').value = iso(endDate());
+    fitDays();
+    applyFlightTimes();
+    renderDayList();
+    renderSheet();
+    save();
+    toast((night ? '밤비행 귀국' : '당일 귀국') + ' — ' + periodText() + ' 기준으로 계산했습니다.', 'ok');
   }
 
   /* ----------------------------------------------------------------
@@ -290,10 +404,15 @@
     return t;
   }
 
-  /* 지역 — 「인천 / 방콕」 또는 줄바꿈 둘 다 두 줄로 */
+  /* 지역 — 「인천 / 방콕 / 나콘파톰」 또는 줄바꿈 모두 여러 줄로 */
   function regionHTML(v) {
     return String(v == null ? '' : v).split(/[\/\n]/).map(function (t) { return esc(t.trim()); })
       .filter(Boolean).join('<br>');
+  }
+  /* 지역값을 한 줄로 — 카톡 텍스트·제목·미리보기 요약용 */
+  function regionLine(v) {
+    return String(v == null ? '' : v).split(/[\/\n]/).map(function (t) { return t.trim(); })
+      .filter(Boolean).join(' / ');
   }
 
   /* ----------------------------------------------------------------
@@ -649,6 +768,7 @@
     $('sheet').innerHTML = sheetHTML();
     sheetSig = dayTableSig();
     $('oPeriod').textContent = periodText();
+    syncReturnModeUI();
     $('autosave').textContent = '작업 내용은 이 브라우저에 자동 저장됩니다.';
     refreshAutoTitle();
   }
@@ -828,7 +948,7 @@
     var t = editTarget(e.target);
     if (!t) return;
     if (e.key === 'Escape') { e.target.blur(); return; }
-    if (e.key === 'Enter' && (SINGLE_LINE[t.key] || t.k === 'region' || t.k === 'time')) {
+    if (e.key === 'Enter' && (SINGLE_LINE[t.key] || t.k === 'time')) {
       e.preventDefault();
       e.target.blur();
     }
@@ -944,7 +1064,6 @@
     $('fStart').value = state.start || '';
     $('fEnd').value = iso(endDate());
     $('fNights').value = state.nights;
-    $('fRedeye').checked = state.redeye !== false;
     $('fNoFlight').checked = !!state.noFlight;
     $('fInRoute').value = state.fltIn.route || '';
     $('fInDep').value = state.fltIn.dep || '';
@@ -965,11 +1084,12 @@
     $('fFoot').value = state.footnote || '';
     syncAirlineUI();
     $('flightBox').hidden = !!state.noFlight;
+    syncReturnModeUI();
     renderDayList();
   }
 
   function snippetOf(d) {
-    var t = (d.schedule || '').split('\n')[0] || (d.region || '');
+    var t = (d.schedule || '').split('\n')[0] || regionLine(d.region);
     return t;
   }
 
@@ -985,7 +1105,7 @@
         '<span class="day__snip">' + esc(snippetOf(d)) + '</span></summary>' +
         '<div class="day__body">' +
         '<div class="f2">' +
-        '<label class="f f--xs"><span>지역</span><input type="text" data-k="region" data-i="' + i + '" value="' + esc(d.region || '') + '" placeholder="방콕" autocomplete="off"></label>' +
+        '<label class="f f--xs day__reg"><span>지역 <em>Enter로 여러 줄</em></span><textarea data-k="region" data-i="' + i + '" rows="2" placeholder="인천&#10;방콕&#10;나콘파톰">' + esc(d.region || '') + '</textarea></label>' +
         '<label class="f f--xs"><span>시간</span><input type="text" data-k="time" data-i="' + i + '" value="' + esc(d.time || '') + '" placeholder="전 일" autocomplete="off"></label>' +
         '</div>' +
         '<label class="f f--xs"><span>일정</span><textarea data-k="schedule" data-i="' + i + '" rows="4">' + esc(d.schedule || '') + '</textarea></label>' +
@@ -996,10 +1116,19 @@
     $('dayList').innerHTML = html;
   }
 
+  /* 칸 수를 맞춘다 — 줄어든 날은 버리지 않고 _spare 에 담아 두었다가 늘어나면 되살린다
+     (당일귀국 ↔ 밤비행귀국 전환으로 하루가 줄었다 늘어도 적어 둔 내용이 살아 있음) */
   function fitDays() {
     var need = dayCount();
-    while (state.days.length < need) state.days.push(blankDay());
-    if (state.days.length > need) state.days.length = need;
+    if (!Array.isArray(state._spare)) state._spare = [];
+    while (state.days.length < need) {
+      var back = state._spare.pop();
+      state.days.push(back ? dayNorm(back) : blankDay());
+    }
+    if (state.days.length > need) {
+      state._spare = state.days.slice(need).concat(state._spare);
+      state.days.length = need;
+    }
   }
 
   function renderAll() {
@@ -1025,14 +1154,14 @@
 
     bindDateFields();
 
-    $('fRedeye').addEventListener('change', function () {
-      state.redeye = this.checked;
-      $('fEnd').value = iso(endDate());
-      fitDays();
-      applyFlightTimes();
-      renderDayList();
-      renderSheet();
-      save();
+    /* 귀국 방식 — 당일 귀국 / 밤비행 귀국 (라디오 두 개) */
+    [['fRmodeSame', false], ['fRmodeNight', true]].forEach(function (t) {
+      var el = $(t[0]);
+      if (!el) return;
+      el.addEventListener('change', function () {
+        if (!el.checked) return;
+        setReturnMode(t[1]);
+      });
     });
 
     $('fNights').addEventListener('input', function () {
@@ -1266,6 +1395,8 @@
     }, true);
   }
 
+  var PRESET_NAMES = { dynasty: '다이너스티', kkj: '기타큐슈 벳부', sirarcha: '시라차 4색', blank: '빈 일정표' };
+
   function bindPresets() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) {
       b.addEventListener('click', function () {
@@ -1281,7 +1412,7 @@
         save();
         savedSyncUI();
         savedRenderList();
-        toast('「' + (k === 'blank' ? '빈 일정표' : (k === 'dynasty' ? '다이너스티' : '시라차 4색')) + '」 템플릿을 불러왔습니다.');
+        toast('「' + (PRESET_NAMES[k] || k) + '」 템플릿을 불러왔습니다.', 'ok');
       });
     });
   }
@@ -1327,6 +1458,16 @@
   }
 
   /* 예전에 저장된 일정표(localStorage·DB)에 빠진 칸을 기본값으로 맞춤 */
+  function dayNorm(d) {
+    return {
+      region: typeof d.region === 'string' ? d.region : '',
+      time: typeof d.time === 'string' ? d.time : '',
+      group: !!d.group,
+      schedule: typeof d.schedule === 'string' ? d.schedule : '',
+      meals: typeof d.meals === 'string' ? d.meals : ''
+    };
+  }
+
   function normalizeState(s) {
     if (!s || !Array.isArray(s.days) || !s.start) return null;
     if (!s.fltIn) s.fltIn = { airline: '', route: '', dep: '', arr: '', no: '', next: false };
@@ -1341,15 +1482,7 @@
     else if (s.sender.trim() === OLD_SENDER) s.sender = '';
     if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
     if (typeof s.redeye !== 'boolean') s.redeye = true;
-    s.days = s.days.map(function (d) {
-      return {
-        region: typeof d.region === 'string' ? d.region : '',
-        time: typeof d.time === 'string' ? d.time : '',
-        group: !!d.group,
-        schedule: typeof d.schedule === 'string' ? d.schedule : '',
-        meals: typeof d.meals === 'string' ? d.meals : ''
-      };
-    });
+    s.days = s.days.map(dayNorm);
     return s;
   }
 
@@ -1554,7 +1687,7 @@
       rows.forEach(function (r) {
         var d = r.data || blankDay();
         var head = dayCellLabel(r);
-        if ((d.region || '').trim()) head += ' · ' + d.region.replace(/\s*\/\s*/g, ' / ');
+        if ((d.region || '').trim()) head += ' · ' + regionLine(d.region);
         if ((d.time || '').trim()) head += ' · ' + d.time;
         L.push(head);
         String(d.schedule || '').split('\n').forEach(function (ln) {
@@ -1644,7 +1777,7 @@
     var all = (state.days || []).map(function (d) { return (d.schedule || '') + ' ' + (d.region || ''); }).join('\n');
     var m = all.match(/([가-힣A-Za-z]{2,12})\s*(?:CC|cc|씨씨|골프장|리조트)/);
     if (m) return m[1];
-    var reg = String((state.days && state.days[0] && state.days[0].region) || '').split('/').pop().trim();
+    var reg = regionLine((state.days && state.days[0] && state.days[0].region) || '').split(' / ').pop();
     return reg;
   }
 
