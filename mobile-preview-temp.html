@@ -12,9 +12,15 @@
 </style>
 </head>
 <body>
-<figure><figcaption>itinerary.html — 390px</figcaption><iframe src="itinerary.html"></iframe></figure>
-<figure><figcaption>admin.html — 390px</figcaption><iframe src="admin.html"></iframe></figure>
-<figure><figcaption>settlement.html — 390px</figcaption><iframe src="settlement.html"></iframe></figure>
-<figure><figcaption>hq.html — 390px</figcaption><iframe src="hq.html"></iframe></figure>
+<script>
+  var v = '?m=1&t=' + Date.now();
+  function frame(title, src) {
+    document.write('<figure><figcaption>' + title + ' — 390px</figcaption><iframe src="' + src + v + '"></iframe></figure>');
+  }
+  frame('itinerary.html', 'itinerary.html');
+  frame('admin.html', 'admin.html');
+  frame('settlement.html', 'settlement.html');
+  frame('hq.html', 'hq.html');
+</script>
 </body>
 </html>
