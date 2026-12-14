@@ -426,14 +426,16 @@
     if ((state.sender || '').trim()) rows.push(['발 신', edSpan('sender', esc(state.sender))]);
     var team = (state.teamName || '').trim();
     if (team && team !== who) rows.push(['팀 명', edSpan('teamName', esc(team))]);
-    rows.push(['일 정', '<span class="v jump" data-jump="fStart" data-jump-label="날짜(출발일·박수)" title="클릭하면 왼쪽 날짜·항공 입력칸으로 이동합니다">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>']);
+    rows.push(['일 정', '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>',
+      'class="jump" data-jump="fStart" data-jump-label="날짜 입력칸" title="클릭하면 왼쪽 날짜·항공 입력칸으로 이동합니다"']);
     if ((state.price || '').trim()) rows.push(['여행요금', edSpan('price', esc(state.price))]);
     var fl = flightBlockHTML();
-    if (fl) rows.push(['항공스케줄', '<div class="jump" data-jump="fInRoute" data-jump-label="항공 스케줄" title="클릭하면 왼쪽 항공 입력칸으로 이동합니다">' + fl + '</div>']);
+    if (fl) rows.push(['항공스케줄', fl,
+      'class="jump" data-jump="fInRoute" data-jump-label="항공 스케줄 입력칸" title="클릭하면 왼쪽 항공 입력칸으로 이동합니다"']);
     if (!rows.length) return '';
     var html = '<table class="tb tb--sum"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
+      html += '<tr><th>' + br(r[0]) + '</th><td' + (r[2] ? ' ' + r[2] : '') + '>' + r[1] + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
