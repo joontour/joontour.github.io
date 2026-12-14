@@ -53,7 +53,6 @@
       recipient: '김○○ 고객님',
       sender: '',
       pax: 2,
-      teamName: '김○○ 고객님',
       price: '1인 163만원 / 현금 기준',
       start: '2027-01-10',
       nights: 5,
@@ -133,7 +132,6 @@
       recipient: '이○○ 고객님',
       sender: '',
       pax: 8,
-      teamName: '이○○ 고객님',
       price: '1인 159만원 / 현금기준',
       start: '2026-12-10',
       nights: 3,
@@ -204,7 +202,6 @@
       recipient: '심○○ 고객님',
       sender: '',
       pax: 2,
-      teamName: '심○○ 고객님',
       price: '1인 150만원 / 현금기준',
       start: '2027-01-22',
       nights: 10,
@@ -288,7 +285,7 @@
   function blankState() {
     var today = new Date();
     return {
-      title: '', notice: '', recipient: '', sender: '', pax: 2, teamName: '', price: '',
+      title: '', notice: '', recipient: '', sender: '', pax: 2, price: '',
       start: iso(addDays(today, 21)), nights: 4, redeye: true, noFlight: false,
       fltIn: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
       fltOut: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
@@ -419,9 +416,9 @@
      오른쪽 미리보기 직접 편집 — 공통
      ---------------------------------------------------------------- */
   var ED = ' contenteditable="true" spellcheck="false"';
-  var SINGLE_LINE = { title: 1, notice: 1, recipient: 1, sender: 1, teamName: 1, price: 1, pax: 1, hotel: 1 };
+  var SINGLE_LINE = { title: 1, notice: 1, recipient: 1, sender: 1, price: 1, pax: 1, hotel: 1 };
   var FIELD_INPUT = {
-    title: 'fTitle', notice: 'fNotice', recipient: 'fRecipient', sender: 'fSender', teamName: 'fTeamName',
+    title: 'fTitle', notice: 'fNotice', recipient: 'fRecipient', sender: 'fSender',
     price: 'fPrice', pax: 'fPax', includes: 'fIncludes', excludes: 'fExcludes', booking: 'fBooking',
     features: 'fFeatures', meeting: 'fMeeting', hotel: 'fHotel', footnote: 'fFoot'
   };
@@ -621,8 +618,6 @@
         (pax > 0 ? ' / <span class="dim ed" data-edit="pax"' + ED + '>' + pax + '명</span>' : '')]);
     }
     if ((state.sender || '').trim()) rows.push(['발 신', edSpan('sender', esc(state.sender))]);
-    var team = (state.teamName || '').trim();
-    if (team && team !== who) rows.push(['팀 명', edSpan('teamName', esc(team))]);
     rows.push(['일 정', '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>',
       'class="jump" data-jump="fStart" data-jump-label="날짜 입력칸" title="클릭하면 왼쪽 날짜·항공 입력칸으로 이동합니다"']);
     if ((state.price || '').trim()) rows.push(['여행요금', edSpan('price', esc(state.price), 'v-price')]);
@@ -1035,7 +1030,7 @@
      ---------------------------------------------------------------- */
   var TEXT_FIELDS = {
     fTitle: 'title', fNotice: 'notice', fRecipient: 'recipient', fSender: 'sender', fPax: 'pax',
-    fTeamName: 'teamName', fPrice: 'price', fIncludes: 'includes', fExcludes: 'excludes',
+    fPrice: 'price', fIncludes: 'includes', fExcludes: 'excludes',
     fBooking: 'booking', fFeatures: 'features', fMeeting: 'meeting', fHotel: 'hotel', fFoot: 'footnote'
   };
 
@@ -1059,7 +1054,6 @@
     $('fRecipient').value = state.recipient || '';
     $('fSender').value = state.sender || '';
     $('fPax').value = state.pax || '';
-    $('fTeamName').value = state.teamName || '';
     $('fPrice').value = state.price || '';
     $('fStart').value = state.start || '';
     $('fEnd').value = iso(endDate());
@@ -1480,6 +1474,8 @@
     if (typeof s.sender !== 'string') s.sender = '';
     /* 레터헤드에 이미 「대표 신상훈」이 크게 들어가므로 예전 기본값 발신 줄은 비운다 */
     else if (s.sender.trim() === OLD_SENDER) s.sender = '';
+    /* 「팀명」 칸은 없앴다 — 예전에 저장된 값이 남아 있어도 무시하고 지운다 */
+    delete s.teamName;
     if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
     if (typeof s.redeye !== 'boolean') s.redeye = true;
     s.days = s.days.map(dayNorm);
@@ -1653,10 +1649,10 @@
     if ((state.notice || '').trim()) L.push(state.notice.trim());
     L.push('');
 
-    if ((state.recipient || '').trim()) L.push('수신 : ' + state.recipient.trim());
-    var team = (state.teamName || state.recipient || '').trim();
     var pax = parseInt(state.pax, 10);
-    if (team) L.push('팀명 : ' + team + (pax > 0 ? ' / ' + pax + '명' : ''));
+    if ((state.recipient || '').trim()) {
+      L.push('수신 : ' + state.recipient.trim() + (pax > 0 ? ' / ' + pax + '명' : ''));
+    }
     L.push('일정 : ' + rangeText() + ' / ' + periodText());
     if ((state.price || '').trim()) L.push('여행요금 : ' + state.price.trim());
 
@@ -1805,7 +1801,7 @@
   }
 
   function buildSearchText(title) {
-    var hay = [title, customerOf(), state.title, state.price, state.hotel, state.teamName];
+    var hay = [title, customerOf(), state.title, state.price, state.hotel];
     dateWords(parseDate(state.start)).forEach(function (w) { hay.push(w); });
     dateWords(endDate()).forEach(function (w) { hay.push(w); });
     (state.days || []).forEach(function (d) { hay.push(d.region, d.schedule, d.meals); });
