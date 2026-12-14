@@ -261,6 +261,30 @@
     return t;
   }
 
+  /* 지역 — 「인천 / 방콕」 또는 줄바꿈 둘 다 두 줄로 */
+  function regionHTML(v) {
+    return String(v == null ? '' : v).split(/[\/\n]/).map(function (t) { return esc(t.trim()); })
+      .filter(Boolean).join('<br>');
+  }
+
+  /* ----------------------------------------------------------------
+     오른쪽 미리보기 직접 편집 — 공통
+     ---------------------------------------------------------------- */
+  var ED = ' contenteditable="true" spellcheck="false"';
+  var SINGLE_LINE = { title: 1, notice: 1, recipient: 1, sender: 1, teamName: 1, price: 1, pax: 1, hotel: 1 };
+  var FIELD_INPUT = {
+    title: 'fTitle', notice: 'fNotice', recipient: 'fRecipient', sender: 'fSender', teamName: 'fTeamName',
+    price: 'fPrice', pax: 'fPax', includes: 'fIncludes', excludes: 'fExcludes', booking: 'fBooking',
+    features: 'fFeatures', meeting: 'fMeeting', hotel: 'fHotel', footnote: 'fFoot'
+  };
+
+  function edSpan(key, html, cls) {
+    return '<span class="ed' + (cls ? ' ' + cls : '') + '" data-edit="' + key + '"' + ED + '>' + html + '</span>';
+  }
+  function dayEd(i, k, html, cls) {
+    return '<td class="' + cls + '" data-edit="day" data-i="' + i + '" data-k="' + k + '"' + ED + '>' + html + '</td>';
+  }
+
   /* ----------------------------------------------------------------
      1일차·마지막 날 「출발 / 도착」 줄에 항공 시간 연동
      ---------------------------------------------------------------- */
@@ -395,14 +419,17 @@
     var rows = [];
     var pax = parseInt(state.pax, 10);
     var who = (state.recipient || '').trim();
-    if (who) rows.push(['수 신', esc(who) + (pax > 0 ? ' <span class="dim">/ ' + pax + '명</span>' : '')]);
-    if ((state.sender || '').trim()) rows.push(['발 신', esc(state.sender)]);
+    if (who) {
+      rows.push(['수 신', edSpan('recipient', esc(who)) +
+        (pax > 0 ? ' / <span class="dim ed" data-edit="pax"' + ED + '>' + pax + '명</span>' : '')]);
+    }
+    if ((state.sender || '').trim()) rows.push(['발 신', edSpan('sender', esc(state.sender))]);
     var team = (state.teamName || '').trim();
-    if (team && team !== who) rows.push(['팀 명', esc(team)]);
-    rows.push(['일 정', '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>']);
-    if ((state.price || '').trim()) rows.push(['여행요금', esc(state.price)]);
+    if (team && team !== who) rows.push(['팀 명', edSpan('teamName', esc(team))]);
+    rows.push(['일 정', '<span class="v jump" data-jump="fStart" data-jump-label="날짜(출발일·박수)" title="클릭하면 왼쪽 날짜·항공 입력칸으로 이동합니다">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>']);
+    if ((state.price || '').trim()) rows.push(['여행요금', edSpan('price', esc(state.price))]);
     var fl = flightBlockHTML();
-    if (fl) rows.push(['항공스케줄', fl]);
+    if (fl) rows.push(['항공스케줄', '<div class="jump" data-jump="fInRoute" data-jump-label="항공 스케줄" title="클릭하면 왼쪽 항공 입력칸으로 이동합니다">' + fl + '</div>']);
     if (!rows.length) return '';
     var html = '<table class="tb tb--sum"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
@@ -413,12 +440,12 @@
 
   function infoHTML() {
     var rows = [];
-    if ((state.includes || '').trim()) rows.push(['포함사항', state.includes]);
-    if ((state.excludes || '').trim()) rows.push(['불포함\n현지지불', state.excludes]);
+    if ((state.includes || '').trim()) rows.push(['포함사항', edSpan('includes', br(state.includes))]);
+    if ((state.excludes || '').trim()) rows.push(['불포함\n현지지불', edSpan('excludes', br(state.excludes))]);
     if (!rows.length) return '';
     var html = '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td>' + br(r[1]) + '</td></tr>';
+      html += '<tr><th>' + br(r[0]) + '</th><td>' + r[1] + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
@@ -427,13 +454,13 @@
   function bookingHTML() {
     if (!(state.booking || '').trim()) return '';
     return '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>' +
-      '<tr><th>예약안내</th><td>' + br(state.booking) + '</td></tr>' +
+      '<tr><th>예약안내</th><td>' + edSpan('booking', br(state.booking)) + '</td></tr>' +
       '</tbody></table>';
   }
 
   function extraHTML() {
     var rows = [];
-    if ((state.features || '').trim()) rows.push(['특 징', br(state.features)]);
+    if ((state.features || '').trim()) rows.push(['특 징', edSpan('features', br(state.features))]);
     if (!rows.length) return '';
     var html = '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
@@ -445,8 +472,8 @@
   /* 일정표 바로 아래 — 공항 미팅 / 호텔 주소 */
   function afterHTML() {
     var rows = [];
-    if ((state.meeting || '').trim()) rows.push(['공항 미팅', br(state.meeting)]);
-    if ((state.hotel || '').trim()) rows.push(['호텔 주소', br(state.hotel)]);
+    if ((state.meeting || '').trim()) rows.push(['공항 미팅', edSpan('meeting', br(state.meeting))]);
+    if ((state.hotel || '').trim()) rows.push(['호텔 주소', edSpan('hotel', esc(state.hotel))]);
     if (!rows.length) return '';
     var html = '<table class="tb tb--info tb--after"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
@@ -499,14 +526,15 @@
 
     var body = rows.map(function (r) {
       var d = r.data || blankDay();
-      var region = String(d.region || '').split('/').map(function (t) { return esc(t.trim()); }).filter(Boolean).join('<br>');
       var cell = dayCellLabel(r);
+      var i = r.from;
       var html = '<tr>' +
-        '<td class="d-day' + (cell === '체류일' ? ' d-day--stay' : '') + '"><b>' + esc(cell) + '</b></td>' +
-        '<td class="d-reg">' + region + '</td>' +
-        (showTime ? '<td class="d-time">' + esc(d.time || '') + '</td>' : '') +
-        '<td class="d-sch">' + schHTML(d.schedule || '') + '</td>' +
-        (showMeal ? '<td class="d-meal">' + br(d.meals || '') + '</td>' : '') +
+        '<td class="d-day jump' + (cell === '체류일' ? ' d-day--stay' : '') + '" data-jump-day="' + i + '"' +
+        ' title="클릭하면 왼쪽 ' + (r.from + 1) + '일차 입력칸으로 이동합니다"><b>' + esc(cell) + '</b></td>' +
+        dayEd(i, 'region', regionHTML(d.region), 'd-reg') +
+        (showTime ? dayEd(i, 'time', esc(d.time || ''), 'd-time') : '') +
+        dayEd(i, 'schedule', schHTML(d.schedule || ''), 'd-sch') +
+        (showMeal ? dayEd(i, 'meals', br(d.meals || ''), 'd-meal') : '') +
         '</tr>';
       return html;
     }).join('');
@@ -519,21 +547,22 @@
   function sheetHTML() {
     var h = '<img class="sheet__lh" src="assets/img/letterhead-navy.png" alt="JOON TOUR">';
     h += '<div class="sheet__pad">';
-    if ((state.title || '').trim()) h += '<h1 class="sheet__title"><i>▶</i>' + esc(state.title) + '</h1>';
-    if ((state.notice || '').trim()) h += '<p class="sheet__notice">' + esc(state.notice) + '</p>';
+    if ((state.title || '').trim()) h += '<h1 class="sheet__title"><i>▶</i>' + edSpan('title', esc(state.title)) + '</h1>';
+    if ((state.notice || '').trim()) h += '<p class="sheet__notice">' + edSpan('notice', esc(state.notice)) + '</p>';
     h += summaryHTML();
     h += infoHTML();
     h += bookingHTML();
     h += extraHTML();
     h += dayTableHTML();
     h += afterHTML();
-    if ((state.footnote || '').trim()) h += '<p class="sheet__foot">' + br(state.footnote) + '</p>';
+    if ((state.footnote || '').trim()) h += '<p class="sheet__foot">' + edSpan('footnote', br(state.footnote)) + '</p>';
     h += '</div>';
     return h;
   }
 
   function renderSheet() {
     $('sheet').innerHTML = sheetHTML();
+    sheetSig = dayTableSig();
     $('oPeriod').textContent = periodText();
     $('autosave').textContent = '작업 내용은 이 브라우저에 자동 저장됩니다.';
   }
@@ -542,6 +571,257 @@
     if (renderTimer) cancelAnimationFrame(renderTimer);
     renderTimer = requestAnimationFrame(function () { renderTimer = null; renderSheet(); });
     scheduleSave();
+  }
+
+  /* ----------------------------------------------------------------
+     오른쪽 미리보기 직접 편집 (contenteditable)
+     · 타이핑 중(input)에는 state·왼쪽 입력칸·localStorage만 갱신 — 미리보기는 다시 그리지 않음(커서 유지)
+     · 초점이 빠질 때(blur) 그 칸만 다시 그려 골프장 초록 강조를 되입힘
+     ---------------------------------------------------------------- */
+  var sheetSig = '';
+
+  /* 일정표 칸 모양(시간·식사 칸 유무)이 바뀌었는지 판단용 서명 */
+  function dayTableSig() {
+    var rows = groupRows();
+    var st = rows.some(function (r) { return (r.data.time || '').trim(); }) ? 1 : 0;
+    var sm = rows.some(function (r) { return (r.data.meals || '').trim(); }) ? 1 : 0;
+    return rows.length + '-' + st + '-' + sm;
+  }
+
+  function editTarget(el) {
+    var n = 0;
+    while (el && el !== document.body && n++ < 12) {
+      if (el.getAttribute && el.getAttribute('data-edit')) {
+        var k = el.getAttribute('data-edit');
+        if (k === 'day') {
+          return { type: 'day', i: +el.getAttribute('data-i'), k: el.getAttribute('data-k'), el: el };
+        }
+        return { type: 'field', key: k, el: el };
+      }
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  /* 편집된 DOM → 저장할 문자열 */
+  function editText(t) {
+    var raw = '';
+    try { raw = t.el.innerText; } catch (e) { raw = ''; }
+    if (raw == null) raw = t.el.textContent || '';
+    raw = String(raw).replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n');
+    if (t.type === 'field') {
+      if (SINGLE_LINE[t.key]) return raw.replace(/\n+/g, ' ').replace(/^\s+|\s+$/g, '');
+      return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
+    }
+    if (t.k === 'region') return raw.replace(/[ \t]*\n[ \t]*/g, ' / ').replace(/^\s+|\s+$/g, '');
+    if (t.k === 'time') return raw.replace(/\n+/g, ' ').replace(/^\s+|\s+$/g, '');
+    return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
+  }
+
+  function applyEditText(t, text) {
+    if (t.type === 'field') {
+      if (t.key === 'pax') {
+        var dg = String(text).replace(/\D/g, '');
+        var n = dg ? parseInt(dg, 10) : 0;
+        n = n > 0 ? Math.min(n, 99) : 0;
+        state.pax = n ? n : '';
+      } else {
+        state[t.key] = text;
+      }
+    } else {
+      if (!state.days[t.i]) state.days[t.i] = blankDay();
+      state.days[t.i][t.k] = text;
+    }
+    syncLeftPanel(t);
+    scheduleSave();
+  }
+
+  /* 미리보기 → 왼쪽 입력칸 동기화 */
+  function syncLeftPanel(t) {
+    if (t.type === 'field') {
+      var el = $(FIELD_INPUT[t.key]);
+      if (el) el.value = (t.key === 'pax') ? (state.pax || '') : (state[t.key] || '');
+      return;
+    }
+    var d = state.days[t.i] || blankDay();
+    var box = document.querySelector('#dayList [data-k="' + t.k + '"][data-i="' + t.i + '"]');
+    if (box) box.value = d[t.k] || '';
+    var card = document.querySelector('#dayList .day[data-i="' + t.i + '"]');
+    if (card) {
+      var snip = card.querySelector('.day__snip');
+      if (snip) snip.textContent = snippetOf(d);
+    }
+  }
+
+  /* 초점이 빠진 칸만 다시 그리기 — 골프장 라운드 초록 강조 재적용 */
+  function repaintEditable(t, el) {
+    if (t.type === 'field') {
+      if (t.key === 'pax') {
+        var p = parseInt(state.pax, 10);
+        el.innerHTML = p > 0 ? p + '명' : '';
+        return;
+      }
+      el.innerHTML = br(state[t.key] || '');
+      return;
+    }
+    var d = state.days[t.i] || blankDay();
+    if (t.k === 'schedule') { el.innerHTML = schHTML(d.schedule || ''); return; }
+    if (t.k === 'region') { el.innerHTML = regionHTML(d.region); return; }
+    if (t.k === 'meals') { el.innerHTML = br(d.meals || ''); return; }
+    el.innerHTML = esc(d.time || '');
+  }
+
+  function editKeyOf(el) {
+    var t = editTarget(el);
+    if (!t) return null;
+    return t.type === 'field' ? 'f|' + t.key : 'd|' + t.i + '|' + t.k;
+  }
+  function findEditable(key) {
+    var p = key.split('|');
+    if (p[0] === 'f') return $('sheet').querySelector('[data-edit="' + p[1] + '"]');
+    return $('sheet').querySelector('[data-edit="day"][data-i="' + p[1] + '"][data-k="' + p[2] + '"]');
+  }
+  function caretEnd(el) {
+    try {
+      el.focus({ preventScroll: true });
+      var r = document.createRange();
+      r.selectNodeContents(el);
+      r.collapse(false);
+      var s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    } catch (e) { try { el.focus(); } catch (e2) { } }
+  }
+
+  /* 시간·식사 칸 유무가 바뀌면 표를 다시 그려야 함 — 초점은 되돌려 준다 */
+  function rerenderKeepFocus() {
+    var active = document.activeElement;
+    var key = (active && active !== document.body && $('sheet').contains(active)) ? editKeyOf(active) : null;
+    var scroll = document.querySelector('.it-scroll');
+    var top = scroll ? scroll.scrollTop : 0;
+    renderSheet();
+    if (scroll) scroll.scrollTop = top;
+    if (key) {
+      var n = findEditable(key);
+      if (n) caretEnd(n);
+    }
+  }
+
+  function onSheetInput(e) {
+    var t = editTarget(e.target);
+    if (!t || busy) return;
+    applyEditText(t, editText(t));
+  }
+
+  function onSheetFocusOut(e) {
+    var t = editTarget(e.target);
+    if (!t) return;
+    var el = t.el;
+    setTimeout(function () {
+      if (!document.body.contains(el)) return;
+      repaintEditable(t, el);
+      if (dayTableSig() !== sheetSig) rerenderKeepFocus();
+    }, 0);
+  }
+
+  /* 붙여넣기는 서식 없이 글자만 */
+  function onSheetPaste(e) {
+    var t = editTarget(e.target);
+    if (!t) return;
+    var cd = e.clipboardData || window.clipboardData;
+    if (!cd) return;
+    var text = cd.getData('text/plain');
+    if (text == null) return;
+    e.preventDefault();
+    text = String(text).replace(/\r\n?/g, '\n');
+    if (SINGLE_LINE[t.key] || t.k === 'time') text = text.replace(/\n+/g, ' ');
+    try { document.execCommand('insertText', false, text); } catch (err) { }
+  }
+
+  function onSheetKey(e) {
+    var t = editTarget(e.target);
+    if (!t) return;
+    if (e.key === 'Escape') { e.target.blur(); return; }
+    if (e.key === 'Enter' && (SINGLE_LINE[t.key] || t.k === 'region' || t.k === 'time')) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  }
+
+  function onSheetClick(e) {
+    var el = e.target;
+    var j = null;
+    var n = 0;
+    while (el && el !== document.body && n++ < 12) {
+      if (el.hasAttribute && (el.hasAttribute('data-jump') || el.hasAttribute('data-jump-day'))) { j = el; break; }
+      el = el.parentNode;
+    }
+    if (!j) return;
+    e.preventDefault();
+    if (j.hasAttribute('data-jump-day')) { jumpToDay(+j.getAttribute('data-jump-day')); return; }
+    jumpTo(j.getAttribute('data-jump'), j.getAttribute('data-jump-label'));
+  }
+
+  function flash(el) {
+    if (!el || !el.classList) return;
+    el.classList.remove('it-flash');
+    void el.offsetWidth;
+    el.classList.add('it-flash');
+    setTimeout(function () { el.classList.remove('it-flash'); }, 1300);
+  }
+
+  /* 자동 계산 항목(날짜·항공)은 왼쪽 입력칸으로 안내 */
+  function jumpTo(id, label) {
+    var el = $(id);
+    if (!el) return;
+    var box = el.closest ? el.closest('.card') : null;
+    (box || el).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { } }
+    if (el.select && el.type !== 'date') { try { el.select(); } catch (e3) { } }
+    flash(el);
+    toast('왼쪽 ' + (label || '입력칸') + '으로 이동했습니다. 여기서 고쳐 주세요.', 'ok');
+  }
+
+  function jumpToDay(i) {
+    var card = document.querySelector('#dayList .day[data-i="' + i + '"]');
+    if (!card) return;
+    card.open = true;
+    var ta = card.querySelector('textarea[data-k="schedule"]');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var target = ta || card;
+    try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) { } }
+    flash(ta || card);
+    toast('왼쪽 ' + (i + 1) + '일차 입력칸을 열었습니다.', 'ok');
+  }
+
+  function blurActive() {
+    var a = document.activeElement;
+    if (a && a !== document.body && a.blur) { try { a.blur(); } catch (e) { } }
+  }
+
+  function bindSheetEditing() {
+    var sheet = $('sheet');
+    if (!sheet) return;
+    sheet.addEventListener('input', onSheetInput);
+    sheet.addEventListener('focusout', onSheetFocusOut);
+    sheet.addEventListener('paste', onSheetPaste);
+    sheet.addEventListener('keydown', onSheetKey);
+    sheet.addEventListener('click', onSheetClick);
+    /* 인원은 「2명」 통째로 — 클릭하면 전체 선택해서 바로 새 숫자로 바꿀 수 있게 */
+    sheet.addEventListener('focusin', function (e) {
+      var t = editTarget(e.target);
+      if (!t || t.type !== 'field' || t.key !== 'pax') return;
+      var el = t.el;
+      setTimeout(function () {
+        try {
+          var r = document.createRange();
+          r.selectNodeContents(el);
+          var s = window.getSelection();
+          s.removeAllRanges();
+          s.addRange(r);
+        } catch (err) { }
+      }, 0);
+    });
   }
 
   /* ----------------------------------------------------------------
@@ -876,6 +1156,7 @@
 
   function makeCanvas() {
     return ensureLib().then(function () {
+      blurActive();
       renderSheet();
       var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(function () { }) : Promise.resolve();
       return Promise.all([fontsReady, waitImages(), nextFrame()]);
@@ -1087,12 +1368,16 @@
     bindTimeInputs();
     bindDays();
     bindPresets();
+    bindSheetEditing();
 
     $('btnCopyImage').addEventListener('click', withBusy(copyImage));
     $('btnJpg').addEventListener('click', withBusy(saveJpg));
     $('btnPng').addEventListener('click', withBusy(savePng));
     $('btnCopyText').addEventListener('click', copyText);
-    $('btnPrint').addEventListener('click', function () { window.print(); });
+    $('btnPrint').addEventListener('click', function () {
+      blurActive();
+      setTimeout(function () { window.print(); }, 40);
+    });
 
     renderAll();
   }
