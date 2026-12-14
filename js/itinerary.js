@@ -325,11 +325,50 @@
     return String(line == null ? '' : line).replace(/^\s*\d{1,2}:\d{2}\s*/, '');
   }
 
-  /* 줄 끝의 편명「(7C2203)」을 때어낸다 — 괄호 안에 숫자가 있고 짧은 것만 */
+  /* 편명 정리 — 항공편명은 영문·숫자만 쓴다.
+     한글 자판이 켜진 채로 «C»를 누르면 «ㅊ»이 들어오므로(7ㅊ2203),
+     그 자리의 두벌식 자판 글자로 되돌린다(ㅊ→c). 7ㅊ2203 → 7C2203 */
+  var HANGUL_KEY = {
+    /* 초성 */
+    '\u1100': 'r', '\u1101': 'r', '\u1102': 's', '\u1103': 'e', '\u1104': 'e', '\u1105': 'f',
+    '\u1106': 'a', '\u1107': 'q', '\u1108': 'q', '\u1109': 't', '\u110a': 't', '\u110b': 'd',
+    '\u110c': 'w', '\u110d': 'w', '\u110e': 'c', '\u110f': 'z', '\u1110': 'x', '\u1111': 'v', '\u1112': 'g',
+    /* 중성 */
+    '\u1161': 'k', '\u1162': 'o', '\u1163': 'i', '\u1164': 'o', '\u1165': 'j', '\u1166': 'p',
+    '\u1167': 'u', '\u1168': 'p', '\u1169': 'h', '\u116a': 'hk', '\u116b': 'ho', '\u116c': 'hl',
+    '\u116d': 'y', '\u116e': 'n', '\u116f': 'nj', '\u1170': 'np', '\u1171': 'nl', '\u1172': 'b',
+    '\u1173': 'm', '\u1174': 'ml', '\u1175': 'l',
+    /* 종성 */
+    '\u11a8': 'r', '\u11a9': 'r', '\u11aa': 'r', '\u11ab': 's', '\u11ae': 'e', '\u11af': 'f',
+    '\u11b7': 'a', '\u11b8': 'q', '\u11ba': 't', '\u11bb': 't', '\u11bc': 'd', '\u11bd': 'w',
+    '\u11be': 'w', '\u11bf': 'z', '\u11c0': 'x', '\u11c1': 'v', '\u11c2': 'g'
+  };
+  function planeCode(v) {
+    var s = String(v == null ? '' : v);
+    try { s = s.normalize('NFKD'); } catch (e) { /* 옛 브라우저 — 자모 그대로 둔다 */ }
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i);
+      if (/[A-Za-z0-9]/.test(c)) out += c;
+      else if (HANGUL_KEY[c]) out += HANGUL_KEY[c];
+    }
+    return out.toUpperCase().slice(0, 10);
+  }
+
+  /* 줄 끝의 편명「(7C2203)」 꼬리를 떼어낸다.
+     · 괄호 안이 편명처럼 생겼을 때만 — 영문·숫자·한글 자모, 16자 이내
+     · 「(약 80분 소요)」처럼 한글 낱말이 든 주석은 건드리지 않는다
+     · 직접 고쳐서 여러 개 붙어 있어도 모두 떼어낸다 */
+  var TAIL_PAREN = /\s*\(([^()]{1,16})\)\s*$/;
+  var TAIL_CODE = /^(?=.*[A-Za-z0-9\u3131-\u318E\u1100-\u11FF])[A-Za-z0-9\u3131-\u318E\u1100-\u11FF _\/.\-]+$/;
   function stripLeadNo(line) {
-    return String(line == null ? '' : line).replace(/\s*\(([^()]{1,12})\)\s*$/, function (all, inner) {
-      return (/(?=.*\d)[A-Za-z0-9\- ]+/.test(inner)) ? '' : all;
-    });
+    var s = String(line == null ? '' : line);
+    for (var n = 0; n < 3; n++) {
+      var m = TAIL_PAREN.exec(s);
+      if (!m || !TAIL_CODE.test(m[1])) break;
+      s = s.slice(0, m.index);
+    }
+    return s;
   }
 
   function legTimeLine(line, t, no) {
@@ -1056,21 +1095,40 @@
       });
     });
 
-    /* 편명 (선택) — 넣으면 항공스케줄·1일차/마지막 날 출발·도착 줄에 함께 붙는다 */
+    /* 편명 (선택) — 넣으면 항공스케줄·1일차/마지막 날 출발·도착 줄에 함께 붙는다
+       · 한글 자판으로 쳐서 ㅊ이 들어와도 영문 C로 되돌린다 (7ㅊ2203 → 7C2203)
+       · 한글 조합 중(composition)에는 값을 건드리지 않는다 — 조합이 끊긴다 */
     [['fInNo', 'fltIn'], ['fOutNo', 'fltOut']].forEach(function (t) {
       var el = $(t[0]);
       if (!el) return;
-      el.addEventListener('input', function () {
-        state[t[1]].no = this.value.trim();
+      var composing = false;
+
+      function putCode(code) {
+        if (el.value === code) return;
+        var len = el.value.length, pos = null;
+        try { pos = el.selectionStart; } catch (e) { /* 무시 */ }
+        el.value = code;
+        if (pos != null && code.length === len) {
+          try { el.setSelectionRange(pos, pos); } catch (e) { /* 무시 */ }
+        }
+      }
+
+      function commit(now) {
+        var code = planeCode(el.value);
+        putCode(code);
+        state[t[1]].no = code;
         applyFlightTimes();
-        scheduleRender();
+        if (now) { renderSheet(); save(); } else scheduleRender();
+      }
+
+      el.addEventListener('compositionstart', function () { composing = true; });
+      el.addEventListener('compositionend', function () { composing = false; commit(false); });
+      el.addEventListener('input', function (e) {
+        if (composing || (e && e.isComposing)) return;
+        commit(false);
       });
-      el.addEventListener('change', function () {
-        state[t[1]].no = this.value.trim();
-        applyFlightTimes();
-        renderSheet();
-        save();
-      });
+      el.addEventListener('change', function () { if (!composing) commit(true); });
+      el.addEventListener('blur', function () { composing = false; commit(true); });
     });
   }
 
@@ -1271,8 +1329,8 @@
     if (!s || !Array.isArray(s.days) || !s.start) return null;
     if (!s.fltIn) s.fltIn = { airline: '', route: '', dep: '', arr: '', no: '', next: false };
     if (!s.fltOut) s.fltOut = { airline: '', route: '', dep: '', arr: '', no: '', next: false };
-    if (typeof s.fltIn.no !== 'string') s.fltIn.no = '';
-    if (typeof s.fltOut.no !== 'string') s.fltOut.no = '';
+    s.fltIn.no = planeCode(s.fltIn.no);
+    s.fltOut.no = planeCode(s.fltOut.no);
     /* 날짜가 읽을 수 없는 값이면(예전 오류) 오늘로 맞춰 둔다 — 화면이 조용히 다른 날짜로 가는 것을 막음 */
     var st = looseDate(s.start);
     s.start = st || iso(new Date());
