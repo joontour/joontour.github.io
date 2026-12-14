@@ -28,6 +28,15 @@
     '농협 031-215-18722-08 ㈜준투어'
   ].join('\n');
 
+  /* 시라차 — 항공권 고객 직접 구입이라 2번째 줄만 '예약금 1인 10만원' */
+  var BOOKING_SIRARCHA = [
+    '여권사본을 보내주세요. (혹은 여권상 영문·한글 성함, 생년월일 카톡으로 주시면 됩니다)',
+    '예약금 1인 10만원 입금 부탁드립니다.',
+    '잔금은 여행 출발 15일 전까지 입금 부탁드립니다.',
+    '국민은행 279802-04-072058 신상훈',
+    '농협 031-215-18722-08 ㈜준투어'
+  ].join('\n');
+
   var PRESETS = {
     dynasty: {
       title: '태국 다이너스티 골프리조트',
@@ -135,13 +144,7 @@
         '· 1인 18홀 전동카트 600바트 (트레져힐·그린우드 700바트, 까오끼오 800바트, 로얄레이크사이드 850바트)',
         '· 1인 18홀 캐디피 400바트 (로얄레이크사이드 500바트), 캐디팁 400바트~ / 1인 18홀'
       ].join('\n'),
-      booking: [
-        '여권사본을 보내주세요. (혹은 여권상 영문·한글 성함, 생년월일 카톡으로 주시면 됩니다)',
-        '예약금 1인 10만원 입금 부탁드립니다.',
-        '잔금은 여행 출발 15일 전까지 입금 부탁드립니다.',
-        '국민은행 279802-04-072058 신상훈',
-        '농협 031-215-18722-08 ㈜준투어'
-      ].join('\n'),
+      booking: BOOKING_SIRARCHA,
       features: '',
       meeting: '',
       hotel: '',
@@ -1239,8 +1242,28 @@
     try {
       var raw = localStorage.getItem(LS_KEY);
       if (!raw) return null;
-      return normalizeState(JSON.parse(raw));
+      var st = normalizeState(JSON.parse(raw));
+      if (!st) return null;
+      var before = st.booking;
+      upgradeBooking(st);
+      if (st.booking !== before) {
+        try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) { /* 저장 불가 */ }
+      }
+      return st;
     } catch (e) { return null; }
+  }
+
+  /* 예약안내 확정(2026-12-14) 이전 기본값이 그대로 저장돼 있으면 새 기본값으로 올린다.
+     대표님이 직접 고친 문구는 옛 기본값과 완전히 같을 때만 바꾼다. */
+  var OLD_BOOKING = [
+    '· 예약금 1인 10만원 입금 부탁드립니다.\n· 잔금은 여행 출발 15일 전까지 입금해 주셔야 합니다.\n· 여권사본을 보내 주세요.\n· 국민은행 279802-04-072058 신상훈\n· 농협 031-215-18722-08 ㈜준투어',
+    '· 여권사본 + 항공스케줄 알려주세요.\n· 예약금 1인 10만원 입금 부탁드립니다.\n· 잔금은 여행 출발 15일 전까지 입금해 주셔야 합니다.\n· 국민은행 279802-04-072058 신상훈\n· 농협 031-215-18722-08 ㈜준투어'
+  ];
+  function upgradeBooking(s) {
+    var t = String(s.booking || '').replace(/\r\n/g, '\n').trim();
+    if (t === OLD_BOOKING[0]) s.booking = BOOKING_DEFAULT;
+    else if (t === OLD_BOOKING[1]) s.booking = BOOKING_SIRARCHA;
+    return s;
   }
 
   /* 예전에 저장된 일정표(localStorage·DB)에 빠진 칸을 기본값으로 맞춤 */
