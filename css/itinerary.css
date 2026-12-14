@@ -62,11 +62,11 @@ h1,h2,p{margin:0}
 .it-col{min-width:0}
 
 /* ---------------- 실행 버튼 ---------------- */
+/* 왼쪽은 출력·템플릿·저장 3섹션만 — 출력 카드를 위에 붙여 둔다 */
+.card--first{margin-top:0}
+@media (min-width:1021px){.card--first{position:sticky;top:62px;z-index:30;box-shadow:0 6px 18px rgba(20,40,32,.07)}}
 .act{
-  position:sticky;top:62px;z-index:30;
-  background:#fff;border:1px solid var(--line);border-radius:var(--radius);
-  padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:7px;
-  box-shadow:0 6px 18px rgba(20,40,32,.07);
+  display:grid;grid-template-columns:1fr 1fr;gap:7px;
 }
 .btn{
   width:100%;min-width:0;
@@ -192,9 +192,19 @@ h1,h2,p{margin:0}
 .it-prev{min-width:0;position:sticky;top:62px}
 .it-prev__bar{
   display:flex;align-items:center;gap:9px;background:#fff;border:1px solid var(--line);border-radius:10px 10px 0 0;
-  border-bottom:0;padding:8px 12px;font-size:11.5px;color:var(--ink-soft);
+  border-bottom:0;padding:7px 12px;font-size:11.5px;color:var(--ink-soft);flex-wrap:wrap;row-gap:6px;
 }
 .it-prev__bar b{font-size:12px;color:var(--green);letter-spacing:.01em}
+.it-prev__hint b{color:#3f4d5c;font-weight:700}
+.it-prev__tools{margin-left:auto;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.tbtn{
+  border:1px solid var(--line);background:#f7f8f7;border-radius:7px;padding:4px 8px;
+  font-size:11.5px;font-weight:600;color:#3f4d5c;white-space:nowrap;line-height:1.3;letter-spacing:-.01em;
+}
+.tbtn:hover{background:#eef4f0;border-color:var(--green-mid);color:var(--green)}
+.tbtn.is-on{background:var(--green);border-color:var(--green-deep);color:#fff}
+.tbtn.is-on:hover{background:var(--green-deep);color:#fff}
+@media (max-width:767px){.it-prev__hint{display:none}}
 .it-scroll{
   background:#dfe4e2;border:1px solid var(--line);border-radius:0 0 10px 10px;
   padding:16px;overflow:auto;max-height:calc(100vh - 128px);
@@ -245,8 +255,9 @@ h1,h2,p{margin:0}
 .tb--day .d-day{width:110px;text-align:center;vertical-align:middle;background:#fbfcfd;padding:7px 5px}
 .tb--day .d-day b{display:block;font-size:13px;font-weight:700;color:#16233a;line-height:1.5}
 .tb--day .d-day--stay b{letter-spacing:.04em;font-weight:700;color:#16233a}
-.tb--day .d-reg{width:74px;text-align:center;font-size:12.5px;line-height:1.55;color:#33465c;padding:7px 5px}
-.tb--day .d-time{width:58px;text-align:center;vertical-align:middle;font-size:12.5px;line-height:1.55;color:#5d6b7b;padding:7px 4px}
+.tb--day .d-reg{width:74px;text-align:center;font-size:13px;line-height:1.6;color:#33465c;padding:7px 5px}
+/* 시간 칸은 여행일정 칸과 같은 줄 높이로 위에서부터 줄을 맞춘다 (13px × 1.6 = 20.8px) */
+.tb--day .d-time{width:58px;text-align:center;vertical-align:top;font-size:13px;line-height:1.6;color:#5d6b7b;padding:7px 4px}
 .tb--day .d-sch{padding:7px 10px;font-size:13px;line-height:1.6}
 .tb--day .d-golf{color:#145a32;font-weight:700}
 .tb--day .d-flighttime{font-weight:700;color:#0f172a}
@@ -271,6 +282,35 @@ html.capturing .sheet{box-shadow:none!important;zoom:1!important}
   outline:1px solid #2a6b57;background:#fffdf2;
 }
 .sheet .ed--title{cursor:text}
+
+/* 빈 칸 안내 — 값이 비어 있으면 옅은 안내문이 보이고, 캡처·인쇄에는 나오지 않는다 */
+.sheet [contenteditable][data-ph]:empty::before{content:attr(data-ph);color:#c3ccd3;font-weight:400}
+.sheet td.ph-box[contenteditable][data-ph]:empty::after{content:"\00a0"}
+html.capturing .sheet [contenteditable][data-ph]:empty::before{content:""}
+@media print{.sheet [contenteditable][data-ph]:empty::before{content:""}}
+
+/* 비어서 출력에서 빠지는 줄 (제목·안내문·수신·발신·여행요금 등) */
+html.capturing .x-empty{display:none!important}
+@media print{.x-empty{display:none!important}}
+
+/* 클릭해서 열 수 있는 칸에 붙는 옅은 꼬리표 */
+.sheet .ed-hint{font-style:normal;font-size:10.5px;color:#c3ccd3;margin-left:6px;letter-spacing:0}
+.sheet .flt-empty{color:#b9c3cb;font-weight:400;font-size:12.5px}
+html.capturing .sheet .ed-hint{display:none!important}
+@media print{.sheet .ed-hint{display:none!important}}
+
+/* 항공스케줄 칸 안에서 바로 고치기 */
+.tbi .flt-route{letter-spacing:.03em}
+.tbi .tbi__a .flt-no{margin-left:5px;font-weight:600;font-size:12.5px;color:#33465c;letter-spacing:.02em}
+.flt-next{
+  display:inline-block;font-style:normal;font-size:11px;font-weight:600;line-height:1.5;
+  color:#2f6fb0;background:#eef4fb;border-radius:4px;padding:0 4px;margin-left:4px;
+  cursor:pointer;user-select:none;vertical-align:1px;
+}
+.flt-next:hover{background:#dfeaf7}
+.flt-next.is-off{background:transparent;color:#cdd6dd}
+html.capturing .flt-next.is-off{display:none!important}
+@media print{.flt-next.is-off{display:none!important}}
 
 /* 자동 계산 항목 — 클릭하면 왼쪽 입력칸으로 */
 .sheet .jump{cursor:pointer;border-radius:3px;transition:background-color .12s ease,box-shadow .12s ease}
@@ -336,6 +376,33 @@ html.capturing .sheet td.d-day.jump{background:#fbfcfd!important}
 .srow__b--del:hover{background:#fbf0ee;border-color:#d9b7b0}
 .saved__info{margin:7px 0 0}
 .saved__empty{border:1px dashed #cfd8d2;border-radius:8px;padding:12px 10px;text-align:center;font-size:11px;color:var(--ink-soft);line-height:1.5}
+
+/* ---------------- 플로팅 칸 (여행 기간 · 항공 스케줄 · 행 설정) ---------------- */
+.pop{
+  position:fixed;z-index:150;left:0;top:0;width:min(440px,calc(100vw - 20px));
+  background:#fff;border:1px solid #cfd8d2;border-radius:12px;
+  box-shadow:0 18px 48px rgba(15,35,28,.28);overflow:hidden;
+}
+.pop--wide{width:min(480px,calc(100vw - 20px))}
+.pop__h{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f3f8f5;
+  border-bottom:1px solid var(--line);font-size:12.5px;color:var(--green-deep);
+}
+.pop__h b{font-size:12.5px;letter-spacing:-.01em}
+.pop__hint{font-size:10.5px;color:var(--ink-soft);letter-spacing:0;line-height:1.3}
+.pop__x{
+  margin-left:auto;flex:0 0 auto;border:0;background:transparent;font-size:12px;color:#8b968f;
+  padding:2px 5px;border-radius:5px;line-height:1;
+}
+.pop__x:hover{background:#e6efea;color:var(--green)}
+.pop__b{padding:11px 13px 13px;max-height:min(74vh,660px);overflow:auto}
+.pop .f:last-child{margin-bottom:0}
+.pop .rmode__hint{margin-bottom:0}
+.pop .rowacts{display:flex;flex-direction:column;gap:7px}
+.pop .rowacts .btn{text-align:left;padding:9px 11px}
+.pop .rowsel{margin-bottom:9px}
+html.capturing .pop{display:none!important}
+@media print{.pop{display:none!important}}
 
 /* ---------------- 토스트 ---------------- */
 .toast{

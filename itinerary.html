@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261214v">
+<link rel="stylesheet" href="css/itinerary.css?v=20261214w">
 </head>
 <body class="it-body">
 
@@ -31,21 +31,25 @@
 <main class="it-wrap">
   <div class="it-grid">
 
-    <!-- ==================== 입력 ==================== -->
+    <!-- ==================== 왼쪽: 출력 · 템플릿 · 저장 (3섹션) ==================== -->
     <div class="it-col">
 
-      <div class="act" role="group" aria-label="출력">
-        <button class="btn btn--kakao" id="btnCopyImage" type="button">📋 카톡 이미지 복사</button>
-        <button class="btn btn--go" id="btnJpg" type="button">JPG 저장</button>
-        <button class="btn" id="btnPng" type="button">PNG 저장</button>
-        <button class="btn" id="btnCopyText" type="button">텍스트 복사</button>
-        <button class="btn" id="btnPrint" type="button">인쇄 / PDF</button>
-      </div>
-      <p class="act__hint">「카톡 이미지 복사」를 누른 뒤 카카오톡 대화창에서 <b>Ctrl+V</b> — 사진이 그대로 전송됩니다. (휴대폰에서는 저장 후 사진첨부)</p>
+      <!-- 1) 출력 -->
+      <section class="card card--first" aria-labelledby="hOut">
+        <h2 class="card__h" id="hOut">출력 · 저장</h2>
+        <div class="act" role="group" aria-label="출력">
+          <button class="btn btn--kakao" id="btnCopyImage" type="button">📋 카톡 이미지 복사</button>
+          <button class="btn btn--go" id="btnJpg" type="button">JPG 저장</button>
+          <button class="btn" id="btnPng" type="button">PNG 저장</button>
+          <button class="btn" id="btnCopyText" type="button">텍스트 복사</button>
+          <button class="btn" id="btnPrint" type="button">인쇄 / PDF</button>
+        </div>
+        <p class="act__hint">「카톡 이미지 복사」를 누른 뒤 카카오톡 대화창에서 <b>Ctrl+V</b> — 사진이 그대로 전송됩니다. (휴대폰에서는 저장 후 사진첨부)</p>
+      </section>
 
-      <!-- 템플릿 -->
-      <section class="card">
-        <h2 class="card__h">템플릿 불러오기</h2>
+      <!-- 2) 템플릿 -->
+      <section class="card" aria-labelledby="hPreset">
+        <h2 class="card__h" id="hPreset">템플릿 불러오기</h2>
         <div class="presets">
           <button class="preset" type="button" data-preset="dynasty">
             <b>다이너스티</b><span>체류형 · 5박 7일</span>
@@ -62,9 +66,9 @@
         </div>
       </section>
 
-      <!-- 내 저장 일정표 (관리자 DB) -->
-      <section class="card saved" id="savedCard">
-        <h2 class="card__h">내 저장 일정표 <small id="savedWho">관리자 전용</small><button class="saved__out" type="button" id="savedLogout" hidden>로그아웃</button></h2>
+      <!-- 3) 내 저장 일정표 (관리자 DB) -->
+      <section class="card saved" id="savedCard" aria-labelledby="hSaved">
+        <h2 class="card__h" id="hSaved">내 저장 일정표 <small id="savedWho">관리자 전용</small><button class="saved__out" type="button" id="savedLogout" hidden>로그아웃</button></h2>
 
         <!-- 로그인 전 -->
         <div id="savedGate">
@@ -109,167 +113,85 @@
         </div>
       </section>
 
-      <!-- 제목 -->
-      <section class="card">
-        <h2 class="card__h">제목 · 안내문</h2>
-        <label class="f"><span>제목</span>
-          <input id="fTitle" type="text" placeholder="태국 다이너스티 골프리조트" autocomplete="off">
-        </label>
-        <label class="f"><span>상단 안내문 (빨간 글씨)</span>
-          <input id="fNotice" type="text" placeholder="※ 12월 7일 실시간 항공요금으로 바로 발권 기준입니다." autocomplete="off">
-        </label>
-      </section>
-
-      <!-- 수신 -->
-      <section class="card">
-        <h2 class="card__h">수신 · 요금</h2>
-        <div class="f2">
-          <label class="f"><span>수신 (고객명)</span>
-            <input id="fRecipient" type="text" placeholder="김○○ 고객님" autocomplete="off">
-          </label>
-          <label class="f"><span>인원 (명)</span>
-            <input id="fPax" type="number" min="1" max="99" step="1" inputmode="numeric">
-          </label>
-        </div>
-        <label class="f"><span>발신 (비우면 표시 안 함)</span>
-          <input id="fSender" type="text" placeholder="발신 — 비워 두면 요약표에서 빠집니다" autocomplete="off">
-        </label>
-        <label class="f"><span>여행요금</span>
-          <input id="fPrice" type="text" placeholder="1인 163만원 / 현금 기준" autocomplete="off">
-        </label>
-      </section>
-
-      <!-- 기간 -->
-      <section class="card">
-        <h2 class="card__h">여행 기간 <small>날짜는 자동 계산</small></h2>
-        <div class="f2">
-          <div class="f"><span>출발일</span>
-            <div class="dh">
-              <input id="fStart" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD (예: 2027-01-20)" autocomplete="off" spellcheck="false" aria-label="출발일 (YYYY-MM-DD)">
-              <button class="dh__cal" type="button" id="fStartCal" title="달력에서 고르기" aria-label="달력에서 출발일 고르기" tabindex="-1">📅</button>
-              <input class="dh__pick" id="fStartPick" type="date" tabindex="-1" aria-hidden="true">
-            </div>
-          </div>
-          <div class="f"><span>귀국일</span>
-            <div class="dh">
-              <input id="fEnd" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD (예: 2027-01-24)" autocomplete="off" spellcheck="false" aria-label="귀국일 (YYYY-MM-DD)">
-              <button class="dh__cal" type="button" id="fEndCal" title="달력에서 고르기" aria-label="달력에서 귀국일 고르기" tabindex="-1">📅</button>
-              <input class="dh__pick" id="fEndPick" type="date" tabindex="-1" aria-hidden="true">
-            </div>
-          </div>
-        </div>
-        <div class="f2">
-          <label class="f"><span>박수</span>
-            <input id="fNights" type="number" min="1" max="40" step="1" inputmode="numeric">
-          </label>
-          <div class="f"><span>표시</span><output class="out" id="oPeriod">5박 7일</output></div>
-        </div>
-        <div class="f">
-          <span>귀국 방식 — 박수는 그대로, 기간만 하루 차이</span>
-          <div class="rmode" id="fReturnMode" role="radiogroup" aria-label="귀국 방식 — 당일 귀국 / 밤비행 귀국">
-            <label class="rmode__b" data-mode="same">
-              <input type="radio" name="fReturnMode" id="fRmodeSame" value="same">
-              <span class="rmode__ic" aria-hidden="true">☀️</span>
-              <span class="rmode__tx"><b>당일 귀국</b><small>일본·중국 등 · 3박 → <b>4일</b></small></span>
-            </label>
-            <label class="rmode__b" data-mode="night">
-              <input type="radio" name="fReturnMode" id="fRmodeNight" value="night">
-              <span class="rmode__ic" aria-hidden="true">🌙</span>
-              <span class="rmode__tx"><b>밤비행 귀국</b><small>동남아 등 · 3박 → <b>5일</b></small></span>
-            </label>
-          </div>
-          <p class="rmode__hint" id="rmodeHint"></p>
-        </div>
-      </section>
-
-      <!-- 항공 -->
-      <section class="card">
-        <h2 class="card__h">항공 스케줄</h2>
-        <label class="chk chk--line"><input id="fNoFlight" type="checkbox"> 항공권 고객님 직접 구입 — 스케줄 넣지 않음</label>
-
-        <div id="flightBox">
-        <div class="leg">
-          <div class="leg__h"><b>IN</b> 가는 편</div>
-          <div class="f2">
-            <label class="f f--xs"><span>항공사</span><select id="fInAirline"></select></label>
-            <label class="f f--xs"><span>구간</span><input id="fInRoute" type="text" placeholder="ICN-BKK" autocomplete="off"></label>
-          </div>
-          <label class="f f--xs" id="fInAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
-            <input id="fInAirlineCustom" type="text" autocomplete="off">
-          </label>
-          <label class="f f--xs"><span>편명 (선택 — 「출발」 줄에만 표시)</span>
-            <input id="fInNo" type="text" maxlength="10" placeholder="7C2203" autocomplete="off" spellcheck="false" inputmode="text" autocapitalize="characters" autocorrect="off" lang="en">
-          </label>
-          <div class="f2">
-            <label class="f f--xs"><span>출발 (4자리)</span><input id="fInDep" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="1930" autocomplete="off"></label>
-            <label class="f f--xs"><span>도착 (4자리)</span><input id="fInArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="2330" autocomplete="off"></label>
-          </div>
-          <label class="chk chk--sm"><input id="fInNext" type="checkbox"> 도착이 다음 날 (+1일)</label>
-        </div>
-
-        <div class="leg">
-          <div class="leg__h"><b>OUT</b> 오는 편</div>
-          <div class="f2">
-            <label class="f f--xs"><span>항공사</span><select id="fOutAirline"></select></label>
-            <label class="f f--xs"><span>구간</span><input id="fOutRoute" type="text" placeholder="BKK-ICN" autocomplete="off"></label>
-          </div>
-          <label class="f f--xs" id="fOutAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
-            <input id="fOutAirlineCustom" type="text" autocomplete="off">
-          </label>
-          <label class="f f--xs"><span>편명 (선택 — 「출발」 줄에만 표시)</span>
-            <input id="fOutNo" type="text" maxlength="10" placeholder="7C2204" autocomplete="off" spellcheck="false" inputmode="text" autocapitalize="characters" autocorrect="off" lang="en">
-          </label>
-          <div class="f2">
-            <label class="f f--xs"><span>출발 (4자리)</span><input id="fOutDep" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0100" autocomplete="off"></label>
-            <label class="f f--xs"><span>도착 (4자리)</span><input id="fOutArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0825" autocomplete="off"></label>
-          </div>
-          <label class="chk chk--sm"><input id="fOutNext" type="checkbox"> 도착이 다음 날 (+1일)</label>
-        </div>
-        <p class="tiny" style="margin:2px 0 0">1일차 · 마지막 날의 「출발 / 도착」 줄 앞에 이 시간이 자동으로 붙습니다. 편명은 「출발」 줄에만 붙입니다.</p>
-        </div>
-      </section>
-
-      <!-- 내용 -->
-      <section class="card">
-        <h2 class="card__h">내용</h2>
-        <label class="f"><span>포함사항 (한 줄에 하나)</span>
-          <textarea id="fIncludes" rows="5" placeholder="· 제주항공 왕복 항공권 &#10;· 여행자보험"></textarea>
-        </label>
-        <label class="f"><span>불포함 / 현지지불</span>
-          <textarea id="fExcludes" rows="4" placeholder="· 미센딩&교통비 1인 $100"></textarea>
-        </label>
-        <label class="f"><span>예약 안내 (계좌·잔금 등)</span>
-          <textarea id="fBooking" rows="4" placeholder="· 예약금 1인 10만원"></textarea>
-        </label>
-        <label class="f"><span>특징</span>
-          <textarea id="fFeatures" rows="3" placeholder="· 레이트 체크아웃 18:00 까지 포함"></textarea>
-        </label>
-        <label class="f"><span>공항 미팅</span>
-          <textarea id="fMeeting" rows="2" placeholder="공항 B출구 4번 문 앞에서 피켓을 찾으세요."></textarea>
-        </label>
-        <label class="f"><span>호텔 주소</span>
-          <input id="fHotel" type="text" placeholder="Silver Woods Resort · 888 Phai Hu Chang ..." autocomplete="off">
-        </label>
-        <label class="f"><span>맨 아래 각주</span>
-          <input id="fFoot" type="text" placeholder="※ 골프장 이동거리는 20~50분 정도 소요됩니다." autocomplete="off">
-        </label>
-      </section>
-
-      <!-- 일자별 일정 -->
-      <section class="card">
-        <h2 class="card__h">일자별 일정 <small>날짜·요일 자동</small></h2>
-        <p class="tiny">출발일과 박수를 바꾸면 날짜·요일이 다시 계산됩니다. 여러 날 내용이 같으면 <b>체류일 묶기</b>를 켜 한 줄로 합칩니다.<br><b>지역</b> 칸은 Enter로 줄을 나눠 여러 줄로 넣을 수 있습니다 — <b>인천 / 방콕 / 나콘파톰</b>처럼 공항과 실제 골프장·호텔 소재지를 차례로 (「/」로 나눠 써도 됩니다).<br><b>시간</b> 칸은 Enter로 두 줄까지 (19:30 / 23:30). 1일차·마지막 날의 시간 칸은 위 <b>항공 스케줄</b> 시간이 자동으로 들어가고, 편명은 「출발」 줄에만 붙습니다.</p>
-        <div id="dayList"></div>
-      </section>
-
       <p class="autosave" id="autosave">작업 내용은 이 브라우저에 자동 저장됩니다.</p>
+
+      <!-- 화면에는 보이지 않는 입력칸 — 오른쪽 종이에서 고친 값이 이 칸들을 거쳐 저장·계산됩니다 -->
+      <div id="legacy" hidden>
+        <!-- 제목 -->
+        <section class="card">
+          <h2 class="card__h">제목 · 안내문</h2>
+          <label class="f"><span>제목</span>
+            <input id="fTitle" type="text" placeholder="태국 다이너스티 골프리조트" autocomplete="off">
+          </label>
+          <label class="f"><span>상단 안내문 (빨간 글씨)</span>
+            <input id="fNotice" type="text" placeholder="※ 12월 7일 실시간 항공요금으로 바로 발권 기준입니다." autocomplete="off">
+          </label>
+        </section>
+
+        <!-- 수신 -->
+        <section class="card">
+          <h2 class="card__h">수신 · 요금</h2>
+          <div class="f2">
+            <label class="f"><span>수신 (고객명)</span>
+              <input id="fRecipient" type="text" placeholder="김○○ 고객님" autocomplete="off">
+            </label>
+            <label class="f"><span>인원 (명)</span>
+              <input id="fPax" type="number" min="1" max="99" step="1" inputmode="numeric">
+            </label>
+          </div>
+          <label class="f"><span>발신 (비우면 표시 안 함)</span>
+            <input id="fSender" type="text" placeholder="발신 — 비워 두면 요약표에서 빠집니다" autocomplete="off">
+          </label>
+          <label class="f"><span>여행요금</span>
+            <input id="fPrice" type="text" placeholder="1인 163만원 / 현금 기준" autocomplete="off">
+          </label>
+        </section>
+
+        <!-- 내용 -->
+        <section class="card">
+          <h2 class="card__h">내용</h2>
+          <label class="f"><span>포함사항 (한 줄에 하나)</span>
+            <textarea id="fIncludes" rows="5" placeholder="· 제주항공 왕복 항공권 &#10;· 여행자보험"></textarea>
+          </label>
+          <label class="f"><span>불포함 / 현지지불</span>
+            <textarea id="fExcludes" rows="4" placeholder="· 미센딩&교통비 1인 $100"></textarea>
+          </label>
+          <label class="f"><span>예약 안내 (계좌·잔금 등)</span>
+            <textarea id="fBooking" rows="4" placeholder="· 예약금 1인 10만원"></textarea>
+          </label>
+          <label class="f"><span>특징</span>
+            <textarea id="fFeatures" rows="3" placeholder="· 레이트 체크아웃 18:00 까지 포함"></textarea>
+          </label>
+          <label class="f"><span>공항 미팅</span>
+            <textarea id="fMeeting" rows="2" placeholder="공항 B출구 4번 문 앞에서 피켓을 찾으세요."></textarea>
+          </label>
+          <label class="f"><span>호텔 주소</span>
+            <input id="fHotel" type="text" placeholder="Silver Woods Resort · 888 Phai Hu Chang ..." autocomplete="off">
+          </label>
+          <label class="f"><span>맨 아래 각주</span>
+            <input id="fFoot" type="text" placeholder="※ 골프장 이동거리는 20~50분 정도 소요됩니다." autocomplete="off">
+          </label>
+        </section>
+
+        <!-- 일자별 일정 -->
+        <section class="card">
+          <h2 class="card__h">일자별 일정 <small>날짜·요일 자동</small></h2>
+          <div id="dayList"></div>
+        </section>
+      </div>
     </div>
 
-    <!-- ==================== 미리보기 ==================== -->
+    <!-- ==================== 오른쪽: 메인 종이 ==================== -->
     <div class="it-prev">
       <div class="it-prev__bar">
         <b>미리보기</b>
-        <span>미리보기 — 오른쪽 화면에서 글자를 직접 클릭해 고칠 수 있습니다 (카톡·모바일 보기 맞춤 · 가로 794px)</span>
+        <span class="it-prev__hint">글자를 클릭해 바로 고칩니다 · <b>일정</b> 칸=날짜·박수 · <b>항공스케줄</b> 칸=노선·편명 · <b>일자</b> 칸=행 설정</span>
+        <span class="it-prev__tools" role="group" aria-label="일정표 편집 도구">
+          <button class="tbtn" type="button" id="btnAddRow" title="하루 추가 (박수 +1)">＋ 하루</button>
+          <button class="tbtn" type="button" id="btnDelRow" title="하루 삭제 (박수 −1)">− 하루</button>
+          <button class="tbtn" type="button" id="btnFlightToggle" title="항공스케줄 표시·숨김" aria-pressed="false">✈ 항공스케줄</button>
+          <button class="tbtn" type="button" id="btnRowPop" title="체류일 묶기·행 추가·삭제">⚙ 행 설정</button>
+        </span>
       </div>
       <div class="it-scroll">
         <div class="sheet-hold">
@@ -281,10 +203,120 @@
   </div>
 </main>
 
+<!-- ==================== 플로팅 칸 (종이 바깥 · 캡처에 찍히지 않음) ==================== -->
+<div class="pop" id="popPeriod" role="dialog" aria-label="여행 기간" hidden>
+  <div class="pop__h"><b>여행 기간</b><span class="pop__hint">날짜는 자동 계산</span><button class="pop__x" type="button" data-pop-close aria-label="닫기">✕</button></div>
+  <div class="pop__b">
+    <div class="f2">
+      <div class="f"><span>출발일</span>
+        <div class="dh">
+          <input id="fStart" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD (예: 2027-01-20)" autocomplete="off" spellcheck="false" aria-label="출발일 (YYYY-MM-DD)">
+          <button class="dh__cal" type="button" id="fStartCal" title="달력에서 고르기" aria-label="달력에서 출발일 고르기" tabindex="-1">📅</button>
+          <input class="dh__pick" id="fStartPick" type="date" tabindex="-1" aria-hidden="true">
+        </div>
+      </div>
+      <div class="f"><span>귀국일</span>
+        <div class="dh">
+          <input id="fEnd" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD (예: 2027-01-24)" autocomplete="off" spellcheck="false" aria-label="귀국일 (YYYY-MM-DD)">
+          <button class="dh__cal" type="button" id="fEndCal" title="달력에서 고르기" aria-label="달력에서 귀국일 고르기" tabindex="-1">📅</button>
+          <input class="dh__pick" id="fEndPick" type="date" tabindex="-1" aria-hidden="true">
+        </div>
+      </div>
+    </div>
+    <div class="f2">
+      <label class="f"><span>박수</span>
+        <input id="fNights" type="number" min="1" max="40" step="1" inputmode="numeric">
+      </label>
+      <div class="f"><span>표시</span><output class="out" id="oPeriod">5박 7일</output></div>
+    </div>
+    <div class="f">
+      <span>귀국 방식 — 박수는 그대로, 기간만 하루 차이</span>
+      <div class="rmode" id="fReturnMode" role="radiogroup" aria-label="귀국 방식 — 당일 귀국 / 밤비행 귀국">
+        <label class="rmode__b" data-mode="same">
+          <input type="radio" name="fReturnMode" id="fRmodeSame" value="same">
+          <span class="rmode__ic" aria-hidden="true">☀️</span>
+          <span class="rmode__tx"><b>당일 귀국</b><small>일본·중국 등 · 3박 → <b>4일</b></small></span>
+        </label>
+        <label class="rmode__b" data-mode="night">
+          <input type="radio" name="fReturnMode" id="fRmodeNight" value="night">
+          <span class="rmode__ic" aria-hidden="true">🌙</span>
+          <span class="rmode__tx"><b>밤비행 귀국</b><small>동남아 등 · 3박 → <b>5일</b></small></span>
+        </label>
+      </div>
+      <p class="rmode__hint" id="rmodeHint"></p>
+    </div>
+    <div class="f2">
+      <button class="btn" type="button" id="btnAddRow2" title="하루 추가 (박수 +1)">＋ 하루 추가</button>
+      <button class="btn" type="button" id="btnDelRow2" title="하루 삭제 (박수 −1)">− 하루 삭제</button>
+    </div>
+  </div>
+</div>
+
+<div class="pop pop--wide" id="popFlight" role="dialog" aria-label="항공 스케줄" hidden>
+  <div class="pop__h"><b>항공 스케줄</b><span class="pop__hint">1일차·마지막 날 「출발/도착」 줄에 자동으로 붙습니다</span><button class="pop__x" type="button" data-pop-close aria-label="닫기">✕</button></div>
+  <div class="pop__b">
+    <label class="chk chk--line"><input id="fNoFlight" type="checkbox"> 항공권 고객님 직접 구입 — 스케줄 넣지 않음</label>
+
+    <div id="flightBox">
+      <div class="leg">
+        <div class="leg__h"><b>IN</b> 가는 편</div>
+        <div class="f2">
+          <label class="f f--xs"><span>항공사</span><select id="fInAirline"></select></label>
+          <label class="f f--xs"><span>노선 <em>IN을 고치면 OUT이 뒤집혀 자동</em></span><input id="fInRoute" type="text" placeholder="ICN-FUK" autocomplete="off" spellcheck="false" autocapitalize="characters" lang="en"></label>
+        </div>
+        <label class="f f--xs" id="fInAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
+          <input id="fInAirlineCustom" type="text" autocomplete="off">
+        </label>
+        <div class="f2">
+          <label class="f f--xs"><span>편명 <em>선택 — 「출발」 줄에만</em></span>
+            <input id="fInNo" type="text" maxlength="10" placeholder="7C2203" autocomplete="off" spellcheck="false" inputmode="text" autocapitalize="characters" autocorrect="off" lang="en">
+          </label>
+          <div class="f"><span>&nbsp;</span>
+            <label class="chk chk--sm"><input id="fInNext" type="checkbox"> 도착이 다음 날 (+1일)</label>
+          </div>
+        </div>
+        <div class="f2">
+          <label class="f f--xs"><span>출발 (4자리)</span><input id="fInDep" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="1930" autocomplete="off"></label>
+          <label class="f f--xs"><span>도착 (4자리)</span><input id="fInArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="2330" autocomplete="off"></label>
+        </div>
+      </div>
+
+      <div class="leg">
+        <div class="leg__h"><b>OUT</b> 오는 편</div>
+        <div class="f2">
+          <label class="f f--xs"><span>항공사</span><select id="fOutAirline"></select></label>
+          <label class="f f--xs"><span>노선 <em>다구간이면 직접 고쳐도 됩니다</em></span><input id="fOutRoute" type="text" placeholder="FUK-ICN" autocomplete="off" spellcheck="false" autocapitalize="characters" lang="en"></label>
+        </div>
+        <label class="f f--xs" id="fOutAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
+          <input id="fOutAirlineCustom" type="text" autocomplete="off">
+        </label>
+        <div class="f2">
+          <label class="f f--xs"><span>편명 <em>선택 — 「출발」 줄에만</em></span>
+            <input id="fOutNo" type="text" maxlength="10" placeholder="7C2204" autocomplete="off" spellcheck="false" inputmode="text" autocapitalize="characters" autocorrect="off" lang="en">
+          </label>
+          <div class="f"><span>&nbsp;</span>
+            <label class="chk chk--sm"><input id="fOutNext" type="checkbox"> 도착이 다음 날 (+1일)</label>
+          </div>
+        </div>
+        <div class="f2">
+          <label class="f f--xs"><span>출발 (4자리)</span><input id="fOutDep" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0100" autocomplete="off"></label>
+          <label class="f f--xs"><span>도착 (4자리)</span><input id="fOutArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0825" autocomplete="off"></label>
+        </div>
+      </div>
+      <p class="tiny" style="margin:2px 0 0">노선은 종이의 항공스케줄 칸에서도 바로 고칠 수 있습니다. IN 노선을 완성하면 OUT 노선이 뒤집혀 자동으로 들어가고, OUT은 언제든 직접 고칠 수 있습니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="pop" id="popRow" role="dialog" aria-label="행 설정" hidden>
+  <div class="pop__h"><b>행 설정</b><span class="pop__hint" id="popRowHint"></span><button class="pop__x" type="button" data-pop-close aria-label="닫기">✕</button></div>
+  <div class="pop__b" id="popRowBody"></div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261214z2"></script>
+<script src="js/itinerary.js?v=20261214z3"></script>
 </body>
 </html>

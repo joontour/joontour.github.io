@@ -155,8 +155,8 @@
       ].join('\n'),
       booking: BOOKING_KKJ,
       features: '',
-      meeting: '',
-      hotel: '',
+      meeting: '기타큐슈 공항 출구 기사 미팅',
+      hotel: '카메노이 호텔 (벳부 시내 위치)',
       footnote: '',
       days: [
         {
@@ -423,11 +423,45 @@
     features: 'fFeatures', meeting: 'fMeeting', hotel: 'fHotel', footnote: 'fFoot'
   };
 
-  function edSpan(key, html, cls) {
-    return '<span class="ed' + (cls ? ' ' + cls : '') + '" data-edit="' + key + '"' + ED + '>' + html + '</span>';
+  function phAttr(ph) { return ph ? ' data-ph="' + esc(ph) + '"' : ''; }
+  function edSpan(key, html, cls, ph) {
+    return '<span class="ed' + (cls ? ' ' + cls : '') + '" data-edit="' + key + '"' + phAttr(ph) + ED + '>' + html + '</span>';
+  }
+  function tdEdit(key, html, cls, ph) {
+    return '<td class="' + cls + '" data-edit="' + key + '"' + phAttr(ph) + ED + '>' + html + '</td>';
   }
   function dayEd(i, k, html, cls) {
     return '<td class="' + cls + '" data-edit="day" data-i="' + i + '" data-k="' + k + '"' + ED + '>' + html + '</td>';
+  }
+  /* 항공스케줄 칸 안에서 바로 고치는 조각 — 노선·항공사·편명·출발·도착 */
+  function fltSpan(legName, k, html, cls, ph) {
+    return '<span class="ed' + (cls ? ' ' + cls : '') + '" data-edit="flt" data-leg="' + legName +
+      '" data-k="' + k + '"' + phAttr(ph) + ED + '>' + html + '</span>';
+  }
+  function legOf(legName) { return legName === 'out' ? state.fltOut : state.fltIn; }
+
+  /* 노선 정리 — ICN-BKK 처럼 세 글자-세 글자 (치는 중인 값도 받는다) */
+  function planeRoute(v) {
+    var s = String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
+    return s;
+  }
+  function routeParts(v) {
+    var m = /^([A-Z]{3})-([A-Z]{3})$/.exec(planeRoute(v));
+    return m ? { from: m[1], to: m[2] } : null;
+  }
+  /* IN 노선을 고쳤을 때 — 완성된 「AAA-BBB」면 OUT을 「BBB-AAA」으로 뒤집어 넣는다.
+     OUT은 사용자가 직접 고칠 수 있고, IN을 다시 고치기 전에는OUT을 건드리지 않는다. */
+  function flipOutRoute() {
+    var p = routeParts(state.fltIn && state.fltIn.route);
+    if (!p) return false;
+    var want = p.to + '-' + p.from;
+    if (state.fltOut.route === want) return false;
+    state.fltOut.route = want;
+    var el = document.querySelector('#sheet [data-edit="flt"][data-leg="out"][data-k="route"]');
+    if (el && document.activeElement !== el) el.textContent = want;
+    var inp = $('fOutRoute');
+    if (inp) inp.value = want;
+    return true;
   }
 
   /* ----------------------------------------------------------------
@@ -514,12 +548,35 @@
     return dirty;
   }
 
-  /* 시간 칸에 넣을 항공 시간 — 출발·도착 두 줄 (없는 쪽은 빼고) */
-  function flightTimeCell(leg) {
-    var out = [];
+  /* 시간 칸에 넣을 항공 시간 — 일정표 「출발 / 도착」 줄이 몇 번째 줄인지 찾아
+     그 줄 자리에 시간이 오도록 앞을 빈 줄로 비운다. (예: 4일차 앞 3줄이 일정이면
+     「\n\n\n18:30\n20:05」 → 「기타큐슈 출발」·「인천 도착」 옆에 나란히) */
+  function flightSlotIndexes(day) {
+    var lines = String((day && day.schedule) || '').split('\n');
+    var vis = -1, dep = -1, arr = -1;
+    for (var k = 0; k < lines.length; k++) {
+      if (!lines[k].trim()) continue;   /* 화면에 그려지는 줄만 센다 (빈 줄은 표에서 빠짐) */
+      vis++;
+      var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(lines[k])).trim());
+      if (!m) continue;
+      if (m[2] === '출발' && dep < 0) dep = vis;
+      else if (m[2] === '도착' && arr < 0) arr = vis;
+    }
+    return { dep: dep, arr: arr, lines: vis + 1 };
+  }
+
+  function flightTimeCellFor(day, leg) {
     var d = fmtTime(leg && leg.dep), a = fmtTime(leg && leg.arr);
-    if (d) out.push(d);
-    if (a) out.push(a);
+    if (!d && !a) return '';
+    var idx = flightSlotIndexes(day);
+    var dp = idx.dep >= 0 ? idx.dep : 0;
+    var ap = idx.arr >= 0 ? idx.arr : dp + 1;
+    if (ap <= dp) ap = dp + 1;
+    var n = (a ? ap : dp) + 1;
+    var out = [];
+    for (var i = 0; i < n; i++) out.push('');
+    out[dp] = d;
+    if (a) out[ap] = a;
     return out.join('\n');
   }
 
@@ -543,8 +600,8 @@
       var i = pair[0], leg = pair[1] || {}, day = state.days[i];
       if (!day) return;
       var dirty = false;
-      /* 1) 시간 칸 — 항공 시간이 있으면 두 줄로 넣고, 없어졌으면 자동으로 넣었던 값만 지운다 */
-      var cell = flightTimeCell(leg);
+      /* 1) 시간 칸 — 항공 시간이 있으면 출발·도착 줄 자리에 넣고, 없어졌으면 자동으로 넣었던 값만 지운다 */
+      var cell = flightTimeCellFor(day, leg);
       var cur = String(day.time || '');
       if (cell) {
         if (cur !== cell) { day.time = cell; dirty = true; }
@@ -632,97 +689,89 @@
     return '';
   }
 
-  function flightRowHTML(kind, leg) {
+  function flightRowHTML(kind, legName, leg) {
     if (!leg) return '';
-    if (!leg.dep && !leg.arr && !leg.route) return '';
-    var had = (leg.airline || '').trim();
+    if (!leg.route && !leg.airline && !leg.no && !leg.dep && !leg.arr) return '';
     var no = String(leg.no || '').trim();
     var date = flightDate(kind);
+    var next = '<i class="flt-next' + (leg.next ? '' : ' is-off') + '" data-flt-next="' + legName +
+      '" contenteditable="false" title="도착이 다음 날(+1일) — 눌러서 켜고 끕니다">+1일</i>';
     var time = '';
     if (leg.dep || leg.arr) {
-      time = esc(fmtTime(leg.dep) || '-') + ' → ' + esc(fmtTime(leg.arr) || '-') +
-        (leg.next ? '<em>(+1일)</em>' : '');
+      time = fltSpan(legName, 'dep', esc(fmtTime(leg.dep)), '', '--:--') + ' → ' +
+        fltSpan(legName, 'arr', esc(fmtTime(leg.arr)), '', '--:--') + next;
     }
     return '<tr>' +
       '<td class="tbi__k">' + kind + '</td>' +
       (date ? '<td class="tbi__d">' + date + '</td>' : '') +
-      '<td class="tbi__r">' + esc(leg.route || '') + '</td>' +
-      '<td class="tbi__a">' + esc(had) + (no ? '<b>' + esc(no) + '</b>' : '') + '</td>' +
-      (time ? '<td class="tbi__t">' + time + '</td>' : '<td></td>') +
+      '<td class="tbi__r">' + fltSpan(legName, 'route', esc(leg.route || ''), 'flt-route', 'ICN-FUK') + '</td>' +
+      '<td class="tbi__a">' + fltSpan(legName, 'airline', esc((leg.airline || '').trim()), '', '항공사') +
+        fltSpan(legName, 'no', no ? esc(no) : '', 'flt-no', '편명') + '</td>' +
+      '<td class="tbi__t">' + time + '</td>' +
       '</tr>';
   }
-
   function flightBlockHTML() {
     if (state.noFlight) return '';
-    var a = flightRowHTML('IN', state.fltIn);
-    var b = flightRowHTML('OUT', state.fltOut);
+    var a = flightRowHTML('IN', 'in', state.fltIn);
+    var b = flightRowHTML('OUT', 'out', state.fltOut);
     if (!a && !b) return '';
     return '<table class="tbi"><tbody>' + a + b + '</tbody></table>';
   }
 
+  /* 요약표 — 모든 줄을 늘 그려 두고 값이 빈 줄은 캡처·인쇄에서만 빠진다 */
   function summaryHTML() {
-    var rows = [];
     var pax = parseInt(state.pax, 10);
     var who = (state.recipient || '').trim();
-    if (who) {
-      rows.push(['수 신', edSpan('recipient', esc(who)) +
-        (pax > 0 ? ' / <span class="dim ed" data-edit="pax"' + ED + '>' + pax + '명</span>' : '')]);
-    }
-    if ((state.sender || '').trim()) rows.push(['발 신', edSpan('sender', esc(state.sender))]);
-    rows.push(['일 정', '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>',
-      'class="jump" data-jump="fStart" data-jump-label="날짜 입력칸" title="클릭하면 왼쪽 날짜·항공 입력칸으로 이동합니다"']);
-    if ((state.price || '').trim()) rows.push(['여행요금', edSpan('price', esc(state.price), 'v-price')]);
-    var fl = flightBlockHTML();
-    if (fl) rows.push(['항공스케줄', fl,
-      'class="jump" data-jump="fInRoute" data-jump-label="항공 스케줄 입력칸" title="클릭하면 왼쪽 항공 입력칸으로 이동합니다"']);
-    if (!rows.length) return '';
+    var sender = (state.sender || '').trim();
+    var price = (state.price || '').trim();
+    var rows = [];
+
+    rows.push({
+      k: '수 신',
+      v: edSpan('recipient', esc(who), '', '고객명 (예: 김○○ 고객님)') + ' / ' +
+        edSpan('pax', pax > 0 ? String(pax) : '', 'dim', '2') + '명',
+      empty: !who && !(pax > 0)
+    });
+    rows.push({
+      k: '발 신',
+      v: edSpan('sender', esc(sender), '', '발신 — 비우면 인쇄에서 빠짐'),
+      empty: !sender
+    });
+    rows.push({
+      k: '일 정',
+      v: '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>' +
+        '<i class="ed-hint">날짜·박수 · 클릭</i>',
+      attr: ' class="jump" data-pop="period" title="클릭하면 출발일·귀국일·박수·귀국 방식을 바꿉니다"'
+    });
+    rows.push({
+      k: '여행요금',
+      v: edSpan('price', esc(price), 'v-price', '1인 ○○만원 / 현금 기준'),
+      empty: !price
+    });
+    var fl = state.noFlight ? '' : flightBlockHTML();
+    rows.push({
+      k: '항공스케줄',
+      v: fl || '<span class="flt-empty">＋ 노선 · 항공사 · 편명 · 시간 입력 (클릭)</span>',
+      attr: ' class="jump" data-pop="flight" title="클릭하면 항공 스케줄을 넣거나 고칩니다"',
+      empty: !fl
+    });
+
     var html = '<table class="tb tb--sum"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td' + (r[2] ? ' ' + r[2] : '') + '>' + r[1] + '</td></tr>';
+      html += '<tr' + (r.empty ? ' class="x-empty"' : '') + '><th>' + br(r.k) + '</th><td' + (r.attr || '') + '>' + r.v + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
 
-  function infoHTML() {
-    var rows = [];
-    if ((state.includes || '').trim()) rows.push(['포함사항', 'includes', br(state.includes)]);
-    if ((state.excludes || '').trim()) rows.push(['불포함\n현지지불', 'excludes', br(state.excludes)]);
-    if (!rows.length) return '';
-    var html = '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>';
+  /* 라벨·한 칸짜리 표 (포함/불포함 · 예약안내 · 특징 · 공항미팅/호텔주소) */
+  function infoTableHTML(cls, rows) {
+    var any = rows.some(function (r) { return r.always || String(r.v == null ? '' : r.v).trim(); });
+    var c = 'tb tb--info' + (cls ? ' ' + cls : '') + (any ? '' : ' x-empty');
+    var html = '<table class="' + c + '"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td data-edit="' + r[1] + '"' + ED + '>' + r[2] + '</td></tr>';
-    });
-    return html + '</tbody></table>';
-  }
-
-  /* 예약안내 — 특징 아래, 일정표 위에 따로 한 칸으로 */
-  function bookingHTML() {
-    if (!(state.booking || '').trim()) return '';
-    return '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>' +
-      '<tr><th>예약안내</th><td data-edit="booking"' + ED + '>' + br(state.booking) + '</td></tr>' +
-      '</tbody></table>';
-  }
-
-  function extraHTML() {
-    var rows = [];
-    if ((state.features || '').trim()) rows.push(['특 징', 'features', br(state.features)]);
-    if (!rows.length) return '';
-    var html = '<table class="tb tb--info"><colgroup><col style="width:110px"><col></colgroup><tbody>';
-    rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td data-edit="' + r[1] + '"' + ED + '>' + r[2] + '</td></tr>';
-    });
-    return html + '</tbody></table>';
-  }
-
-  /* 일정표 바로 아래 — 공항 미팅 / 호텔 주소 */
-  function afterHTML() {
-    var rows = [];
-    if ((state.meeting || '').trim()) rows.push(['공항 미팅', 'meeting', br(state.meeting)]);
-    if ((state.hotel || '').trim()) rows.push(['호텔 주소', 'hotel', esc(state.hotel)]);
-    if (!rows.length) return '';
-    var html = '<table class="tb tb--info tb--after"><colgroup><col style="width:110px"><col></colgroup><tbody>';
-    rows.forEach(function (r) {
-      html += '<tr><th>' + br(r[0]) + '</th><td data-edit="' + r[1] + '"' + ED + '>' + r[2] + '</td></tr>';
+      var v = String(r.v == null ? '' : r.v);
+      html += '<tr><th>' + br(r.k) + '</th>' +
+        '<td' + (r.always ? ' class="ph-box"' : '') + ' data-edit="' + r.key + '"' + phAttr(r.ph) + ED + '>' + br(v) + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
@@ -761,13 +810,18 @@
     }).join('<br>');
   }
 
-  /* 시간 칸 — 「19:30 / 23:30」 두 줄은 진하게, 「전 일」 같은 글자는 보통 글씨로 */
+  /* 시간 칸 — 항공 시간 두 줄은 진하게, 「전 일」 같은 글자는 보통 글씨로.
+     Enter로 비운 빈 줄은 &nbsp; 로 살려서 줄 높이를 그대로 유지한다 (앞줄을 비워
+     아래 줄 시간을 「출발」 줄 높이에 맞출 수 있게) */
   function timeHTML(v) {
-    return String(v == null ? '' : v).split(/\r?\n/).map(function (line) {
+    var lines = String(v == null ? '' : v).split(/\r?\n/);
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    if (!lines.length) return '';
+    return lines.map(function (line) {
       var t = line.trim();
-      if (!t) return '';
+      if (!t) return '&nbsp;';
       return /^\d{1,2}:\d{2}$/.test(t) ? '<span class="d-flighttime">' + esc(t) + '</span>' : esc(t);
-    }).filter(Boolean).join('<br>');
+    }).join('<br>');
   }
 
   /* 일정표는 모든 템플릿이 같은 5열 — 일자 | 지역 | 시간 | 여행일정 | 식사 */
@@ -785,8 +839,8 @@
       var cell = dayCellLabel(r);
       var i = r.from;
       var html = '<tr>' +
-        '<td class="d-day jump' + (cell === '체류일' ? ' d-day--stay' : '') + '" data-jump-day="' + i + '"' +
-        ' title="클릭하면 왼쪽 ' + (r.from + 1) + '일차 입력칸으로 이동합니다"><b>' + esc(cell) + '</b></td>' +
+        '<td class="d-day jump' + (cell === '체류일' ? ' d-day--stay' : '') + '" data-row="' + i + '"' +
+        ' title="' + (r.from + 1) + '일차 — 클릭하면 이 행을 묶거나 지우고 하루를 더할 수 있습니다"><b>' + esc(cell) + '</b></td>' +
         dayEd(i, 'region', regionHTML(d.region), 'd-reg') +
         dayEd(i, 'time', timeHTML(d.time), 'd-time') +
         dayEd(i, 'schedule', schHTML(d.schedule || ''), 'd-sch') +
@@ -803,15 +857,33 @@
   function sheetHTML() {
     var h = '<img class="sheet__lh" src="assets/img/letterhead-navy.png" alt="JOON TOUR">';
     h += '<div class="sheet__pad">';
-    if ((state.title || '').trim()) h += '<h1 class="sheet__title"><i>▶</i>' + edSpan('title', esc(state.title)) + '</h1>';
-    if ((state.notice || '').trim()) h += '<p class="sheet__notice">' + edSpan('notice', esc(state.notice)) + '</p>';
+    var title = (state.title || '').trim();
+    var notice = (state.notice || '').trim();
+    var foot = (state.footnote || '').trim();
+    h += '<h1 class="sheet__title' + (title ? '' : ' x-empty') + '"><i>▶</i>' +
+      edSpan('title', esc(title), '', '제목 — 클릭해 입력 (예: 태국 다이너스티 골프리조트)') + '</h1>';
+    h += '<p class="sheet__notice' + (notice ? '' : ' x-empty') + '">' +
+      edSpan('notice', esc(notice), '', '※ 안내문 (빨간 글씨) — 클릭해 입력') + '</p>';
     h += summaryHTML();
-    h += infoHTML();
-    h += bookingHTML();
-    h += extraHTML();
+    h += infoTableHTML('', [
+      { k: '포함사항', key: 'includes', v: state.includes, ph: '포함사항을 한 줄에 하나씩 — 클릭해 입력' },
+      { k: '불포함\n현지지불', key: 'excludes', v: state.excludes, ph: '불포함·현지지불 항목 — 클릭해 입력' }
+    ]);
+    h += infoTableHTML('', [
+      { k: '예약안내', key: 'booking', v: state.booking, ph: '예약금·잔금·계좌 안내 — 클릭해 입력' }
+    ]);
+    /* 특징은 값이 비어도 늘 보인다 — 어느 템플릿에서든 바로 입력 */
+    h += infoTableHTML('', [
+      { k: '특 징', key: 'features', v: state.features, ph: '특징 — 예: 레이트 체크아웃 18:00 까지 포함', always: true }
+    ]);
     h += dayTableHTML();
-    h += afterHTML();
-    if ((state.footnote || '').trim()) h += '<p class="sheet__foot">' + edSpan('footnote', br(state.footnote)) + '</p>';
+    /* 일정표 아래 — 공항 미팅 / 호텔 주소도 늘 보인다 */
+    h += infoTableHTML('tb--after', [
+      { k: '공항 미팅', key: 'meeting', v: state.meeting, ph: '공항 미팅 안내 — 클릭해 입력', always: true },
+      { k: '호텔 주소', key: 'hotel', v: state.hotel, ph: '호텔 주소 — 클릭해 입력', always: true }
+    ]);
+    h += '<p class="sheet__foot' + (foot ? '' : ' x-empty') + '">' +
+      edSpan('footnote', br(foot), '', '맨 아래 각주 — 클릭해 입력') + '</p>';
     h += '</div>';
     return h;
   }
@@ -821,6 +893,7 @@
     sheetSig = dayTableSig();
     $('oPeriod').textContent = periodText();
     syncReturnModeUI();
+    syncToolbar();
     $('autosave').textContent = '작업 내용은 이 브라우저에 자동 저장됩니다.';
     refreshAutoTitle();
   }
@@ -851,6 +924,9 @@
         if (k === 'day') {
           return { type: 'day', i: +el.getAttribute('data-i'), k: el.getAttribute('data-k'), el: el };
         }
+        if (k === 'flt') {
+          return { type: 'flt', leg: el.getAttribute('data-leg'), k: el.getAttribute('data-k'), el: el };
+        }
         return { type: 'field', key: k, el: el };
       }
       el = el.parentNode;
@@ -869,8 +945,12 @@
       return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
     }
     if (t.k === 'region') return raw.replace(/[ \t]*\n[ \t]*/g, ' / ').replace(/^\s+|\s+$/g, '');
-    /* 시간 칸은 「19:30」·「23:30」 두 줄 — 앞뒤 빈 줄만 정리하고 줄바꿈은 살린다 */
-    if (t.k === 'time') return raw.split('\n').map(function (s) { return s.trim(); }).filter(Boolean).join('\n');
+    /* 시간 칸 — 앞·중간의 빈 줄(Enter)은 그대로 살리고, 끝의 빈 줄만 정리한다 */
+    if (t.k === 'time') {
+      var tl = raw.split('\n');
+      while (tl.length && !tl[tl.length - 1].trim()) tl.pop();
+      return tl.map(function (s) { return s.trim(); }).join('\n');
+    }
     return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
   }
 
@@ -884,6 +964,16 @@
       } else {
         state[t.key] = text;
       }
+    } else if (t.type === 'flt') {
+      var lg = legOf(t.leg);
+      if (!lg) return;
+      var was = String(lg[t.k] == null ? '' : lg[t.k]);
+      if (t.k === 'route') {
+        lg.route = planeRoute(text);
+        if (t.leg === 'in' && lg.route !== was) flipOutRoute();
+      } else if (t.k === 'no') lg.no = planeCode(text);
+      else if (t.k === 'dep' || t.k === 'arr') lg[t.k] = String(text).replace(/[^\d:]/g, '').slice(0, 5);
+      else lg.airline = String(text).replace(/\s+/g, ' ').trim();
     } else {
       if (!state.days[t.i]) state.days[t.i] = blankDay();
       state.days[t.i][t.k] = text;
@@ -892,11 +982,21 @@
     scheduleSave();
   }
 
-  /* 미리보기 → 왼쪽 입력칸 동기화 */
+  /* 미리보기 → 왼쪽 입력칸 동기화 (화면에 보이지 않는 입력칸 — 팝오버를 열 때 값이 맞도록) */
   function syncLeftPanel(t) {
     if (t.type === 'field') {
       var el = $(FIELD_INPUT[t.key]);
       if (el) el.value = (t.key === 'pax') ? (state.pax || '') : (state[t.key] || '');
+      return;
+    }
+    if (t.type === 'flt') {
+      var lg = legOf(t.leg) || {};
+      var pre = t.leg === 'out' ? 'fOut' : 'fIn';
+      var map = { route: 'Route', dep: 'Dep', arr: 'Arr', no: 'No' };
+      var id = map[t.k] ? pre + map[t.k] : '';
+      var inp = id ? $(id) : null;
+      if (inp) inp.value = lg[t.k] || '';
+      if (t.k === 'airline') syncAirlineUI();
       return;
     }
     var d = state.days[t.i] || blankDay();
@@ -911,10 +1011,17 @@
 
   /* 초점이 빠진 칸만 다시 그리기 — 골프장 라운드 초록 강조 재적용 */
   function repaintEditable(t, el) {
+    if (t.type === 'flt') {
+      var lg = legOf(t.leg) || {};
+      var vv = String(lg[t.k] == null ? '' : lg[t.k]);
+      el.textContent = (t.k === 'dep' || t.k === 'arr') ? fmtTime(vv)
+        : (t.k === 'route' ? planeRoute(vv) : (t.k === 'no' ? planeCode(vv) : vv));
+      return;
+    }
     if (t.type === 'field') {
       if (t.key === 'pax') {
         var p = parseInt(state.pax, 10);
-        el.innerHTML = p > 0 ? p + '명' : '';
+        el.innerHTML = p > 0 ? String(p) : '';
         return;
       }
       el.innerHTML = br(state[t.key] || '');
@@ -930,11 +1037,14 @@
   function editKeyOf(el) {
     var t = editTarget(el);
     if (!t) return null;
-    return t.type === 'field' ? 'f|' + t.key : 'd|' + t.i + '|' + t.k;
+    if (t.type === 'field') return 'f|' + t.key;
+    if (t.type === 'flt') return 'l|' + t.leg + '|' + t.k;
+    return 'd|' + t.i + '|' + t.k;
   }
   function findEditable(key) {
     var p = key.split('|');
     if (p[0] === 'f') return $('sheet').querySelector('[data-edit="' + p[1] + '"]');
+    if (p[0] === 'l') return $('sheet').querySelector('[data-edit="flt"][data-leg="' + p[1] + '"][data-k="' + p[2] + '"]');
     return $('sheet').querySelector('[data-edit="day"][data-i="' + p[1] + '"][data-k="' + p[2] + '"]');
   }
   function caretEnd(el) {
@@ -967,6 +1077,12 @@
     var t = editTarget(e.target);
     if (!t || busy) return;
     applyEditText(t, editText(t));
+    /* 항공 시간을 다 치면 1일차·마지막 날 「시간」 칸을 바로 맞춘다 */
+    if (t.type === 'flt' && (t.k === 'dep' || t.k === 'arr')) {
+      var lg = legOf(t.leg) || {};
+      var v = String(lg[t.k] || '').trim();
+      if (!v || /^(\d{1,2}:\d{2}|\d{3,4})$/.test(v)) applyFlightTimes();
+    }
   }
 
   function onSheetFocusOut(e) {
@@ -975,6 +1091,12 @@
     var el = t.el;
     setTimeout(function () {
       if (!document.body.contains(el)) return;
+      if (t.type === 'flt') {
+        if (t.k === 'dep' || t.k === 'arr') applyFlightTimes();
+        save();
+        rerenderKeepFocus();
+        return;
+      }
       repaintEditable(t, el);
       if (dayTableSig() !== sheetSig) rerenderKeepFocus();
     }, 0);
@@ -990,7 +1112,7 @@
     if (text == null) return;
     e.preventDefault();
     text = String(text).replace(/\r\n?/g, '\n');
-    if (SINGLE_LINE[t.key]) text = text.replace(/\n+/g, ' ');
+    if (t.type === 'flt' || SINGLE_LINE[t.key]) text = text.replace(/\n+/g, ' ');
     try { document.execCommand('insertText', false, text); } catch (err) { }
   }
 
@@ -998,25 +1120,46 @@
     var t = editTarget(e.target);
     if (!t) return;
     if (e.key === 'Escape') { e.target.blur(); return; }
-    /* 시간 칸은 두 줄까지 (19:30 / 23:30) — Enter를 막지 않는다 */
-    if (e.key === 'Enter' && SINGLE_LINE[t.key]) {
+    /* 한 줄짜리 칸·항공스케줄 조각은 Enter로 줄을 내리지 않는다 (시간 칸은 두 줄까지) */
+    if (e.key === 'Enter' && (t.type === 'flt' || SINGLE_LINE[t.key])) {
       e.preventDefault();
       e.target.blur();
     }
   }
 
   function onSheetClick(e) {
+    /* 도착 「+1일」 칩 */
+    var chip = e.target.closest ? e.target.closest('[data-flt-next]') : null;
+    if (chip) {
+      e.preventDefault();
+      var lg = legOf(chip.getAttribute('data-flt-next'));
+      if (lg) {
+        lg.next = !lg.next;
+        save();
+        renderSheet();
+        toast(lg.next ? '도착이 다음 날(+1일)로 표시됩니다.' : '+1일 표시를 꺼습니다.', 'ok');
+      }
+      return;
+    }
+
     var el = e.target;
-    var j = null;
     var n = 0;
-    while (el && el !== document.body && n++ < 12) {
-      if (el.hasAttribute && (el.hasAttribute('data-jump') || el.hasAttribute('data-jump-day'))) { j = el; break; }
+    while (el && el !== document.body && n++ < 14) {
+      /* 글자 편집칸을 누른 것이면 그냥 그 칸을 편집 (항공스케줄 칸 안의 노선·편명 등) */
+      if (el.hasAttribute && el.hasAttribute('data-edit')) return;
+      if (el.hasAttribute && el.hasAttribute('data-pop')) {
+        e.preventDefault();
+        var which = el.getAttribute('data-pop');
+        openPop(which === 'period' ? 'popPeriod' : 'popFlight', el);
+        return;
+      }
+      if (el.hasAttribute && el.hasAttribute('data-row')) {
+        e.preventDefault();
+        openRowPop(+el.getAttribute('data-row'), el);
+        return;
+      }
       el = el.parentNode;
     }
-    if (!j) return;
-    e.preventDefault();
-    if (j.hasAttribute('data-jump-day')) { jumpToDay(+j.getAttribute('data-jump-day')); return; }
-    jumpTo(j.getAttribute('data-jump'), j.getAttribute('data-jump-label'));
   }
 
   function flash(el) {
@@ -1078,6 +1221,238 @@
           s.addRange(r);
         } catch (err) { }
       }, 0);
+    });
+  }
+
+  /* ----------------------------------------------------------------
+     플로팅 칸 — 여행 기간 / 항공 스케줄 / 행 설정
+     · #sheet 바같(body)에 붙으므로 이미지·인쇄에 절대로 찍히지 않는다
+     ---------------------------------------------------------------- */
+  var popOpen = null;
+  var rowAnchor = null;
+  var rowAnchorRect = null;
+
+  /* 표를 다시 그리면 누른 칸이 사라지므로, 그 순간의 위치를 저장해 두고 쓴다 */
+  function anchorBox(anchor) {
+    if (anchor && anchor.getBoundingClientRect) {
+      var r = anchor.getBoundingClientRect();
+      if (r.width || r.height) rowAnchorRect = { left: r.left, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    }
+    return {
+      getBoundingClientRect: function () {
+        return rowAnchorRect || { left: 80, top: 160, bottom: 190, width: 90, height: 30 };
+      }
+    };
+  }
+
+  function positionPop(el, anchor) {
+    var r = anchor.getBoundingClientRect();
+    var w = el.offsetWidth, h = el.offsetHeight;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var left = Math.max(8, Math.min(r.left, vw - w - 8));
+    var top = r.bottom + 8;
+    if (top + h > vh - 8) top = Math.max(8, r.top - h - 8);
+    if (top + h > vh - 8) top = Math.max(8, vh - h - 8);
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+  }
+
+  function openPop(id, anchor) {
+    var el = $(id);
+    if (!el || !anchor) return;
+    if (popOpen && popOpen !== el) popOpen.hidden = true;
+    if (id === 'popPeriod' || id === 'popFlight') fillForm();
+    el.hidden = false;
+    popOpen = el;
+    positionPop(el, anchor);
+    var first = el.querySelector('.pop__b input:not([type=date]),.pop__b select,.pop__b textarea,.pop__b button');
+    if (first) { try { first.focus({ preventScroll: true }); } catch (err) { try { first.focus(); } catch (e2) { } } }
+  }
+
+  function closePop() {
+    if (!popOpen) return;
+    popOpen.hidden = true;
+    popOpen = null;
+  }
+
+  function bindPops() {
+    document.addEventListener('pointerdown', function (e) {
+      if (!popOpen) return;
+      var t = e.target;
+      if (popOpen.contains(t)) return;
+      if (t.closest && (t.closest('[data-pop]') || t.closest('[data-row]') || t.closest('#btnRowPop'))) return;
+      closePop();
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && popOpen) closePop();
+    }, true);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pop-close]'), function (b) {
+      b.addEventListener('click', closePop);
+    });
+    window.addEventListener('resize', closePop);
+  }
+
+  /* 행 설정 칸 — 묶기·풀기 · 이 행 뒤에 하루 추가 · 이 행 지우기 */
+  function openRowPop(i, anchor) {
+    var box = $('popRowBody');
+    if (!box) return;
+    var rows = groupRows();
+    if (!rows.length) return;
+    var cur = rows.filter(function (r) { return r.from === i; })[0] || rows[0];
+    var s = parseDate(state.start);
+    var last = state.days.length - 1;
+    var opts = rows.map(function (r) {
+      var lab = (r.from + 1) + '일차 ' + mdw(addDays(s, r.from));
+      if (r.merged) lab += ' ~ ' + mdw(addDays(s, r.to)) + ' 묶음';
+      return '<option value="' + r.from + '"' + (r.from === cur.from ? ' selected' : '') + '>' + esc(lab) + '</option>';
+    }).join('');
+    var grouped = cur.merged || !!(state.days[cur.from] && state.days[cur.from].group);
+    var canMerge = cur.merged || (cur.from > 0 && cur.to < last);
+    var html = '<label class="f rowsel"><span>행 선택</span><select id="rowPick">' + opts + '</select></label>' +
+      '<div class="rowacts">' +
+      (canMerge ? '<button class="btn" type="button" data-row-act="merge">' +
+        (grouped ? '묶음 풀기 — 날짜를 하나씩' : '앞 날과 묶기 — 체류일 한 줄로') + '</button>' : '') +
+      (cur.to < last ? '<button class="btn" type="button" data-row-act="addAfter">＋ 이 행 뒤에 하루 추가</button>' : '') +
+      (cur.from > 0 && cur.to < last && !cur.merged
+        ? '<button class="btn" type="button" data-row-act="del">이 행 지우기 (박수 −1)</button>' : '') +
+      '</div>' +
+      '<p class="tiny" style="margin:9px 0 0">일자 칸을 눌러도 이 칸이 열립니다. 첫 날·귀국일은 묶거나 지울 수 없고, 박수는 위 툴바의 <b>＋ 하루 / − 하루</b>로도 바꿀 수 있습니다.</p>';
+    box.innerHTML = html;
+    $('popRowHint').textContent = (cur.from + 1) + '일차 · ' + mdw(addDays(s, cur.from));
+    rowAnchor = anchorBox(anchor);
+    openPop('popRow', rowAnchor);
+  }
+
+  function onRowAct(act) {
+    var sel = $('rowPick');
+    var i = sel ? +sel.value : 0;
+    var rows = groupRows();
+    var cur = rows.filter(function (r) { return r.from === i; })[0];
+    if (!cur) return;
+    var last = state.days.length - 1;
+    var anchor = rowAnchor || $('btnRowPop');
+
+    if (act === 'merge') {
+      var grouped = cur.merged || !!(state.days[cur.from] && state.days[cur.from].group);
+      if (grouped) {
+        for (var k = cur.from; k <= cur.to; k++) if (state.days[k]) state.days[k].group = false;
+        toast('묶음을 풀었습니다.', 'ok');
+      } else {
+        state.days[cur.from].group = true;
+        toast((cur.from + 1) + '일차를 앞 날과 묶었습니다.', 'ok');
+      }
+      renderSheet();
+      save();
+      openRowPop(cur.from, anchor);
+      return;
+    }
+
+    if (act === 'addAfter') {
+      if (state.nights >= 40) { toast('박수는 40박까지입니다.'); return; }
+      var at = Math.min(cur.to + 1, last);
+      state.days.splice(Math.max(1, at), 0, blankDay());
+      state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
+      fitDays();
+      applyFlightTimes();
+      renderDayList();
+      renderSheet();
+      save();
+      closePop();
+      toast('하루를 더했습니다 — ' + periodText(), 'ok');
+      return;
+    }
+
+    if (act === 'del') {
+      if (state.days.length <= 2 || cur.from <= 0 || cur.to >= last) {
+        toast('첫 날·귀국일은 지울 수 없습니다. 박수는 「− 하루」로 줄여 주세요.');
+        return;
+      }
+      var gone = state.days.splice(cur.from, 1)[0];
+      if (!Array.isArray(state._spare)) state._spare = [];
+      state._spare.push(gone);
+      state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
+      fitDays();
+      applyFlightTimes();
+      renderDayList();
+      renderSheet();
+      save();
+      closePop();
+      toast('행을 지웠습니다 — ' + periodText(), 'ok');
+    }
+  }
+
+  /* 툴바 — ＋ 하루 / − 하루 / 항공스케줄 표시·숨김 */
+  function addOneDay() {
+    if (state.nights >= 40) { toast('박수는 40박까지입니다.'); return; }
+    state.days.splice(Math.max(1, state.days.length - 1), 0, blankDay());
+    state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
+    fitDays();
+    applyFlightTimes();
+    renderDayList();
+    renderSheet();
+    save();
+    toast('하루를 더했습니다 — ' + periodText(), 'ok');
+  }
+
+  function removeOneDay() {
+    if (state.nights <= 1) { toast('박수는 1박 이상이어야 합니다.'); return; }
+    var at = state.days.length - 2;
+    if (at < 1) { toast('더 줄일 수 없습니다.'); return; }
+    var gone = state.days.splice(at, 1)[0];
+    if (!Array.isArray(state._spare)) state._spare = [];
+    state._spare.push(gone);
+    state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
+    fitDays();
+    applyFlightTimes();
+    renderDayList();
+    renderSheet();
+    save();
+    toast('하루를 줄였습니다 — ' + periodText(), 'ok');
+  }
+
+  function syncToolbar() {
+    var b = $('btnFlightToggle');
+    if (!b) return;
+    var on = !state.noFlight;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.textContent = on ? '✈ 항공스케줄 표시' : '✈ 항공스케줄 꺼짐';
+  }
+
+  function toggleFlight() {
+    state.noFlight = !state.noFlight;
+    var cb = $('fNoFlight');
+    if (cb) cb.checked = !!state.noFlight;
+    var box = $('flightBox');
+    if (box) box.hidden = !!state.noFlight;
+    applyFlightTimes();
+    renderSheet();
+    save();
+    toast(state.noFlight ? '항공스케줄을 숨겼습니다 — 고객님 직접 구입' : '항공스케줄을 다시 넣었습니다.', 'ok');
+  }
+
+  function bindToolbar() {
+    var add = $('btnAddRow'), del = $('btnDelRow');
+    if (add) add.addEventListener('click', addOneDay);
+    if (del) del.addEventListener('click', removeOneDay);
+    var add2 = $('btnAddRow2'), del2 = $('btnDelRow2');
+    if (add2) add2.addEventListener('click', addOneDay);
+    if (del2) del2.addEventListener('click', removeOneDay);
+    var ft = $('btnFlightToggle');
+    if (ft) ft.addEventListener('click', toggleFlight);
+    var rp = $('btnRowPop');
+    if (rp) rp.addEventListener('click', function () {
+      var rows = groupRows();
+      var i = rows.length > 1 ? rows[1].from : (rows[0] ? rows[0].from : 0);
+      openRowPop(i, rp);
+    });
+    var box = $('popRowBody');
+    if (box) box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-row-act]');
+      if (b) onRowAct(b.getAttribute('data-row-act'));
+    });
+    if (box) box.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'rowPick') openRowPop(+e.target.value, rowAnchor || $('btnRowPop'));
     });
   }
 
@@ -1169,15 +1544,21 @@
   /* 칸 수를 맞춘다 — 줄어든 날은 버리지 않고 _spare 에 담아 두었다가 늘어나면 되살린다
      (당일귀국 ↔ 밤비행귀국 전환으로 하루가 줄었다 늘어도 적어 둔 내용이 살아 있음) */
   function fitDays() {
-    var need = dayCount();
+    var need = Math.max(1, dayCount());
     if (!Array.isArray(state._spare)) state._spare = [];
-    while (state.days.length < need) {
+    var guard = 0;
+    /* 늘어난 하루는 귀국일(마지막 날) 앞에 넣는다 — 마지막 줄이 꼭 귀국일이 되도록 */
+    while (state.days.length < need && guard++ < 200) {
       var back = state._spare.pop();
-      state.days.push(back ? dayNorm(back) : blankDay());
+      var nd = back ? dayNorm(back) : blankDay();
+      if (!state.days.length) state.days.push(nd);
+      else state.days.splice(Math.max(1, state.days.length - 1), 0, nd);
     }
-    if (state.days.length > need) {
-      state._spare = state.days.slice(need).concat(state._spare);
-      state.days.length = need;
+    guard = 0;
+    /* 줄어든 하루는 귀국일 바로 앞 날부터 _spare 에 담아 둔다 (되살릴 수 있게) */
+    while (state.days.length > need && guard++ < 200) {
+      var cut = Math.max(1, state.days.length - 2);
+      state._spare.push(state.days.splice(cut, 1)[0]);
     }
   }
 
@@ -1248,13 +1629,27 @@
     [['fInRoute', 'fltIn', 'route'], ['fInDep', 'fltIn', 'dep'], ['fInArr', 'fltIn', 'arr'],
      ['fOutRoute', 'fltOut', 'route'], ['fOutDep', 'fltOut', 'dep'], ['fOutArr', 'fltOut', 'arr']].forEach(function (t) {
       var el = $(t[0]);
+      if (!el) return;
       var isTime = (t[2] === 'dep' || t[2] === 'arr');
+      var isRoute = (t[2] === 'route');
       el.addEventListener('input', function () {
-        state[t[1]][t[2]] = this.value;
+        var v = this.value;
+        if (isRoute) {
+          v = planeRoute(v);
+          if (this.value !== v) {
+            var pos = null;
+            try { pos = this.selectionStart; } catch (e) { /* 무시 */ }
+            this.value = v;
+            if (pos != null) { try { this.setSelectionRange(pos, pos); } catch (e2) { /* 무시 */ } }
+          }
+        }
+        state[t[1]][t[2]] = v;
+        /* IN 노선이 완성되면 OUT 이 뒤집혀 자동으로 (OUT 은 언제든 직접 고칠 수 있음) */
+        if (isRoute && t[1] === 'fltIn') flipOutRoute();
         /* 시간이 다 쳐졌을 때(19:30)만 1일차·마지막 날 줄에 바로 반영 */
         if (isTime) {
-          var v = String(this.value || '').trim();
-          if (!v || /^(\d{1,2}:\d{2}|\d{3,4})$/.test(v)) applyFlightTimes();
+          var tv = String(this.value || '').trim();
+          if (!tv || /^(\d{1,2}:\d{2}|\d{3,4})$/.test(tv)) applyFlightTimes();
         }
         scheduleRender();
       });
@@ -1452,6 +1847,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) {
       b.addEventListener('click', function () {
         var k = b.getAttribute('data-preset');
+        closePop();
         state = (k === 'blank') ? blankState() : clone(PRESETS[k]);
         openSet = { 0: true };
         if (state.days.length) openSet[0] = true;
@@ -1592,6 +1988,7 @@
   function makeCanvas() {
     return ensureLib().then(function () {
       blurActive();
+      closePop();
       renderSheet();
       var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(function () { }) : Promise.resolve();
       return Promise.all([fontsReady, waitImages(), nextFrame()]);
@@ -2224,6 +2621,8 @@
     bindDays();
     bindPresets();
     bindSheetEditing();
+    bindToolbar();
+    bindPops();
 
     $('btnCopyImage').addEventListener('click', withBusy(copyImage));
     $('btnJpg').addEventListener('click', withBusy(saveJpg));
