@@ -487,16 +487,36 @@
     return s;
   }
 
-  function legTimeLine(line, t, no) {
+  /* 한 줄을 「19:30 인천 출발 (7C2203)」 꼴로 다시 쓴다.
+     편명 꼬리는 「출발」 줄에만 붙인다 — 「도착」 줄은 시간·도착지만 (대표님 지시 2026-12-14).
+     도착 줄 끝에 남아 있던 꼬리는 stripLeadNo 가 벗겨 낸다. */
+  function legTimeLine(line, t, no, kind) {
     var bare = stripLeadNo(stripLeadTime(line)).replace(/^\s+/, '');
     var tm = fmtTime(t);
-    var n = String(no || '').trim();
+    var n = (kind === '도착') ? '' : String(no || '').trim();
     var out = tm ? tm + ' ' + bare : bare;
     return (out && n) ? out + ' (' + n + ')' : out;
   }
 
+  /* 도착 줄 끝에 붙어 있던 「(편명)」 꼬리만 벗긴다 — 출발 줄은 건드리지 않는다.
+     항공 시간이 비어 있어도(직접 구입·미입력) 남은 꼬리를 지울 수 있게 따로 둔다. */
+  function stripArrivalCodes(day) {
+    if (!day) return false;
+    var lines = String(day.schedule || '').split('\n');
+    var dirty = false;
+    for (var k = 0; k < lines.length; k++) {
+      var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(lines[k])).trim());
+      if (!m || m[2] !== '도착') continue;
+      var next = stripLeadNo(lines[k]).replace(/[ \t]+$/, '');
+      if (next !== lines[k]) { lines[k] = next; dirty = true; }
+    }
+    if (dirty) day.schedule = lines.join('\n');
+    return dirty;
+  }
+
   /* 항공 시간을 1일차(IN)·마지막 날(OUT)의 출발/도착 줄에 그대로 맞춘다.
-     항공 시간을 지우거나 「직접 구입」을 켜면 앞에 붙어 있던 시간도 지운다. */
+     · 편명은 「출발」 줄에만 — 「도착」 줄에는 시간·도착지만 쓴다
+     · 항공 시간을 지우거나 「직접 구입」을 켜면 앞에 붙어 있던 시간·편명도 지운다 */
   function syncFlightTimes() {
     if (!state || !state.days || !state.days.length) return [];
     var pairs = [[0, state.noFlight ? {} : state.fltIn]];
@@ -505,15 +525,17 @@
     pairs.forEach(function (pair) {
       var i = pair[0], leg = pair[1] || {}, day = state.days[i];
       if (!day) return;
+      /* 먼저 도착 줄에 남은 편명 꼬리를 벗기고, 그 다음 줄들을 다시 읽는다 */
+      var dirty = stripArrivalCodes(day);
       var lines = String(day.schedule || '').split('\n');
-      var seen = {}, dirty = false;
+      var seen = {};
       for (var k = 0; k < lines.length; k++) {
         var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(lines[k])).trim());
         if (!m) continue;
         var kind = m[2];
         if (seen[kind]) continue;
         seen[kind] = true;
-        var next = legTimeLine(lines[k], kind === '출발' ? leg.dep : leg.arr, leg.no);
+        var next = legTimeLine(lines[k], kind === '출발' ? leg.dep : leg.arr, leg.no, kind);
         if (next !== lines[k]) { lines[k] = next; dirty = true; }
       }
       if (dirty) { day.schedule = lines.join('\n'); touched.push(i); }
@@ -1218,7 +1240,8 @@
       });
     });
 
-    /* 편명 (선택) — 넣으면 항공스케줄·1일차/마지막 날 출발·도착 줄에 함께 붙는다
+    /* 편명 (선택) — 넣으면 항공스케줄 표와 1일차/마지막 날 「출발」 줄에 (편명)으로 붙는다
+       · 「도착」 줄에는 붙이지 않는다 (대표님 지시 2026-12-14)
        · 한글 자판으로 쳐서 ㅊ이 들어와도 영문 C로 되돌린다 (7ㅊ2203 → 7C2203)
        · 한글 조합 중(composition)에는 값을 건드리지 않는다 — 조합이 끊긴다 */
     [['fInNo', 'fltIn'], ['fOutNo', 'fltOut']].forEach(function (t) {
@@ -1462,6 +1485,13 @@
     };
   }
 
+  /* 불러온 일정표에 예전처럼 「도착」 줄까지 붙어 있는 편명 꼬리를 벗긴다 */
+  function normalizeFlightLines(s) {
+    if (!s || !s.days || !s.days.length) return;
+    stripArrivalCodes(s.days[0]);
+    if (s.days.length > 1) stripArrivalCodes(s.days[s.days.length - 1]);
+  }
+
   function normalizeState(s) {
     if (!s || !Array.isArray(s.days) || !s.start) return null;
     if (!s.fltIn) s.fltIn = { airline: '', route: '', dep: '', arr: '', no: '', next: false };
@@ -1479,6 +1509,7 @@
     if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
     if (typeof s.redeye !== 'boolean') s.redeye = true;
     s.days = s.days.map(dayNorm);
+    normalizeFlightLines(s);
     return s;
   }
 
