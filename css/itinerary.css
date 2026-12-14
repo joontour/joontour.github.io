@@ -319,7 +319,8 @@ html.capturing .sheet td.d-day.jump{background:#fbfcfd!important}
 @media (max-width:767px){
   .it-wrap{padding:10px 10px 40px}
   .ibar__in{padding:0 12px;height:50px;gap:8px}
-  .ibar__t{font-size:14px}
+  .ibar__t{font-size:14px;white-space:nowrap}
+  .ibar__t small{display:none}
   .ibar__b{padding:4px 8px;font-size:11px}
   .presets{grid-template-columns:1fr 1fr}
   .f2--3{grid-template-columns:1fr 1fr}
