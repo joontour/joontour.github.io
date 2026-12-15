@@ -1429,8 +1429,10 @@
     savedBusy = false;
     if (res.error) { toast('삭제하지 못했습니다. ' + res.error.message, 'warn'); return; }
     if (savedCurId === id) {
+      /* 열어 둔 인보이스를 지웠으면 제목도 지금 내용 기준 자동 추천으로 되돌린다 */
       savedCurId = null;
       savedCurTitle = '';
+      refreshAutoTitle(true);
       savedSyncUI();
     }
     await savedReload();
