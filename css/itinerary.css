@@ -478,6 +478,30 @@ html.capturing .sheet td.d-day.jump{background:#fbfcfd!important}
 }
 .fxcalc__auto:hover{background:#eef4f0;border-color:var(--green-mid)}
 
+/* ---------------- 여행요금 계산기 (환율 카드 바로 아래) ---------------- */
+.tcalc .card__h{margin-bottom:8px}
+.tcalc__re{
+  margin-left:auto;flex:0 0 auto;border:1px solid var(--line);background:#f7f8f7;border-radius:6px;
+  padding:2px 7px;font-size:10px;font-weight:600;color:var(--ink-soft);letter-spacing:0;line-height:1.4;
+}
+.tcalc__re:hover{background:#eef4f0;border-color:var(--green-mid);color:var(--green)}
+.tcalc__rows{display:grid;gap:5px}
+.tcalc__row{display:flex;align-items:center;gap:8px;margin:0}
+.tcalc__row>span{flex:0 0 50px;font-size:11px;font-weight:600;color:var(--ink-soft);letter-spacing:-.01em;white-space:nowrap}
+.tcalc__in{
+  flex:1 1 auto;min-width:0;width:100%;border:1px solid var(--line);background:#fbfcfb;border-radius:7px;
+  padding:5px 9px;font-size:13px;line-height:1.4;outline:none;text-align:right;
+  font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none;
+}
+.tcalc__in:focus{border-color:var(--green-mid);background:#fff;box-shadow:0 0 0 3px rgba(42,107,87,.10)}
+.tcalc__in::placeholder{color:#c0c8c3}
+.tcalc__sum{display:flex;align-items:baseline;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed #dfe6e2}
+.tcalc__sum>span{flex:0 0 50px;font-size:11px;font-weight:700;color:var(--green)}
+.tcalc__sum b{
+  flex:1 1 auto;text-align:right;font-size:16px;font-weight:700;color:var(--green-deep);
+  letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+
 /* ---------------- 플로팅 칸 (여행 기간 · 항공 스케줄 · 행 설정) ---------------- */
 .pop{
   position:fixed;z-index:150;left:0;top:0;width:min(440px,calc(100vw - 20px));

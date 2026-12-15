@@ -3542,6 +3542,78 @@
   }
 
   /* ----------------------------------------------------------------
+     여행요금 계산기 — 항공·지상비·추가비용·수익을 그냥 숫자로 받아 더한다
+     단위는 정하지 않는다(원이든 만원이든 적은 숫자를 그대로 합산).
+     ---------------------------------------------------------------- */
+  var TCALC_IDS = ['tcalcAir', 'tcalcGround', 'tcalcExtra', 'tcalcProfit'];
+
+  /* 숫자만 남기고 앞자리 0은 지운다 */
+  function tcalcDigits(v) {
+    return String(v == null ? '' : v).replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+  }
+
+  /* 1,350,000 처럼 천단위 콤마 */
+  function tcalcComma(d) {
+    return d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
+  }
+
+  function tcalcSum() {
+    var out = $('tcalcSum');
+    if (!out) return;
+    var sum = 0;
+    for (var i = 0; i < TCALC_IDS.length; i++) {
+      var el = $(TCALC_IDS[i]);
+      if (el) sum += Number(tcalcDigits(el.value) || 0);
+    }
+    out.textContent = tcalcComma(String(sum));
+  }
+
+  /* 입력할 때마다 숫자만 남기고 콤마를 다시 찍는다 (커서는 원래 자리에) */
+  function tcalcPaint(el) {
+    var raw = el.value;
+    var caret = (el.selectionStart == null) ? raw.length : el.selectionStart;
+    var before = tcalcDigits(raw.slice(0, caret)).length;
+    var shown = tcalcComma(tcalcDigits(raw));
+    if (shown !== raw) {
+      el.value = shown;
+      if (document.activeElement === el) {
+        var pos = 0, seen = 0;
+        while (pos < shown.length && seen < before) {
+          if (/\d/.test(shown.charAt(pos))) seen++;
+          pos++;
+        }
+        try { el.setSelectionRange(pos, pos); } catch (e) { /* 구형 브라우저 — 무시 */ }
+      }
+    }
+    tcalcSum();
+  }
+
+  function initTCalc() {
+    if (!$('tcalcSum')) return;
+    var inputs = [];
+    for (var i = 0; i < TCALC_IDS.length; i++) {
+      var el = $(TCALC_IDS[i]);
+      if (!el) continue;
+      inputs.push(el);
+      el.addEventListener('input', function () { tcalcPaint(this); });
+      /* Enter — 다음 칸으로 (Shift+Enter는 앞 칸으로) */
+      el.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var k = inputs.indexOf(this);
+        var next = inputs[(k + (e.shiftKey ? -1 : 1) + inputs.length) % inputs.length];
+        if (next) { next.focus(); next.select(); }
+      });
+    }
+    $('tcalcReset').addEventListener('click', function () {
+      for (var j = 0; j < inputs.length; j++) inputs[j].value = '';
+      tcalcSum();
+      if (inputs[0]) inputs[0].focus();
+    });
+    tcalcSum();
+  }
+
+  /* ----------------------------------------------------------------
      시작
      ---------------------------------------------------------------- */
   function init() {
@@ -3574,6 +3646,7 @@
     savedSnapNow();
     initSaved();
     initFxCalc();
+    initTCalc();
     initFx();
   }
 

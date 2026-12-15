@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261215h">
+<link rel="stylesheet" href="css/itinerary.css?v=20261215i">
 </head>
 <body class="it-body">
 
@@ -196,6 +196,26 @@
             <button class="fxcalc__auto" type="button" id="fxCalcAuto" title="현찰 살 때 환율로 되돌리기" aria-label="현찰 살 때 환율로 되돌리기">↻</button>
           </div>
         </div>
+      </section>
+
+      <!-- 5) 여행요금 계산기 — 항공·지상비·추가비용·수익을 그냥 숫자로 더한다 -->
+      <section class="card tcalc" aria-labelledby="hTCalc">
+        <h2 class="card__h" id="hTCalc">여행요금 계산기<button class="tcalc__re" type="button" id="tcalcReset" title="네 칸을 모두 지웁니다" aria-label="여행요금 계산기 초기화">초기화</button></h2>
+        <div class="tcalc__rows">
+          <label class="tcalc__row"><span>항공</span>
+            <input class="tcalc__in" id="tcalcAir" type="text" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="항공">
+          </label>
+          <label class="tcalc__row"><span>지상비</span>
+            <input class="tcalc__in" id="tcalcGround" type="text" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="지상비">
+          </label>
+          <label class="tcalc__row"><span>추가비용</span>
+            <input class="tcalc__in" id="tcalcExtra" type="text" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="추가비용">
+          </label>
+          <label class="tcalc__row"><span>수익</span>
+            <input class="tcalc__in" id="tcalcProfit" type="text" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="수익">
+          </label>
+        </div>
+        <div class="tcalc__sum"><span>합계</span><b id="tcalcSum">0</b></div>
       </section>
 
       <p class="autosave" id="autosave">작업 내용은 이 브라우저에 자동 저장됩니다.</p>
@@ -402,6 +422,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261215h"></script>
+<script src="js/itinerary.js?v=20261215i"></script>
 </body>
 </html>
