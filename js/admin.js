@@ -573,6 +573,21 @@
       scroll.scrollTop = scroll.scrollHeight;
       return;
     }
+    /* 휴대폰처럼 표가 페이지 전체로 늘어나 안쪽 스크롤이 없는 화면은
+       페이지 자체를 움직이고, 이미 눈앞에 있으면 그대로 둔다 */
+    if (scroll.scrollHeight <= scroll.clientHeight + 4) {
+      const rect = tr.getBoundingClientRect();
+      const bar = document.querySelector('.xbar');
+      const barH = bar ? bar.getBoundingClientRect().height : 0;
+      const vh = window.innerHeight || 800;
+      if (rect.top < barH + 12 || rect.top > vh - 80) {
+        const y = Math.max(0, rect.top + (window.pageYOffset || 0) - barH - 8);
+        if (window.scrollTo) window.scrollTo(0, y);
+        else window.scrollTop = y;
+      }
+      didAutoScrollToday = true;
+      return;
+    }
     const delta = tr.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
     scroll.scrollTop = Math.max(0, scroll.scrollTop + delta - SHEET_HEAD_H - 6);
     didAutoScrollToday = true;
