@@ -2968,11 +2968,18 @@
   }
 
   /* 적용 환율 칸에 현찰 살 때 환율을 자동으로 채운다 (사용자가 고쳤으면 그대로 둔다) */
+  function fxCalcRateText(r) {
+    var n = (fxCalcCur === 'THB') ? Number(r).toFixed(1) : String(Math.round(Number(r)));
+    var p = n.split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return p.join('.');
+  }
+
   function fxCalcFill() {
     if (!$('fxCalcRate')) return;
     if (!fxCalcRateEdited) {
       var r = fxNow ? fxNow[fxCalcCur] : 0;
-      $('fxCalcRate').value = fxNum(r) ? (fxCalcCur === 'THB' ? Number(r).toFixed(1) : String(Math.round(r))) : '';
+      $('fxCalcRate').value = fxNum(r) ? fxCalcRateText(r) : '';
     }
     fxCalcRun();
   }
@@ -3033,9 +3040,9 @@
 
     /* 적용 환율 — 직접 고치면 그 값을 쓴다 (소수점은 하나만) */
     $('fxCalcRate').addEventListener('input', function () {
-      var v = this.value.replace(/[^\d.]/g, '');
+      var v = this.value.replace(/[^\d.,]/g, '');
       var k = v.indexOf('.');
-      if (k >= 0) v = v.slice(0, k + 1) + v.slice(k + 1).replace(/\./g, '');
+      if (k >= 0) v = v.slice(0, k + 1) + v.slice(k + 1).replace(/[.,]/g, '');
       if (v !== this.value) this.value = v;
       fxCalcRateEdited = true;
       fxCalcRun();
