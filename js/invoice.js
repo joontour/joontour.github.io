@@ -472,8 +472,7 @@
   function footHTML() {
     return '<div class="inv-foot">' +
       '<div class="inv-foot__row"><span><b>법인명</b> : ㈜준투어</span><span><b>사업자등록번호</b> : 264-88-00432</span><span><b>업태</b> : 서비스업 · <b>종목</b> : 여행사</span></div>' +
-      '<div class="inv-foot__row"><span><b>주소</b> : 경기도 수원시 영통구 매영로 85, 성일코아 208호(매탄동)</span></div>' +
-      '<div class="inv-foot__row"><span><b>담당자</b> : 신상훈 031-215-1872 / 010-2997-0618 / s695374@nate.com</span></div>' +
+      '<div class="inv-foot__row"><span><b>주소</b> : 경기도 수원시 영통구 매영로 85, 성일코아 208호(매탄동)</span><span><b>담당자</b> : 신상훈 031-215-1872 / 010-2997-0618 / s695374@nate.com</span></div>' +
       '</div>';
   }
 
