@@ -419,7 +419,7 @@
         '<td class="note"' + CE + ' data-edit="line" data-i="' + i + '" data-k="note"' + phAttr('예: 13만 × 4박') + '>' + esc(r.note) + '</td>' +
         '</tr>';
     });
-    h += '<tr class="tot"><th colspan="3">TOTAL</th><td class="tot-amt" colspan="2" id="cellTotal">' + totalText() + '</td></tr>';
+    h += '<tr class="tot"><td class="tot-merged" colspan="5"><span class="tot-label">TOTAL</span> <span class="tot-amt" id="cellTotal">' + totalText() + '</span></td></tr>';
     h += '<tr class="dep"><th>예약금</th>' +
       '<td class="num"' + CE + ' data-edit="bucket" data-b="deposit" data-k="amount"' + phAttr('0') + '>' +
       (isBlank(state.deposit.amount) ? '' : esc(fmt(state.deposit.amount))) + '</td>' +
