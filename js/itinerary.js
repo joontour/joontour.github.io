@@ -664,6 +664,165 @@
           meals: '조: 기내식'
         }
       ]
+    },
+
+    /* 말레이시아 코타키나발루 넥서스 4박 6일 — 5성급 리조트 + 가남부나이CC 매일 27홀 */
+    kota_nexus: {
+      country: 'malaysia',
+      title: '말레이시아 코타키나발루 넥서스리조트 가남부나이CC',
+      notice: '※ 실시간 항공 좌석 및 환율 변동에 따라 여행요금이 변경될 수 있습니다.',
+      recipient: '○○○ 고객님',
+      sender: '',
+      pax: 2,
+      price: '1인 145만원 / 현금 기준 (오션파노라마 프리미어)',
+      start: '2027-02-09',
+      nights: 4,
+      redeye: true,
+      noFlight: false,
+      fltIn: { airline: '제주항공', route: 'ICN-BKI', dep: '19:50', arr: '00:30', no: '', next: true },
+      fltOut: { airline: '제주항공', route: 'BKI-ICN', dep: '01:30', arr: '07:40', no: '', next: false },
+      includes: [
+        '· 제주항공 왕복 항공요금 (1인 위탁 수하물 15kg)',
+        '· 여행자보험',
+        '· 넥서스 리조트 가남부나이 (5성급) 2인 1실 — 오션파노라마 프리미어 업그레이드 객실',
+        '  (일반 오션디럭스 선택 시 3박 8만원 / 4박 10.7만원 할인)',
+        '· 그린피 + 전동카트 매일 27홀 × 4일',
+        '· 리조트 조식, 리조트 석식',
+        '· 말레이시아 관광세 포함'
+      ].join('\n'),
+      excludes: [
+        '· 공항 미팅·샌딩 비용: 1인 $50',
+        '· 일정 내 클럽하우스 중식'
+      ].join('\n'),
+      booking: BOOKING_DEFAULT,
+      features: [
+        '· 5성급 넥서스 리조트 오션파노라마 프리미어 객실 무료 업그레이드 기준',
+        '· 가남부나이CC 매일 27홀 여유로운 노캐디(카트) 라운드',
+        '· 마지막 날 체크아웃 후 KK스타라운지 무료 이용 (짐 보관, 컵라면·스낵·음료 제공)'
+      ].join('\n'),
+      meeting: '코타키나발루 국제공항 도착 출구 피켓 미팅 후 리조트 이동 (약 40분 소요)',
+      hotel: '넥서스 리조트 & 스파 가람부나이 (Nexus Resort & Spa Karambunai, Kota Kinabalu)',
+      footnote: '',
+      days: [
+        {
+          region: '인천\n코타키나발루', time: '19:50\n00:30', group: false,
+          schedule: ['인천 출발 (개별 수속)',
+            '코타키나발루 도착 후 기사 미팅 · 리조트 이동 (약 40분)',
+            '체크인 및 휴식',
+            'HOTEL : 넥서스 리조트 (5성급)'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '코타키나발루', time: '전 일', group: false,
+          schedule: ['리조트 조식 후',
+            '가남부나이CC 27홀 라운드',
+            '라운드 후 자유시간 · 리조트 석식',
+            'HOTEL : 넥서스 리조트 (5성급)'].join('\n'),
+          meals: ['조: 리조트식', '중: 불포함', '석: 리조트식'].join('\n')
+        },
+        {
+          region: '코타키나발루', time: '전 일', group: true,
+          schedule: ['리조트 조식 후',
+            '가남부나이CC 27홀 라운드',
+            '라운드 후 자유시간 · 리조트 석식',
+            'HOTEL : 넥서스 리조트 (5성급)'].join('\n'),
+          meals: ['조: 리조트식', '중: 불포함', '석: 리조트식'].join('\n')
+        },
+        { region: '코타키나발루', time: '전 일', group: true, schedule: '', meals: '' },
+        {
+          region: '코타키나발루', time: '전 일', group: false,
+          schedule: ['리조트 조식 후 체크아웃 (12:00)',
+            '가남부나이CC 27홀 라운드',
+            '체크아웃 후 시내 KK스타라운지 이동 (짐 보관 · 스낵·음료 무료)',
+            '시내 자유시간 후 공항 이동'].join('\n'),
+          meals: ['조: 리조트식', '중: 불포함', '석: 불포함'].join('\n')
+        },
+        {
+          region: '코타키나발루\n인천', time: '01:30\n07:40', group: false,
+          schedule: ['코타키나발루 국제공항 출발',
+            '인천 국제공항 도착'].join('\n'),
+          meals: ''
+        }
+      ]
+    },
+
+    /* 태국 아유타야 5색 3박 5일 — 항공 제외, 매일 36홀 */
+    ayutthaya: {
+      country: 'thailand',
+      title: '태국 아유타야 5색 골프 일정표',
+      notice: '※ 항공 제외 일정표입니다. 주말·태국 공휴일 라운드 시 1박당 4만원 추가됩니다.',
+      recipient: '○○○ 고객님',
+      sender: '',
+      pax: 4,
+      price: '1인 51만원 / 주중·항공 별도 (현금 기준)',
+      start: '2027-01-19',
+      nights: 3,
+      redeye: true,
+      noFlight: true,
+      fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '', arr: '', no: '', next: false },
+      fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '', arr: '', no: '', next: false },
+      includes: [
+        '· 여행자보험',
+        '· 칸타리 호텔 아유타야 (4성급) 2인 1실',
+        '· 그린피 매일 36홀 (아유타야·노턴랑싯·방사이·왕노이·라차캄CC 중 라운드)',
+        '· 전 일정 식사 (조식 호텔식, 중식 클럽하우스, 석식 시내 한식당)',
+        '· 호텔 - 골프장 간 이동 차량비'
+      ].join('\n'),
+      excludes: [
+        '· 왕복 항공권 (별도)',
+        '· 공항 미팅·샌딩 비용: 1인 $50 (4인 이상 이동 기준)',
+        '· 1인 18홀 캐디피 400바트 / 캐디팁 400바트~',
+        '· 전동카트 (18홀): 아유타야·노턴랑싯 600바트 / 방사이 700바트 / 라차캄 800바트 / 왕노이 900바트'
+      ].join('\n'),
+      booking: BOOKING_DEFAULT,
+      features: [
+        '· 방콕 공항 - 아유타야 이동거리 약 1시간으로 빠른 접근성',
+        '· 유네스코 세계문화유산 도시 아유타야의 다채로운 5색 골프장 (이동거리 20~40분)',
+        '· 4성급 칸타리 호텔 숙박 — 석식 한식당 도보 10~15분(셔틀 21시까지 운행)',
+        '· 노옵션 · 노쇼핑 상품으로 자유롭고 편안한 저녁 시간'
+      ].join('\n'),
+      meeting: '방콕 수완나품 공항 도착 출구 피켓 가이드 미팅 후 아유타야 호텔 이동 (약 1시간 10분 소요)',
+      hotel: '칸타리 호텔 아유타야 (Kantary Hotel Ayutthaya) — 168 Moo 1, Rojana Rd, Thanu, Uthai, Phra Nakhon Si Ayutthaya 13000',
+      footnote: '',
+      days: [
+        {
+          region: '인천\n방콕\n아유타야', time: '', group: false,
+          schedule: ['인천 국제공항 출발 (개별 수속)',
+            '방콕 수완나품 공항 도착 후 피켓 미팅 · 아유타야 이동 (약 1시간 10분)',
+            '석식 후 호텔 체크인 및 휴식',
+            'HOTEL : 칸타리 호텔 아유타야 (4성급)'].join('\n'),
+          meals: '석: 한식'
+        },
+        {
+          region: '아유타야', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '● 아유타야·노턴랑싯·방사이·왕노이·라차캄CC 중 36홀 라운드',
+            '시내 한식당 석식 후 호텔 복귀 휴식',
+            'HOTEL : 칸타리 호텔 아유타야 (4성급)'].join('\n'),
+          meals: ['조: 호텔식', '중: 클럽하우스', '석: 한식'].join('\n')
+        },
+        {
+          region: '아유타야', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '● 아유타야·노턴랑싯·방사이·왕노이·라차캄CC 중 36홀 라운드',
+            '시내 한식당 석식 후 호텔 복귀 휴식',
+            'HOTEL : 칸타리 호텔 아유타야 (4성급)'].join('\n'),
+          meals: ['조: 호텔식', '중: 클럽하우스', '석: 한식'].join('\n')
+        },
+        {
+          region: '아유타야\n방콕', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 체크아웃 · 골프장 이동',
+            '● 아유타야·노턴랑싯·방사이·왕노이·라차캄CC 중 36홀 라운드',
+            '석식 후 방콕 공항 이동'].join('\n'),
+          meals: ['조: 호텔식', '중: 클럽하우스', '석: 한식'].join('\n')
+        },
+        {
+          region: '방콕\n인천', time: '', group: false,
+          schedule: ['방콕 수완나품 공항 출발',
+            '인천 국제공항 도착'].join('\n'),
+          meals: ''
+        }
+      ]
     }
   };
 
@@ -2267,10 +2426,12 @@
     sirarcha: '태국 · 시라차 4색',
     bangkok_market: '태국 · 방콕 골프마켓',
     thanarat: '태국 · 후아힌 타나랏',
+    ayutthaya: '태국 · 아유타야',
     kkj: '일본 · 기타큐슈 벳부',
     fuzhou_3color: '중국 · 푸저우 3색',
     xiamen_3color: '중국 · 하문 3색',
     guangzhou_holiday: '중국 · 광저우 홀리데이',
+    kota_nexus: '말레이시아 · 코타키나발루 넥서스',
     blank: '빈 일정표'
   };
   var COUNTRY_NAMES = { all: '전체', thailand: '태국', chiangmai: '치앙마이', japan: '일본', china: '중국', malaysia: '말레이시아' };
