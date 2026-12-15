@@ -576,6 +576,94 @@
           meals: ['조: 호텔식', '중: 기내식'].join('\n')
         }
       ]
+    },
+
+    /* 태국 후아힌(프란부리) 타나랏 10박 12일 — 장기체류형 27홀 매일 라운드 */
+    thanarat: {
+      country: 'thailand',
+      title: '태국 프란부리(후아힌) 타나랏CC 골프 일정표',
+      notice: '※ 해변 바닷바람과 산자락 바람이 시원한 장기체류형 태국 골프여행 상품입니다.',
+      recipient: '○○○ 고객님',
+      sender: '',
+      pax: 4,
+      price: '1박 12만원 / 항공 별도 (현금 기준)',
+      start: '2027-01-15',
+      nights: 10,
+      redeye: true,
+      noFlight: false,
+      fltIn: { airline: '대한항공', route: 'ICN-BKK', dep: '17:00', arr: '21:10', no: 'KE651', next: false },
+      fltOut: { airline: '대한항공', route: 'BKK-ICN', dep: '22:40', arr: '06:10', no: 'KE652', next: true },
+      includes: [
+        '· 한국인 스텝 리조트 및 골프장 내 상주 안내',
+        '· 바쿠스 홈 리조트 2인 1실 (3성급 / 바닷가 앞 도보 1분, 편의점 5분, 노천펍 1분)',
+        '· 전 일정 식사 (조식 리조트 한식, 중식 클럽하우스 한식, 석식 리조트 한식)',
+        '· 타나랏CC 27홀 그린피 + 카트비 (2인 1카트)',
+        '· 일정 내 세탁 서비스 무료 제공',
+        '· 매주 금·토 야시장 무료 셔틀 운영 (체류 인원에 따라 주 1~2회)',
+        '· 리조트 레이트 체크아웃 16:00 제공'
+      ].join('\n'),
+      excludes: [
+        '· 캐디피+캐디팁 (2인 1캐디 기준): 1인 18홀 350바트, 27홀 550바트, 36홀 700바트',
+        '· 미팅·샌딩비: 1인 $60 (4인 이상 기준 / 3인 이하 시 1팀 $240)',
+        '· [선택] 9홀 추가 (기본 27홀 → 36홀): 현지지불 1인 500바트 (그린피+카트)'
+      ].join('\n'),
+      booking: BOOKING_DEFAULT,
+      features: [
+        '· 시원한 해안 휴양도시 프란부리 위치 (바닷바람과 산바람으로 쾌적한 기후)',
+        '· 3식 전 일정 푸짐하고 정갈한 한식 식단 (장박 어르신 만족도 최고)',
+        '· 리조트 바로 앞 해변 산책로 및 도보 거리 편의점·노천펍·야시장',
+        '· 태국 군 골프장 타나랏CC 매일 27홀 여유롭고 편안한 라운드 보장'
+      ].join('\n'),
+      meeting: '방콕 수완나품 공항 B출구 외부 3번 문 앞 환영객 장소에서 [고객님 성함] 피켓 미팅 (태국인 공항직원 미팅 후, 리조트에서 한국인 스텝 안내)',
+      hotel: '바쿠스 홈 리조트 (Bacchus Home Resort) - 478/7 Pak Nam Pran, Pran Buri District, Prachuap Khiri Khan 77220 (Tel: 032-510-753)',
+      footnote: '',
+      days: [
+        {
+          region: '인천\n방콕\n프란부리', time: '17:00\n21:10', group: false,
+          schedule: ['인천 국제공항 출발',
+            '방콕 수완나품 공항 도착 후 B출구 외부 3번 문 앞 피켓 가이드 미팅 · 리조트 이동 (약 3시간)',
+            '한국 스텝 미팅 · 리조트 체크인 후 휴식',
+            'RESORT : 바쿠스 홈 리조트 (BACCHUS HOME RESORT)'].join('\n'),
+          meals: '석: 기내식'
+        },
+        {
+          region: '프란부리\n(후아힌)', time: '전 일', group: false,
+          schedule: ['리조트 조식 후 골프장 이동 (15~20분)',
+            '● 타나랏CC 27홀 라운드',
+            '리조트 복귀 석식(한식) 후 자유일정',
+            'RESORT : 바쿠스 홈 리조트 (2인 1실)'].join('\n'),
+          meals: ['조: 리조트한식', '중: 클럽하우스한식', '석: 리조트한식'].join('\n')
+        },
+        {
+          region: '프란부리\n(후아힌)', time: '전 일', group: true,
+          schedule: ['리조트 조식 후 골프장 이동 (15~20분)',
+            '● 타나랏CC 27홀 라운드',
+            '리조트 복귀 석식(한식) 후 자유일정',
+            '* 매주 금·토 야시장 무료 셔틀 운행',
+            'RESORT : 바쿠스 홈 리조트 (2인 1실)'].join('\n'),
+          meals: ['조: 리조트한식', '중: 클럽하우스한식', '석: 리조트한식'].join('\n')
+        },
+        { region: '프란부리\n(후아힌)', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '프란부리\n(후아힌)', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '프란부리\n(후아힌)', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '프란부리\n(후아힌)', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '프란부리\n(후아힌)', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '프란부리\n(후아힌)', time: '전 일', group: true, schedule: '', meals: '' },
+        { region: '프란부리\n(후아힌)', time: '전 일', group: true, schedule: '', meals: '' },
+        {
+          region: '프란부리\n방콕', time: '전 일', group: false,
+          schedule: ['리조트 조식 후 골프장 이동 (15~20분)',
+            '● 타나랏CC 27홀 라운드',
+            '리조트 복귀 레이트 체크아웃(16:00) · 정비 후 방콕 공항 이동'].join('\n'),
+          meals: ['조: 리조트한식', '중: 클럽하우스한식', '석: 리조트한식'].join('\n')
+        },
+        {
+          region: '방콕\n인천', time: '22:40\n06:10', group: false,
+          schedule: ['방콕 수완나품 공항 출발',
+            '인천 국제공항 도착'].join('\n'),
+          meals: '조: 기내식'
+        }
+      ]
     }
   };
 
@@ -2178,6 +2266,7 @@
     dynasty: '태국 · 다이너스티',
     sirarcha: '태국 · 시라차 4색',
     bangkok_market: '태국 · 방콕 골프마켓',
+    thanarat: '태국 · 후아힌 타나랏',
     kkj: '일본 · 기타큐슈 벳부',
     fuzhou_3color: '중국 · 푸저우 3색',
     xiamen_3color: '중국 · 하문 3색',
