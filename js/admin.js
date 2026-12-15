@@ -210,6 +210,7 @@
       state.user = null;
       state.isAdmin = false;
       state.rows = [];
+      didAutoScrollToday = false;   /* 다시 로그인하면 오늘 날짜로 다시 맞춘다 */
       setAuthMode('login');
       setView('login');
     }
@@ -221,6 +222,7 @@
     state.crows = [];
     state.cLoaded = false;
     state.cError = '';
+    didAutoScrollToday = false;
     setAuthMode('login');
     setView('login');
   }
@@ -513,6 +515,67 @@
     if (state.view === 'cal') renderCalendar();
     if (state.view === 'consult' && state.cLoaded && !state.cError) renderConsult();
     if (state.dense) fitDenseWidth();
+    scheduleTodayScroll(rows);
+  }
+
+  /* ---------------- 오늘 날짜로 자동 스크롤 -------------
+     페이지를 열고 표가 처음 그려졌을 때만, 오늘 이후 가장 가까운 출발일
+     (취소 제외) 행을 표 위쪽(머리글 아래 살짝)에 보여 준다.
+     지난 기록은 그대로 위에 남아 있어 마우스 휠로 올려 보면 된다.
+     한 번만 움직이도록 didAutoScrollToday 를 두어, 이후 셀 편집·필터·월 탭·
+     직접 스크롤로 표가 다시 그려져도 강제로 내려가지 않는다. */
+  let didAutoScrollToday = false;
+  const SHEET_HEAD_H = 48;   /* sticky 머리글 높이 — 열 문자 줄 15 + 열 이름 줄 33 */
+
+  function scheduleTodayScroll(rows) {
+    if (didAutoScrollToday || state.view !== 'sheet') return;
+    if (!rows || !rows.length) return;
+    const run = function (tries) { scrollToTodayRow(rows, tries || 0); };
+    if (window.requestAnimationFrame) {
+      /* 앱 화면이 막 열린 직후라 두 프레임 뒤에 높이를 재야 정확하다 */
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () { run(0); });
+      });
+    } else {
+      setTimeout(function () { run(0); }, 60);
+    }
+  }
+
+  function scrollToTodayRow(rows, tries) {
+    if (didAutoScrollToday || state.view !== 'sheet') return;
+    const scroll = $('#sheetScroll');
+    if (!scroll) return;
+    /* 표가 아직 화면에 안 붙었거나 높이가 0이면 잠깐 뒤에 다시 시도한다 */
+    if (scroll.clientHeight < 40) {
+      if (tries < 12) { setTimeout(function () { scrollToTodayRow(rows, tries + 1); }, 50); }
+      return;
+    }
+    const today = todayKST();
+    let target = null;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.status === '취소' || !r.depart_date) continue;
+      if (String(r.depart_date).slice(0, 10) >= today) { target = r; break; }
+    }
+    /* 오늘 이후 출발이 없으면 맨 아래(가장 최근 지난 출발)로 */
+    if (!target) {
+      didAutoScrollToday = true;
+      scroll.scrollTop = scroll.scrollHeight;
+      return;
+    }
+    const trs = $$('#rows tr[data-id]');
+    let tr = null;
+    for (let j = 0; j < trs.length; j++) {
+      if (trs[j].getAttribute('data-id') === String(target.id)) { tr = trs[j]; break; }
+    }
+    if (!tr) {
+      didAutoScrollToday = true;
+      scroll.scrollTop = scroll.scrollHeight;
+      return;
+    }
+    const delta = tr.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+    scroll.scrollTop = Math.max(0, scroll.scrollTop + delta - SHEET_HEAD_H - 6);
+    didAutoScrollToday = true;
   }
 
   /* 상태 탭 숫자 — 지금 고른 달 안에서 센다 (전체 달이면 예전과 같다) */
