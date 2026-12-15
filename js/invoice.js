@@ -834,6 +834,7 @@
     save();
     closePop();
     renderSheet();
+    refreshAutoTitle(false);
     toast('기간을 적용했습니다 — ' + periodText() + ' · 잔금 ' + iso(addDays(s, -BALANCE_DAYS)).replace(/-/g, '.') + ' (D-' + BALANCE_DAYS + ')', 'ok');
   }
 
@@ -901,6 +902,7 @@
     autoDues(state.start);
     save();
     renderSheet();
+    refreshAutoTitle(false);
     toast('「' + tplName(k) + '」 인보이스를 불러왔습니다.', 'ok');
   }
 
@@ -1021,61 +1023,89 @@
 
   function yymmdd(d) { return String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()); }
 
-  /* ATTN·팀명에서 '대표님' 같은 호칭을 떼어 '하나로투어 김흥중' 처럼 남긴다 */
-  function attrOf() {
-    var s = String(state.team || '').trim();
-    if (!s) s = String(state.attn || '').trim();
-    return s.replace(/[()[\]{}]/g, ' ')
-      .replace(/(대표님|담당자님|고객님|실장님|사장님|팀장님|대표|담당자|실장|사장|팀장|님)/g, ' ')
-      .replace(/[\/·,|+]/g, ' ')
-      .replace(/\s+/g, ' ').trim()
-      .split(' ').filter(Boolean).slice(0, 3).join(' ').slice(0, 40);
+  /* ---------------- 저장 제목 자동 추천 (대표님 확정 규칙 2026-12-15) ----------------
+     YYMMDD [여행사명] [대표자명] [N명] [N박M일] [지역/상품]
+       예) 261213 하나로투어 김흥중 3명 4박6일 다이너스티
+           261008 골프여행닷컴 4명 3박5일 방콕
+           270115 ○○○ 4명 10박12일 프란부리
+     여행사명·대표자명은 ATTN과 팀 명에서 뽑고, '대표님·담당자님' 같은 호칭은 뗀다.
+     지역/상품은 템플릿으로 정한다 — dynasty_inv 다이너스티 / thanarat_inv 프란부리 / bangkok_inv 방콕 */
+  var HONOR_RE = /(대표님|담당자님|고객님|실장님|사장님|팀장님|과장님|부장님|대리님|대표|담당자|실장|사장|팀장|과장|부장|대리|님)/g;
+  var ROLE_WORD = { '여행사': 1, '투어': 1, '트래블': 1, '관광': 1, '여행': 1, '닷컴': 1 };
+  var AGENCY_TAIL = /(여행사|투어|트래블|관광|닷컴|여행)$/;
+
+  /* ○○○ 같은 빈칸 표시인가 */
+  function isPH(w) { return /^[○◦⭕0OoXx\-.·*]+$/.test(String(w || '')); }
+
+  function tokensOf(s) {
+    return String(s || '').replace(/[()[\]{}]/g, ' ').replace(HONOR_RE, ' ')
+      .replace(/[\/·,|+]/g, ' ').replace(/\s+/g, ' ').trim()
+      .split(' ').filter(Boolean);
   }
 
-  var TITLE_STOP = {
-    '태국': 1, '일본': 1, '중국': 1, '말레이시아': 1, '베트남': 1, '필리핀': 1,
-    '골프': 1, '골프장': 1, '골프리조트': 1, '리조트': 1, 'cc': 1,
-    '여행': 1, '인보이스': 1, '확정서': 1, '견적서': 1, '확정': 1, '및': 1, 'and': 1,
-    '가성비': 1, '실속': 1, '준투어': 1, '상품': 1, '패키지': 1, '골프여행': 1
-  };
-
-  /* 상품명에서 골프장·리조트 이름만 — '다이너스티CC+실버우즈골프리조트' → '다이너스티' */
-  function courseKey() {
-    var t = String(state.title || '').replace(/[()[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
-    var parts = t.split(/[\s+\/,·|]+/);
-    for (var i = 0; i < parts.length; i++) {
-      var w = parts[i];
-      if (w.length >= 3 && /(CC|cc|씨씨|골프장|리조트)$/.test(w)) {
-        var k = w.replace(/(골프리조트|골프장|리조트|CC|cc|씨씨)$/, '').replace(/[^가-힣A-Za-z0-9]/g, '');
-        if (k.length >= 2) return k;
+  /* 여행사명 — ATTN 먼저, 없으면 팀 명. '여행사'·'투어'만 있는 껍데기 단어는 건너뛴다 */
+  function agencyOf() {
+    var srcs = [tokensOf(state.attn), tokensOf(state.team)];
+    for (var s = 0; s < srcs.length; s++) {
+      var toks = srcs[s];
+      for (var i = 0; i < toks.length; i++) {
+        var w = toks[i];
+        if (isPH(w) || w.length < 4 || ROLE_WORD[w]) continue;
+        if (AGENCY_TAIL.test(w)) return { name: w, toks: toks, idx: i };
       }
     }
+    return null;
+  }
+
+  /* 대표자명 — 여행사명 바로 뒤 토큰을 우선. 없으면 ○○○를 그대로 둔다 */
+  function nameOf(ag) {
+    function pick(toks, from) {
+      for (var i = from; i < toks.length; i++) {
+        var w = toks[i];
+        if (isPH(w) || ROLE_WORD[w] || w.length < 2 || AGENCY_TAIL.test(w)) continue;
+        return w;
+      }
+      return '';
+    }
+    if (ag) {
+      var n = pick(ag.toks, ag.idx + 1) || pick(ag.toks, 0);
+      if (n) return n;
+    }
+    var a = tokensOf(state.attn), b = tokensOf(state.team);
+    var n2 = pick(a, 0) || pick(b, 0);
+    if (n2) return n2;
+    var all = a.concat(b);
+    for (var i = 0; i < all.length; i++) if (isPH(all[i])) return '○○○';
     return '';
   }
 
-  /* 상품명 → 제목 끝 핵심어. 없으면 템플릿 이름('방콕 골프' → '방콕') */
-  function productKey() {
-    var k = courseKey();
-    if (k) return k;
-    var t = String(state.title || '').replace(/[()[\]{}·,\/|]/g, ' ').replace(/\s+/g, ' ').trim();
-    var toks = t ? t.split(' ') : [];
-    for (var i = 0; i < toks.length; i++) {
-      var w = toks[i];
-      if (w.length < 2 || TITLE_STOP[w.toLowerCase()]) continue;
-      return w.replace(/(골프리조트|골프장|리조트|CC|cc)$/, '') || w;
-    }
-    return tplName(tplKey).replace(/\s*골프$/, '');
+  /* DB 목록·검색용 거래처 이름 — '하나로투어 김흥중' */
+  function attrOf() {
+    var ag = agencyOf();
+    var parts = [];
+    if (ag) parts.push(ag.name);
+    var nm = nameOf(ag);
+    if (nm) parts.push(nm);
+    return parts.join(' ').slice(0, 80);
   }
 
-  /* 261213 하나로투어 김흥중 4박 다이너스티 */
-  function autoTitle() {
+  var REGION_BY_TPL = { dynasty_inv: '다이너스티', thanarat_inv: '프란부리', bangkok_inv: '방콕' };
+  function regionOf() {
+    return REGION_BY_TPL[tplKey] || REGION_BY_TPL[state.tpl] || tplName(tplKey).replace(/\s*골프$/, '');
+  }
+
+  function suggestTitle() {
     var d = parseDate(state.start) || parseDate(state.date) || new Date();
     var parts = [yymmdd(d)];
-    var who = attrOf();
-    if (who) parts.push(who);
-    if (state.nights) parts.push(state.nights + '박');
-    var key = productKey();
-    if (key) parts.push(key);
+    var ag = agencyOf();
+    if (ag) parts.push(ag.name);
+    var nm = nameOf(ag);
+    if (nm) parts.push(nm);
+    var pax = String(state.pax == null ? '' : state.pax).replace(/\D/g, '');
+    if (pax && pax !== '0') parts.push(pax + '명');
+    if (state.nights) parts.push(state.nights + '박' + dayCount() + '일');
+    var reg = regionOf();
+    if (reg) parts.push(reg);
     return parts.join(' ').slice(0, 160);
   }
 
@@ -1084,7 +1114,7 @@
     if (!el) return;
     if (savedTitleDirty && !force) return;
     savedTitleDirty = false;
-    el.value = autoTitle();
+    el.value = suggestTitle();
   }
 
   function dateWords(d) {
@@ -1292,7 +1322,7 @@
     if (savedBusy) return;
     var title = ($('savedTitle').value || '').trim();
     if (!title) {
-      title = autoTitle();
+      title = suggestTitle();
       $('savedTitle').value = title;
       savedTitleDirty = false;
     }
@@ -1344,7 +1374,7 @@
   async function savedSaveAs() {
     if (!sbAdmin) { savedShowGate('관리자로 로그인해 주세요.'); return; }
     if (savedBusy) return;
-    var cur = ($('savedTitle').value || '').trim() || savedCurTitle || autoTitle();
+    var cur = ($('savedTitle').value || '').trim() || savedCurTitle || suggestTitle();
     var t = prompt('다른 이름으로 저장할 제목을 적어 주세요.', cur + ' (사본)');
     if (t === null) return;
     t = String(t).trim().slice(0, 160);
@@ -1741,6 +1771,6 @@
         rows: savedRows.map(function (r) { return { id: r.id, title: r.title, template_id: r.template_id, start_date: r.start_date }; })
       };
     },
-    autoTitle: autoTitle
+    suggestTitle: suggestTitle
   };
 })();
