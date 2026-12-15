@@ -1068,8 +1068,8 @@
       return '';
     }
     if (ag) {
-      var n = pick(ag.toks, ag.idx + 1) || pick(ag.toks, 0);
-      if (n) return n;
+      /* 여행사명이 있으면 대표자명 칸은 없으면 그냥 비운다 — 261008 골프여행닷컴 4명 3박5일 방콕 */
+      return pick(ag.toks, ag.idx + 1) || pick(ag.toks, 0);
     }
     var a = tokensOf(state.attn), b = tokensOf(state.team);
     var n2 = pick(a, 0) || pick(b, 0);
