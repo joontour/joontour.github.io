@@ -63,6 +63,11 @@
   text-decoration: none; white-space: nowrap;
 }
 .xbar__btn:hover { background: rgba(247, 243, 236, .12); }
+.xbar__nav { display: flex; align-items: center; gap: 8px; }
+.xbar__nav .xbar__btn.is-active {
+  background: #f6f1e6; border-color: #f6f1e6; color: var(--green-deep);
+  font-weight: 700; cursor: default;
+}
 
 /* ---------- 페이지 ---------- */
 .xwrap { padding: 14px 16px 22px; flex: 1 1 auto; }
@@ -753,7 +758,9 @@ tr.is-flash th.xgutter { animation: xflash 1.8s ease-out; }
 }
 @media (max-width: 760px) {
   .xwrap { padding: 10px 10px 18px; }
-  .xbar__inner { padding: 0 10px; gap: 7px; height: 50px; }
+  .xbar__inner { flex-wrap: wrap; padding: 7px 10px; gap: 7px; height: auto; min-height: 50px; row-gap: 6px; }
+  .xbar__nav { order: 9; flex: 1 0 100%; justify-content: space-between; gap: 4px; }
+  .xbar__nav .xbar__btn { flex: 1 1 auto; padding: 5px 6px; font-size: 10.5px; text-align: center; }
   .xbar__btn { padding: 5px 8px; font-size: 11px; }
   .xbar__title { white-space: nowrap; font-size: 13.5px; }
   .xbar__title small { display: none; }

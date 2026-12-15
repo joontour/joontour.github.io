@@ -55,6 +55,8 @@ h1,h2,p{margin:0}
   border-radius:7px;padding:5px 11px;font-size:12px;text-decoration:none;white-space:nowrap;
 }
 .ibar__b:hover{background:rgba(247,243,236,.12)}
+.ibar__nav{display:flex;align-items:center;gap:9px}
+.ibar__nav .ibar__b.is-active{background:#f6f1e6;border-color:#f6f1e6;color:var(--green-deep);font-weight:700;cursor:default}
 
 /* ---------------- 레이아웃 ---------------- */
 .it-wrap{padding:14px 16px 48px}
@@ -554,10 +556,11 @@ html.capturing .pop{display:none!important}
 }
 @media (max-width:767px){
   .it-wrap{padding:10px 10px 40px}
-  .ibar__in{padding:0 12px;height:50px;gap:8px}
+  .ibar__in{padding:6px 12px;height:auto;min-height:50px;gap:8px;row-gap:6px;flex-wrap:wrap}
   .ibar__t{font-size:14px;white-space:nowrap}
   .ibar__t small{display:none}
-  .ibar__b{padding:4px 8px;font-size:11px}
+  .ibar__nav{order:9;flex:1 0 100%;justify-content:space-between;gap:4px}
+  .ibar__b{flex:1 1 auto;padding:5px 6px;font-size:10.5px;text-align:center}
   .f2--3{grid-template-columns:1fr 1fr}
   .sheet{zoom:.62}
   .it-scroll{padding:10px}

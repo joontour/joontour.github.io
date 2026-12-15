@@ -86,6 +86,11 @@ button{font-family:inherit;color:inherit}
 }
 .status__dot{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 0 rgba(110,219,184,.55);animation:pulse 2.4s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(110,219,184,.5)}70%{box-shadow:0 0 0 7px rgba(110,219,184,0)}100%{box-shadow:0 0 0 0 rgba(110,219,184,0)}}
+.hq-jumps{
+  flex:0 0 auto;align-self:flex-start;margin-top:2px;
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end;
+}
+.hq-jumps .hq-jump{align-self:center;margin-top:0}
 .hq-jump{
   flex:0 0 auto;align-self:flex-start;margin-top:2px;
   display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
@@ -93,6 +98,13 @@ button{font-family:inherit;color:inherit}
   color:#f0e0b8;background:rgba(240,224,184,.08);border:1px solid rgba(240,224,184,.3);
 }
 .hq-jump:hover{background:rgba(240,224,184,.16)}
+.hq-jump.is-active{
+  background:#f0e0b8;border-color:#f0e0b8;color:var(--navy-900);font-weight:700;cursor:default;
+}
+@media (max-width:760px){
+  .hq-head{flex-wrap:wrap}
+  .hq-jumps{flex:1 0 100%;justify-content:flex-start;gap:6px;margin-top:6px}
+}
 @media (max-width:400px){ .hq-jump{font-size:10.5px;padding:5px 8px} }
 
 /* ---------- 탭 ---------- */
@@ -374,8 +386,13 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
       <p class="hq-head__sub">JOON TOUR · Secretary HQ</p>
       <span class="status"><span class="status__dot" aria-hidden="true"></span>가동 중</span>
     </div>
-    <a class="hq-jump" href="itinerary.html" title="일정표 제작기">✈️ 일정표 제작기</a>
-    <a class="hq-jump" href="invoice.html" title="B2B 인보이스 제작기">📄 인보이스</a>
+    <nav class="hq-jumps" aria-label="관리자 페이지 이동">
+      <a class="hq-jump" href="admin.html" title="예약관리">📋 예약관리</a>
+      <a class="hq-jump" href="itinerary.html" title="일정표 제작기">✈️ 일정표</a>
+      <a class="hq-jump" href="settlement.html" title="정산서">💰 정산서</a>
+      <a class="hq-jump" href="invoice.html" title="B2B 인보이스 제작기">📄 인보이스</a>
+      <span class="hq-jump is-active" aria-current="page">🗂 비서실</span>
+    </nav>
   </header>
 
   <!-- ================= 탭 ================= -->
