@@ -368,7 +368,8 @@
         '<td class="tbi__r">' + eda(k, 'route', esc(L.route), 'ICN-BKK') + '</td>' +
         '<td class="tbi__n">' + eda(k, 'no', esc(L.no), '편명') + '</td>' +
         '<td class="tbi__t">' + eda(k, 'dep', esc(L.dep), '00:00') +
-        '<em>→</em>' + eda(k, 'arr', esc(L.arr), '00:00') + next + '</td>' +
+        '<em class="flt-arrow' + ((L.dep || L.arr) ? '' : ' is-empty') + '">→</em>' +
+        eda(k, 'arr', esc(L.arr), '00:00') + next + '</td>' +
         '</tr>';
     }
     return '<table class="tbi"><tbody>' + leg('in', lg.in) + leg('out', lg.out) + '</tbody></table>';
@@ -439,7 +440,7 @@
       }
 
       var h = '<tr>' +
-        '<td class="d-day jump"' + (span > 1 ? ' rowspan="' + span + '"' : '') + ' data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">' + dateCell + '</td>' +
+        '<td class="d-day jump" data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">' + dateCell + '</td>' +
         '<td class="d-reg"' + CE + ' data-edit="day" data-i="' + i + '" data-k="region"' + phAttr('지역') + '>' + br(d.region) + '</td>';
       if (golf) {
         h += '<td class="d-golf"' + CE + ' data-edit="day" data-i="' + i + '" data-k="golf"' + phAttr('골프장\n티업 00:00') + '>' + br(d.golf) + '</td>';
