@@ -778,6 +778,16 @@
     while (mids.length > cap) mids.pop();
     if (!mids.length) mids.push(blankDay());
     var spans = mids.map(function (d) { return Math.max(1, parseInt(d.span, 10) || 1); });
+    /* 체류일처럼 묶은 줄이 없으면 하루씩 줄을 늘리고, 묶은 줄이 있으면 그 비율대로 나눈다 */
+    var hasSpan = spans.some(function (v) { return v > 1; });
+    if (!hasSpan) {
+      while (mids.length < cap) mids.push(blankDay());
+      while (mids.length > cap) mids.pop();
+      mids.forEach(function (d) { d.span = 1; });
+      first.span = 1; last.span = 1;
+      state.days = [first].concat(mids, [last]);
+      return;
+    }
     var sum = spans.reduce(function (a, b) { return a + b; }, 0) || 1;
     var out = spans.map(function (v) { return Math.max(1, Math.round(v * cap / sum)); });
     var diff = cap - out.reduce(function (a, b) { return a + b; }, 0);
