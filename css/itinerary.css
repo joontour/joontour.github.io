@@ -425,6 +425,59 @@ html.capturing .sheet td.d-day.jump{background:#fbfcfd!important}
 .fx__link{font-size:9.5px;color:var(--accent);text-decoration:none;white-space:nowrap;border-bottom:1px solid rgba(47,111,176,.35);flex:0 0 auto}
 .fx__link:hover{color:#1e4f83}
 
+/* 현찰 살 때 배지 */
+.fx__tag{
+  font-style:normal;flex:0 0 auto;font-size:9px;font-weight:700;letter-spacing:.01em;
+  color:#8a5a12;background:#fdf4e4;border:1px solid #e7cd9c;border-radius:5px;padding:1px 5px;white-space:nowrap;
+}
+
+/* ---------------- 환율 계산기 (환율 카드 안쪽 아래) ---------------- */
+.fxcalc{margin-top:9px;padding-top:9px;border-top:1px dashed #dfe6e2}
+.fxcalc__head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.fxcalc__title{font-size:11px;font-weight:700;color:var(--green-deep)}
+.fxcalc__hint{margin-left:auto;font-size:9.5px;color:#a3ada7;white-space:nowrap}
+.fxcalc__cur{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:6px}
+.fxcalc__cb{
+  border:1px solid var(--line);background:#fbfcfb;color:var(--ink-soft);border-radius:999px;
+  padding:4px 2px;font-size:10.5px;font-weight:500;line-height:1.2;white-space:nowrap;letter-spacing:-.01em;
+}
+.fxcalc__cb b{font-size:9px;font-weight:700;letter-spacing:.03em;opacity:.7;margin-left:1px}
+.fxcalc__cb:hover{background:#f1f5f3;border-color:#cfdad4}
+.fxcalc__cb.is-on{background:var(--green);border-color:var(--green-deep);color:#fff}
+.fxcalc__cb.is-on b{opacity:.85}
+.fxcalc__line{display:flex;align-items:flex-end;gap:6px}
+.fxcalc__f{flex:1 1 auto;min-width:0;display:block}
+.fxcalc__f>span{
+  display:block;font-size:9.5px;color:var(--ink-soft);margin-bottom:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.fxcalc__in{
+  display:block;width:100%;border:1px solid var(--line);background:#fbfcfb;border-radius:7px;
+  padding:5px 8px;font-size:13px;line-height:1.4;outline:none;text-align:right;
+  font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none;
+}
+.fxcalc__in:focus{border-color:var(--green-mid);background:#fff}
+.fxcalc__res{flex:0 0 auto;min-width:102px;text-align:right;line-height:1.15}
+.fxcalc__res>span{display:block;font-size:9.5px;color:var(--ink-soft);margin-bottom:3px;white-space:nowrap}
+.fxcalc__res b{
+  display:block;font-size:14px;font-weight:700;color:var(--green-deep);letter-spacing:-.03em;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.fxcalc__res b.is-empty{font-size:12px;font-weight:600;color:#b9c2bd;letter-spacing:0}
+.fxcalc__rate{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:9.5px;color:var(--ink-soft)}
+.fxcalc__rate>span{white-space:nowrap;flex:0 0 auto}
+.fxcalc__rate input{
+  flex:1 1 auto;min-width:0;width:100%;border:1px solid var(--line);background:#fbfcfb;border-radius:6px;
+  padding:3px 6px;font-size:11px;text-align:right;outline:none;
+  font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none;
+}
+.fxcalc__rate input:focus{border-color:var(--green-mid);background:#fff}
+.fxcalc__auto{
+  flex:0 0 auto;width:18px;height:18px;display:flex;align-items:center;justify-content:center;padding:0;
+  border:1px solid var(--line);background:#f7f8f7;border-radius:5px;font-size:10px;line-height:1;color:var(--green);
+}
+.fxcalc__auto:hover{background:#eef4f0;border-color:var(--green-mid)}
+
 /* ---------------- 플로팅 칸 (여행 기간 · 항공 스케줄 · 행 설정) ---------------- */
 .pop{
   position:fixed;z-index:150;left:0;top:0;width:min(440px,calc(100vw - 20px));

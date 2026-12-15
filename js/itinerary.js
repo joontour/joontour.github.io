@@ -2740,13 +2740,20 @@
   }
 
   /* ----------------------------------------------------------------
-     오늘의 환율 — 미국 달러 · 태국 바트 · 일본 엔
+     오늘의 환율 — 미국 달러 · 태국 바트 · 일본 엔 (현찰 살 때 기준)
      공개 환율 API(무료·CORS 허용)를 브라우저에서 바로 부른다.
      1차 실패하면 2차, 3차까지 넘어가고, 모두 실패하면 마지막 저장값을 보여 준다.
+     API가 주는 값은 매매기준율이므로, 화면에 보여 줄 때 하나은행 현찰 살 때
+     수수료율(USD·JPY +1.75%, THB +5%)을 곱해서 표시한다.
+     아래 환율 계산기도 같은 현찰 살 때 환율을 기본값으로 쓴다.
      ---------------------------------------------------------------- */
   var FX_CACHE_KEY = 'joontour.fx.v1';
+  var FX_SPREAD = { USD: 1.0175, THB: 1.05, JPY: 1.0175 };  /* 현찰 살 때 수수료 */
   var fxBusy = false;
   var fxPrimaryRetry = 0;
+  var fxNow = null;             /* 지금 화면에 보이는 현찰 살 때 환율(계산기 기본값) */
+  var fxCalcCur = 'USD';
+  var fxCalcRateEdited = false; /* 사용자가 적용 환율을 직접 고쳤는지 */
 
   function fxNum(v) { var n = Number(v); return (isFinite(n) && n > 0) ? n : 0; }
 
@@ -2783,14 +2790,28 @@
     } catch (e) { return null; }
   }
 
+  /* 매매기준율 → 현찰 살 때 환율 (표시 단위로 반올림) */
+  function fxCashRates(usd, thb, jpy) {
+    var u = fxNum(usd), t = fxNum(thb), j = fxNum(jpy);
+    if (!u || !t || !j) return null;
+    return {
+      USD: Math.round(u * FX_SPREAD.USD),
+      THB: Math.round(t * FX_SPREAD.THB * 10) / 10,
+      JPY: Math.round(j * FX_SPREAD.JPY)
+    };
+  }
+
   function fxPaint(usd, thb, jpy, stampText) {
-    if (!fxNum(usd) || !fxNum(thb) || !fxNum(jpy)) return false;
-    var vals = { fxUSD: fxMoney(usd, 0), fxTHB: fxMoney(thb, 1), fxJPY: fxMoney(jpy, 0) };
+    var cs = fxCashRates(usd, thb, jpy);
+    if (!cs) return false;
+    fxNow = cs;
+    var vals = { fxUSD: fxMoney(cs.USD, 0), fxTHB: fxMoney(cs.THB, 1), fxJPY: fxMoney(cs.JPY, 0) };
     Object.keys(vals).forEach(function (id) {
       var el = $(id);
       if (el) { el.textContent = vals[id]; el.classList.remove('is-fail'); }
     });
     if (stampText) $('fxStamp').textContent = stampText;
+    fxCalcFill();
     return true;
   }
 
@@ -2802,7 +2823,7 @@
     if (!cached) {
       var note = $('fxNote');
       note.classList.remove('is-warn');
-      note.textContent = '참고용 매매기준율 · 네이버 환율과 소폭 차이 날 수 있음';
+      note.textContent = '매매기준율에 현찰 수수료 자동 반영 · USD·JPY +1.75% / THB +5%';
       try {
         localStorage.setItem(FX_CACHE_KEY, JSON.stringify({
           usd: o.usd, thb: o.thb, jpy100: o.jpy100,
@@ -2931,6 +2952,104 @@
   }
 
   /* ----------------------------------------------------------------
+     환율 계산기 — 외화 금액 → 원화 (현찰 살 때 환율이 기본값, 직접 고칠 수 있음)
+     엔은 100엔당 환율이라서 100으로 나누어 계산한다.
+     ---------------------------------------------------------------- */
+  var FX_CALC_CUR = {
+    USD: { amt: '외화 금액 (달러)', unit: '원 / 1달러', ph: '100', ratePh: '예: 1,470' },
+    THB: { amt: '외화 금액 (바트)', unit: '원 / 1바트', ph: '1,000', ratePh: '예: 42.3' },
+    JPY: { amt: '외화 금액 (엔)', unit: '원 / 100엔', ph: '10,000', ratePh: '예: 955' }
+  };
+
+  function fxCalcNum(s) {
+    var t = String(s == null ? '' : s).replace(/,/g, '').replace(/[^\d.]/g, '');
+    var n = Number(t);
+    return (isFinite(n) && n > 0) ? n : 0;
+  }
+
+  /* 적용 환율 칸에 현찰 살 때 환율을 자동으로 채운다 (사용자가 고쳤으면 그대로 둔다) */
+  function fxCalcFill() {
+    if (!$('fxCalcRate')) return;
+    if (!fxCalcRateEdited) {
+      var r = fxNow ? fxNow[fxCalcCur] : 0;
+      $('fxCalcRate').value = fxNum(r) ? (fxCalcCur === 'THB' ? Number(r).toFixed(1) : String(Math.round(r))) : '';
+    }
+    fxCalcRun();
+  }
+
+  function fxCalcRun() {
+    var out = $('fxCalcOut');
+    if (!out) return;
+    var amt = fxCalcNum($('fxCalcAmt').value);
+    var rate = fxCalcNum($('fxCalcRate').value);
+    if (!amt || !rate) {
+      out.textContent = '—';
+      out.classList.add('is-empty');
+      return;
+    }
+    var krw = amt * rate / (fxCalcCur === 'JPY' ? 100 : 1);
+    var n = Math.round(krw);
+    out.textContent = (Math.abs(krw - n) >= 1 ? '약 ' : '') + fxMoney(n, 0);
+    out.classList.remove('is-empty');
+  }
+
+  function fxCalcSetCur(cur) {
+    if (!$('fxCalc')) return;
+    fxCalcCur = FX_CALC_CUR[cur] ? cur : 'USD';
+    var m = FX_CALC_CUR[fxCalcCur];
+    fxCalcRateEdited = false;   /* 통화를 바꾸면 그 통화의 현찰 살 때 환율로 다시 채운다 */
+
+    var amtEl = $('fxCalcAmt');
+    amtEl.placeholder = m.ph;
+    amtEl.setAttribute('aria-label', m.amt);
+    $('fxCalcAmtLabel').textContent = m.amt;
+    $('fxCalcRateUnit').textContent = m.unit;
+    $('fxCalcRateLabel').textContent = '적용 환율';
+    $('fxCalcRate').placeholder = m.ratePh;
+
+    var btns = $('fxCalc').querySelectorAll('.fxcalc__cb');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-cur') === fxCalcCur;
+      btns[i].classList.toggle('is-on', on);
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    fxCalcFill();
+  }
+
+  function initFxCalc() {
+    if (!$('fxCalc')) return;
+    var box = $('fxCalc');
+    var btns = box.querySelectorAll('.fxcalc__cb');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].addEventListener('click', function () { fxCalcSetCur(this.getAttribute('data-cur')); });
+    }
+
+    /* 외화 금액 — 숫자·콤마·소수만 남긴다 */
+    $('fxCalcAmt').addEventListener('input', function () {
+      var v = this.value.replace(/[^\d.,]/g, '');
+      if (v !== this.value) this.value = v;
+      fxCalcRun();
+    });
+
+    /* 적용 환율 — 직접 고치면 그 값을 쓴다 (소수점은 하나만) */
+    $('fxCalcRate').addEventListener('input', function () {
+      var v = this.value.replace(/[^\d.]/g, '');
+      var k = v.indexOf('.');
+      if (k >= 0) v = v.slice(0, k + 1) + v.slice(k + 1).replace(/\./g, '');
+      if (v !== this.value) this.value = v;
+      fxCalcRateEdited = true;
+      fxCalcRun();
+    });
+
+    $('fxCalcAuto').addEventListener('click', function () {
+      fxCalcRateEdited = false;
+      fxCalcFill();
+    });
+
+    fxCalcSetCur('USD');
+  }
+
+  /* ----------------------------------------------------------------
      시작
      ---------------------------------------------------------------- */
   function init() {
@@ -2962,6 +3081,7 @@
     renderAll();
     savedSnapNow();
     initSaved();
+    initFxCalc();
     initFx();
   }
 
