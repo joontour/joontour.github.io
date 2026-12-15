@@ -48,6 +48,7 @@
 
   var PRESETS = {
     dynasty: {
+      country: 'thailand',
       title: '태국 다이너스티 골프리조트',
       notice: '※ 12월 7일 실시간 항공요금으로 바로 발권 기준입니다. 항공요금은 변경될 수 있습니다.',
       recipient: '김○○ 고객님',
@@ -127,6 +128,7 @@
     /* 일본 기타큐슈(벳부) 3박 4일 — 당일 귀국
        원본: [이현직]261210 기타큐슈 진에어 석석 뱃부 3박4일 HWP */
     kkj: {
+      country: 'japan',
       title: '일본 뱃부 골프 안내 — 기타큐슈 공항이용',
       notice: '※ 26년 11월 4일 기준 실시간 항공권 기준입니다.',
       recipient: '이○○ 고객님',
@@ -197,6 +199,7 @@
     },
 
     sirarcha: {
+      country: 'thailand',
       title: '시라차 골프 / 매일 다른 골프장 / 한국인직원',
       notice: '※ 12월 12일 드리는 견적이며, 항공권은 고객님 직접 구입입니다.',
       recipient: '심○○ 고객님',
@@ -262,6 +265,82 @@
         },
         {
           region: '방콕 / 인천', time: '', group: false,
+          schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
+        }
+      ]
+    },
+
+    /* 태국 방콕 골프마켓 3박 5일 — 가성비 8색 (2026-12-15 사용자 엑셀 기준) */
+    bangkok_market: {
+      country: 'thailand',
+      title: '방콕 가성비 골프여행 골프마켓',
+      notice: '※ 골프장 순서는 현지 사정에 따라 변동될 수 있습니다.',
+      recipient: '○○○ 고객님',
+      sender: '',
+      pax: 4,
+      price: '1인 ○○만원 / 항공 별도',
+      start: '2027-01-19',
+      nights: 3,
+      redeye: true,
+      noFlight: false,
+      fltIn: { airline: '제주항공', route: 'ICN-BKK', dep: '', arr: '', no: '', next: false },
+      fltOut: { airline: '제주항공', route: 'BKK-ICN', dep: '', arr: '', no: '', next: false },
+      includes: [
+        '· 한국 스텝 상주 안내',
+        '· 타운인타운 호텔 or SC 파크 호텔 2인 1실 (4성급 / 조식 포함)',
+        '· 매일 18홀 그린피 + 캐디피 + 카트 (1인 1카트)',
+        '  - 레이크우드(27홀), 실버레이크, 로터스밸리, 탄야(27홀), 노턴낭싯, 더파인, 수파브룩(카트 진입 불가), 방파콩리버사이드CC',
+        '★ 일정 내 36홀 원하시면 타논뷰CC 선택 시 저렴한 추가비용으로 가능'
+      ].join('\n'),
+      excludes: [
+        '· 중식, 석식',
+        '· 캐디팁 1인 18홀 400바트',
+        '· 미팅·샌딩비 1인 $60 (4인 이상 기준 / 3인 이하 시 1팀 $240)',
+        '· [타논뷰 선택 시] 18홀 이후 추가 라운드: 9홀 1,200바트 / 18홀 1,600바트 (캐디팁 별도)'
+      ].join('\n'),
+      booking: BOOKING_DEFAULT,
+      features: [
+        '· 현지 한국 스텝 상주 (도착일 호텔 미팅 및 차량·골프장 안내)',
+        '· 노옵션 · 노쇼핑 · 노가이드 상품 (주변 맛집·야시장 안내는 지원)',
+        '· 호텔-골프장 이동 차량은 타 팀과 조인될 수 있음 (주중 조식 후 06:30~07:00 출발)'
+      ].join('\n'),
+      meeting: '방콕 공항 B출구 외부 4번 문 앞 환영객 장소에서 [방콕골프마켓 - 고객님 성함] 피켓 미팅 (태국인 공항직원 미팅 후, 호텔에서 한국인 직원 안내)',
+      hotel: '타운인타운 호텔 (Town in Town Hotel) - 300/1 Srivara Rd, Phlabphla, Wang Thonglang, Bangkok 10310',
+      footnote: '',
+      days: [
+        {
+          region: '인천\n방콕', time: '', group: false,
+          schedule: ['인천 출발', '방콕 도착',
+            'B출구 외부 4번 문 앞 — 고객님 성함 피켓 미팅 후 호텔 이동 (약 30분)',
+            '한국 스텝 미팅 · 호텔 체크인 후 휴식',
+            'HOTEL : 타운인타운 호텔 또는 SC 파크 호텔 (2인 1실)'].join('\n'),
+          meals: '석: 기내식'
+        },
+        {
+          region: '방콕', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '레이크우드·실버레이크·로터스밸리·탄야·노턴낭싯·더파인·수파브룩·방파콩리버사이드 중 18홀 라운드',
+            '호텔 복귀 후 자유일정',
+            'HOTEL : 타운인타운 호텔 또는 SC 파크 호텔 (2인 1실)'].join('\n'),
+          meals: ['조: 호텔식', '중: 불포함', '석: 불포함'].join('\n')
+        },
+        {
+          region: '방콕', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '레이크우드·실버레이크·로터스밸리·탄야·노턴낭싯·더파인·수파브룩·방파콩리버사이드 중 18홀 라운드',
+            '호텔 복귀 후 자유일정',
+            'HOTEL : 타운인타운 호텔 또는 SC 파크 호텔 (2인 1실)'].join('\n'),
+          meals: ['조: 호텔식', '중: 불포함', '석: 불포함'].join('\n')
+        },
+        {
+          region: '방콕', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 체크아웃 · 골프장 이동',
+            '방콕 시내 골프장 18홀 라운드',
+            '라운드 후 공항 이동'].join('\n'),
+          meals: ['조: 호텔식', '중: 불포함', '석: 불포함'].join('\n')
+        },
+        {
+          region: '방콕\n인천', time: '', group: false,
           schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
         }
       ]
@@ -1863,9 +1942,42 @@
     }, true);
   }
 
-  var PRESET_NAMES = { dynasty: '다이너스티', kkj: '기타큐슈 벳부', sirarcha: '시라차 4색', blank: '빈 일정표' };
+  var PRESET_NAMES = {
+    dynasty: '태국 · 다이너스티',
+    sirarcha: '태국 · 시라차 4색',
+    bangkok_market: '태국 · 방콕 골프마켓',
+    kkj: '일본 · 기타큐슈 벳부',
+    blank: '빈 일정표'
+  };
+  var COUNTRY_NAMES = { all: '전체', thailand: '태국', chiangmai: '치앙마이', japan: '일본', china: '중국', malaysia: '말레이시아' };
+
+  /* 나라 탭 — 고른 나라의 템플릿만 보여 준다. 「빈 일정표」는 탭과 상관없이 늘 아래에 */
+  function presetFilter(country) {
+    var c = COUNTRY_NAMES[country] ? country : 'all';
+    Array.prototype.forEach.call(document.querySelectorAll('#presetTabs .ptab'), function (t) {
+      var on = t.getAttribute('data-country') === c;
+      t.classList.toggle('is-on', on);
+      t.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var shown = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#presetList [data-preset]'), function (b) {
+      var ok = (c === 'all') || (b.getAttribute('data-country') === c);
+      b.hidden = !ok;
+      if (ok) shown++;
+    });
+    var empty = $('presetEmpty');
+    if (c !== 'all' && !shown) {
+      empty.textContent = '아직 등록된 ' + COUNTRY_NAMES[c] + ' 템플릿이 없습니다. 아래 「빈 일정표」로 새로 시작하세요.';
+      empty.hidden = false;
+    } else {
+      empty.hidden = true;
+    }
+  }
 
   function bindPresets() {
+    Array.prototype.forEach.call(document.querySelectorAll('#presetTabs .ptab'), function (t) {
+      t.addEventListener('click', function () { presetFilter(t.getAttribute('data-country')); });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) {
       b.addEventListener('click', function () {
         var k = b.getAttribute('data-preset');
@@ -2628,6 +2740,191 @@
   }
 
   /* ----------------------------------------------------------------
+     오늘의 환율 — 미국 달러 · 태국 바트 · 일본 엔
+     공개 환율 API(무료·CORS 허용)를 브라우저에서 바로 부른다.
+     1차 실패하면 2차, 3차까지 넘어가고, 모두 실패하면 마지막 저장값을 보여 준다.
+     ---------------------------------------------------------------- */
+  var FX_CACHE_KEY = 'joontour.fx.v1';
+  var fxBusy = false;
+
+  function fxNum(v) { var n = Number(v); return (isFinite(n) && n > 0) ? n : 0; }
+
+  function fxMoney(n, dec) {
+    if (!fxNum(n)) return '—';
+    var s = (dec ? n.toFixed(dec) : String(Math.round(n))).split('.');
+    s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return s.join('.') + '원';
+  }
+
+  /* 기준 시각 — 한국 시간으로 「12/15 09:02 기준」 */
+  function fxStamp(date) {
+    if (!date || isNaN(date.getTime())) return '';
+    try {
+      var p = {};
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(date).forEach(function (x) { if (x.type) p[x.type] = x.value; });
+      if (p.hour === '24') p.hour = '00';
+      return p.month + '/' + p.day + ' ' + p.hour + ':' + p.minute + ' 기준';
+    } catch (e) {
+      return (date.getMonth() + 1) + '/' + date.getDate() + ' 기준';
+    }
+  }
+
+  function fxCache() {
+    try {
+      var o = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null');
+      if (!o) return null;
+      var usd = fxNum(o.usd), thb = fxNum(o.thb), jpy = fxNum(o.jpy100);
+      if (!usd || !thb || !jpy) return null;
+      return { usd: usd, thb: thb, jpy100: jpy, at: o.at ? new Date(o.at) : null, src: o.src || '' };
+    } catch (e) { return null; }
+  }
+
+  function fxPaint(usd, thb, jpy, stampText) {
+    if (!fxNum(usd) || !fxNum(thb) || !fxNum(jpy)) return false;
+    var vals = { fxUSD: fxMoney(usd, 0), fxTHB: fxMoney(thb, 1), fxJPY: fxMoney(jpy, 0) };
+    Object.keys(vals).forEach(function (id) {
+      var el = $(id);
+      if (el) { el.textContent = vals[id]; el.classList.remove('is-fail'); }
+    });
+    if (stampText) $('fxStamp').textContent = stampText;
+    return true;
+  }
+
+  function fxApply(o, srcName, cached) {
+    if (!o || !fxPaint(o.usd, o.thb, o.jpy100, (fxStamp(o.at) || '방금 받음') + (cached ? ' · 저장값' : ''))) {
+      fxFail();
+      return;
+    }
+    if (!cached) {
+      var note = $('fxNote');
+      note.classList.remove('is-warn');
+      note.textContent = '참고용 매매기준율 · 네이버 환율과 소폭 차이 날 수 있음';
+      try {
+        localStorage.setItem(FX_CACHE_KEY, JSON.stringify({
+          usd: o.usd, thb: o.thb, jpy100: o.jpy100,
+          at: (o.at && !isNaN(o.at.getTime())) ? o.at.toISOString() : '',
+          src: srcName || '', savedAt: Date.now()
+        }));
+      } catch (e) { /* 저장 불가 — 화면 표시에는 지장 없음 */ }
+    }
+    $('fxStamp').title = '출처 ' + (srcName || '—');
+  }
+
+  function fxFail() {
+    var c = fxCache();
+    var note = $('fxNote');
+    if (c && fxPaint(c.usd, c.thb, c.jpy100, (fxStamp(c.at) || '이전') + ' · 저장값')) {
+      note.classList.add('is-warn');
+      note.textContent = '새 환율을 받지 못해 마지막 값을 보여 줍니다 · ↻ 다시 시도';
+      return;
+    }
+    ['fxUSD', 'fxTHB', 'fxJPY'].forEach(function (id) {
+      var el = $(id);
+      el.textContent = '—';
+      el.classList.add('is-fail');
+    });
+    $('fxStamp').textContent = '불러오기 실패';
+    note.classList.add('is-warn');
+    note.textContent = '환율을 불러오지 못했습니다 · ↻ 다시 시도';
+  }
+
+  function fxJson(url, ms) {
+    var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, ms || 8000);
+    return fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) {
+        clearTimeout(t);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }, function (e) { clearTimeout(t); throw e; });
+  }
+
+  /* USD·KRW를 기준으로 바트·엔을 원화로 환산한다 */
+  function fxFromUsdBase(krw, thb, jpy) {
+    krw = fxNum(krw); thb = fxNum(thb); jpy = fxNum(jpy);
+    if (!krw || !thb || !jpy) throw new Error('bad rates');
+    return { usd: krw, thb: krw / thb, jpy100: krw / jpy * 100 };
+  }
+
+  function fxSources() {
+    return [
+      {
+        name: 'open.er-api.com',
+        url: 'https://open.er-api.com/v6/latest/USD',
+        parse: function (j) {
+          if (!j || j.result !== 'success' || !j.rates) throw new Error('bad');
+          var o = fxFromUsdBase(j.rates.KRW, j.rates.THB, j.rates.JPY);
+          o.at = j.time_last_update_unix ? new Date(j.time_last_update_unix * 1000) : null;
+          return o;
+        }
+      },
+      {
+        name: 'currency-api',
+        url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/krw.json',
+        parse: function (j) {
+          var k = j && j.krw;
+          if (!k) throw new Error('bad');
+          var usd = fxNum(k.usd), thb = fxNum(k.thb), jpy = fxNum(k.jpy);
+          if (!usd || !thb || !jpy) throw new Error('bad rates');
+          return { usd: 1 / usd, thb: 1 / thb, jpy100: 100 / jpy, at: j.date ? new Date(j.date + 'T00:00:00+09:00') : null };
+        }
+      },
+      {
+        name: 'frankfurter',
+        url: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW,THB,JPY',
+        parse: function (j) {
+          var r = j && j.rates;
+          if (!r) throw new Error('bad');
+          var o = fxFromUsdBase(r.KRW, r.THB, r.JPY);
+          o.at = j.date ? new Date(j.date + 'T00:00:00+09:00') : null;
+          return o;
+        }
+      }
+    ];
+  }
+
+  function fxLoad(manual) {
+    if (fxBusy || !$('fxUSD') || !window.fetch) return;
+    fxBusy = true;
+    var btn = $('fxReload');
+    if (btn) btn.classList.add('is-spin');
+    if (manual) $('fxStamp').textContent = '새로 받는 중…';
+
+    var srcs = fxSources();
+    function tryAt(i) {
+      if (i >= srcs.length) return Promise.reject(new Error('all-failed'));
+      var s = srcs[i];
+      return fxJson(s.url, 8000).then(function (j) {
+        return { o: s.parse(j), name: s.name };
+      }).catch(function () {
+        return tryAt(i + 1);
+      });
+    }
+
+    tryAt(0).then(function (r) {
+      fxBusy = false;
+      if (btn) btn.classList.remove('is-spin');
+      fxApply(r.o, r.name, false);
+    }, function () {
+      fxBusy = false;
+      if (btn) btn.classList.remove('is-spin');
+      fxFail();
+    });
+  }
+
+  function initFx() {
+    if (!$('fxUSD') || !window.fetch) return;
+    var c = fxCache();
+    if (c) fxApply(c, c.src, true);
+    $('fxReload').addEventListener('click', function () { fxLoad(true); });
+    fxLoad(false);
+    setInterval(function () { if (!document.hidden) fxLoad(false); }, 30 * 60 * 1000);
+  }
+
+  /* ----------------------------------------------------------------
      시작
      ---------------------------------------------------------------- */
   function init() {
@@ -2642,6 +2939,7 @@
     bindTimeInputs();
     bindDays();
     bindPresets();
+    presetFilter('all');
     bindSheetEditing();
     bindToolbar();
     bindPops();
@@ -2658,6 +2956,7 @@
     renderAll();
     savedSnapNow();
     initSaved();
+    initFx();
   }
 
   if (document.readyState === 'loading') {

@@ -161,14 +161,32 @@ h1,h2,p{margin:0}
   background:var(--green);color:#fff;border-radius:5px;padding:1px 6px;font-size:10.5px;letter-spacing:.04em;
 }
 
-/* 프리셋 */
-.presets{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+/* 프리셋 — 나라 탭 + 나라·상품명 버튼 */
+.ptabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.ptab{
+  border:1px solid var(--line);background:#fbfcfb;border-radius:999px;padding:3px 8px;
+  font-size:10.5px;font-weight:600;color:var(--ink-soft);letter-spacing:-.02em;line-height:1.35;white-space:nowrap;
+}
+.ptab:hover{border-color:var(--green-mid);background:#f3f8f5;color:var(--green)}
+.ptab.is-on{background:var(--green);border-color:var(--green-deep);color:#fff}
+.presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:7px}
 .preset{
   border:1px solid var(--line);background:#fbfcfb;border-radius:9px;padding:9px 8px;text-align:left;line-height:1.35;
 }
 .preset:hover{border-color:var(--green-mid);background:#f3f8f5}
 .preset b{display:block;font-size:12px;font-weight:700;color:var(--green-deep);letter-spacing:-.02em}
 .preset span{display:block;font-size:10px;color:var(--ink-soft);margin-top:2px}
+.presets__empty{
+  margin:0;border:1px dashed #cfd8d2;border-radius:9px;padding:11px 9px;
+  text-align:center;font-size:11px;color:var(--ink-soft);line-height:1.5;
+}
+.preset--blank{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  width:100%;margin-top:7px;border-style:dashed;background:#f6f8f7;
+}
+.preset--blank b{font-size:11.5px}
+.preset--blank span{margin-top:0;font-size:10px}
+.preset--blank:hover{background:#eef6f1}
 
 /* 일자별 카드 */
 .day{border:1px solid var(--line);border-radius:9px;margin-bottom:7px;background:#fff;overflow:hidden}
@@ -377,6 +395,36 @@ html.capturing .sheet td.d-day.jump{background:#fbfcfd!important}
 .saved__info{margin:7px 0 0}
 .saved__empty{border:1px dashed #cfd8d2;border-radius:8px;padding:12px 10px;text-align:center;font-size:11px;color:var(--ink-soft);line-height:1.5}
 
+/* ---------------- 오늘의 환율 (왼쪽 맨 아래) ---------------- */
+.fx .card__h{margin-bottom:7px}
+.fx .card__h small{margin-left:auto;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fx__re{
+  flex:0 0 auto;width:19px;height:19px;display:flex;align-items:center;justify-content:center;
+  padding:0;border:1px solid var(--line);background:#f7f8f7;border-radius:6px;
+  font-size:11px;line-height:1;color:var(--green);
+}
+.fx__re:hover{background:#eef4f0;border-color:var(--green-mid)}
+.fx__re.is-spin{animation:fxspin .8s linear infinite}
+@keyframes fxspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.fx__grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.fx__cell{
+  border:1px solid var(--line2);background:#fbfcfb;border-radius:8px;
+  padding:6px 3px 5px;text-align:center;line-height:1.25;min-width:0;
+}
+.fx__c{display:block;font-size:9.5px;color:var(--ink-soft);letter-spacing:.02em;white-space:nowrap}
+.fx__c b{font-weight:700;letter-spacing:.03em}
+.fx__v{
+  display:block;font-size:14px;font-weight:700;color:var(--green-deep);letter-spacing:-.03em;
+  margin-top:2px;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.fx__v.is-fail{font-size:11px;color:#8c3b2e;letter-spacing:0;font-weight:600}
+.fx__u{display:block;font-size:9.5px;color:#a3ada7;margin-top:1px;white-space:nowrap}
+.fx__foot{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
+.fx__note{flex:1 1 auto;font-size:9.5px;color:#a3ada7;line-height:1.4;min-width:0}
+.fx__note.is-warn{color:#8c3b2e}
+.fx__link{font-size:9.5px;color:var(--accent);text-decoration:none;white-space:nowrap;border-bottom:1px solid rgba(47,111,176,.35);flex:0 0 auto}
+.fx__link:hover{color:#1e4f83}
+
 /* ---------------- 플로팅 칸 (여행 기간 · 항공 스케줄 · 행 설정) ---------------- */
 .pop{
   position:fixed;z-index:150;left:0;top:0;width:min(440px,calc(100vw - 20px));
@@ -433,7 +481,6 @@ html.capturing .pop{display:none!important}
   .ibar__t{font-size:14px;white-space:nowrap}
   .ibar__t small{display:none}
   .ibar__b{padding:4px 8px;font-size:11px}
-  .presets{grid-template-columns:1fr 1fr}
   .f2--3{grid-template-columns:1fr 1fr}
   .sheet{zoom:.62}
   .it-scroll{padding:10px}
