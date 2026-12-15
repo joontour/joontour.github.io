@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/invoice.css?v=20261215h">
+<link rel="stylesheet" href="css/invoice.css?v=20261215i">
 </head>
 <body class="inv-body">
 
@@ -83,6 +83,53 @@
         <p class="tiny tiny--last">「방콕 골프」 템플릿을 고르면 자동으로 켜집니다. 다른 상품에서도 필요할 때 직접 켜고 끌 수 있어요. · <b>비 고</b> 칸은 기본이 비어 있고, 비운 채로 두면 인쇄·이미지에서 빠집니다.</p>
       </section>
 
+      <!-- 4) 💾 내 저장 인보이스 (관리자 DB) -->
+      <section class="card saved" id="savedCard" aria-labelledby="hSaved">
+        <h2 class="card__h" id="hSaved">💾 내 저장 인보이스 <small id="savedWho">관리자 전용</small><button class="saved__out" type="button" id="savedLogout" hidden>로그아웃</button></h2>
+
+        <!-- 로그인 전 -->
+        <div id="savedGate">
+          <p class="tiny">관리자로 로그인하면 저장한 인보이스를 어느 PC·휴대폰에서든 그대로 불러올 수 있습니다. <b>DATE·금액·일정표까지 저장한 그대로</b> 되살아납니다. 같은 도메인(joontour.com)의 예약관리·일정표·정산서에 이미 로그인되어 있으면 자동으로 열립니다.</p>
+          <form id="savedLoginForm" autocomplete="on">
+            <label class="f f--xs"><span>이메일</span>
+              <input id="savedEmail" type="email" inputmode="email" autocomplete="username" placeholder="joontour1@gmail.com" required>
+            </label>
+            <label class="f f--xs"><span>비밀번호</span>
+              <input id="savedPw" type="password" autocomplete="current-password" required>
+            </label>
+            <button class="btn btn--go" type="submit" id="savedLoginBtn">로그인</button>
+            <p class="tiny saved__msg" id="savedLoginMsg" hidden></p>
+          </form>
+        </div>
+
+        <!-- 로그인 후 -->
+        <div id="savedBody" hidden>
+          <div class="saved__cur" id="savedCur" hidden>
+            <span class="saved__curlabel">불러온 인보이스</span>
+            <b id="savedCurTitle"></b>
+            <button class="saved__link" type="button" id="savedDetach">새 인보이스로</button>
+          </div>
+
+          <label class="f"><span>저장 제목
+            <button class="saved__auto" type="button" id="savedTitleAuto" title="지금 내용으로 제목을 다시 만듭니다">↻ 자동 제목</button>
+          </span>
+            <input id="savedTitle" type="text" maxlength="160" placeholder="261213 하나로투어 김흥중 4박 다이너스티" autocomplete="off">
+          </label>
+
+          <div class="saved__acts">
+            <button class="btn btn--go" type="button" id="btnSaveDb">새로 저장</button>
+            <button class="btn" type="button" id="btnSaveAs" hidden>다른 이름으로</button>
+          </div>
+
+          <label class="f saved__searchf"><span>검색</span>
+            <input id="savedSearch" type="search" placeholder="거래처·팀명·상품명 검색 (예: 하나로투어, 김흥중, 다이너스티)" autocomplete="off">
+          </label>
+
+          <div class="saved__list" id="savedList"></div>
+          <p class="tiny saved__info" id="savedInfo"></p>
+        </div>
+      </section>
+
       <p class="autosave" id="autosave">작업 내용은 이 브라우저에 자동 저장됩니다.</p>
     </div>
 
@@ -142,6 +189,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="js/invoice.js?v=20261215f"></script>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/invoice.js?v=20261215g"></script>
 </body>
 </html>

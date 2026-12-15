@@ -79,7 +79,8 @@
     tpl: 'dynasty_inv',
     title: '태국 다이너스티CC+실버우즈골프리조트',
     notice: '* 환율에 따라 여행요금은 변동 될 수 있습니다.',
-    date: '2026-08-26',
+    /* DATE — 템플릿을 새로 열 때는 오늘 날짜가 들어간다(loadTpl). 저장한 인보이스는 저장 당시 값 그대로 */
+    date: TODAY,
     attn: '하나로투어 김흥중 대표님',
     from: '㈜준투어 신상훈 팀장',
     team: '하나로투어 김흥중 대표님',
@@ -945,6 +946,8 @@
     });
     out.nights = parseInt(out.nights, 10) || base.nights;
     out.golfMode = !!out.golfMode;
+    /* DATE가 '@today'로 남아 있으면 오늘 날짜로 확정 — 저장할 때는 항상 실제 날짜(YYYY-MM-DD)로 저장된다 */
+    if (out.date === TODAY) out.date = iso(new Date());
     return out;
   }
 
@@ -967,6 +970,477 @@
     try { raw = localStorage.getItem(LS); } catch (e) { raw = null; }
     if (!raw) return null;
     try { return normalizeTpl(JSON.parse(raw)); } catch (e) { return null; }
+  }
+
+  /* ================================================================
+     💾 내 저장 인보이스 — 관리자 DB (Supabase public.invoices)
+     · admin.html·itinerary.html·settlement.html 과 같은 로그인 세션을 그대로 씀
+       (같은 사이트·같은 Supabase 프로젝트라 localStorage 세션이 공유됨)
+     · RLS: public.is_admin() 만 select/insert/update/delete
+     · DATE 규칙: 새 템플릿은 오늘 날짜, 불러온 인보이스는 저장 당시 DATE 그대로
+     ================================================================ */
+  var SB_URL = 'https://lexomgfpawzxqoqbzrfp.supabase.co';
+  var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxleG9tZ2ZwYXd6eHFvcWJ6cmZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzk0NzYsImV4cCI6MjExMTcxNTQ3Nn0.bL-TJprbdzyIMvLMdZytcjaNebX-q2AG_EHWj4T-m6c';
+
+  var sb = null;
+  var sbUser = null;
+  var sbAdmin = false;
+  var savedRows = [];
+  var savedCurId = null;
+  var savedCurTitle = '';
+  var savedTitleDirty = false;
+  var savedBusy = false;
+  var savedSnap = '';
+
+  function savedMsg(text, ok) {
+    var el = $('savedLoginMsg');
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text || '';
+    el.className = 'tiny saved__msg' + (ok ? ' saved__msg--ok' : '');
+  }
+
+  function yymmdd(d) { return String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()); }
+
+  /* ATTN·팀명에서 '대표님' 같은 호칭을 떼어 '하나로투어 김흥중' 처럼 남긴다 */
+  function attrOf() {
+    var s = String(state.team || '').trim();
+    if (!s) s = String(state.attn || '').trim();
+    return s.replace(/[()[\]{}]/g, ' ')
+      .replace(/(대표님|담당자님|고객님|실장님|사장님|팀장님|대표|담당자|실장|사장|팀장|님)/g, ' ')
+      .replace(/[\/·,|+]/g, ' ')
+      .replace(/\s+/g, ' ').trim()
+      .split(' ').filter(Boolean).slice(0, 3).join(' ').slice(0, 40);
+  }
+
+  var TITLE_STOP = {
+    '태국': 1, '일본': 1, '중국': 1, '말레이시아': 1, '베트남': 1, '필리핀': 1,
+    '골프': 1, '골프장': 1, '골프리조트': 1, '리조트': 1, 'cc': 1,
+    '여행': 1, '인보이스': 1, '확정서': 1, '견적서': 1, '확정': 1, '및': 1, 'and': 1,
+    '가성비': 1, '실속': 1, '준투어': 1, '상품': 1, '패키지': 1, '골프여행': 1
+  };
+
+  /* 상품명에서 골프장·리조트 이름만 — '다이너스티CC+실버우즈골프리조트' → '다이너스티' */
+  function courseKey() {
+    var t = String(state.title || '').replace(/[()[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
+    var parts = t.split(/[\s+\/,·|]+/);
+    for (var i = 0; i < parts.length; i++) {
+      var w = parts[i];
+      if (w.length >= 3 && /(CC|cc|씨씨|골프장|리조트)$/.test(w)) {
+        var k = w.replace(/(골프리조트|골프장|리조트|CC|cc|씨씨)$/, '').replace(/[^가-힣A-Za-z0-9]/g, '');
+        if (k.length >= 2) return k;
+      }
+    }
+    return '';
+  }
+
+  /* 상품명 → 제목 끝 핵심어. 없으면 템플릿 이름('방콕 골프' → '방콕') */
+  function productKey() {
+    var k = courseKey();
+    if (k) return k;
+    var t = String(state.title || '').replace(/[()[\]{}·,\/|]/g, ' ').replace(/\s+/g, ' ').trim();
+    var toks = t ? t.split(' ') : [];
+    for (var i = 0; i < toks.length; i++) {
+      var w = toks[i];
+      if (w.length < 2 || TITLE_STOP[w.toLowerCase()]) continue;
+      return w.replace(/(골프리조트|골프장|리조트|CC|cc)$/, '') || w;
+    }
+    return tplName(tplKey).replace(/\s*골프$/, '');
+  }
+
+  /* 261213 하나로투어 김흥중 4박 다이너스티 */
+  function autoTitle() {
+    var d = parseDate(state.start) || parseDate(state.date) || new Date();
+    var parts = [yymmdd(d)];
+    var who = attrOf();
+    if (who) parts.push(who);
+    if (state.nights) parts.push(state.nights + '박');
+    var key = productKey();
+    if (key) parts.push(key);
+    return parts.join(' ').slice(0, 160);
+  }
+
+  function refreshAutoTitle(force) {
+    var el = $('savedTitle');
+    if (!el) return;
+    if (savedTitleDirty && !force) return;
+    savedTitleDirty = false;
+    el.value = autoTitle();
+  }
+
+  function dateWords(d) {
+    if (!d) return '';
+    var a = iso(d), b = ymd(d), c = yymmdd(d);
+    return [c, a, b, c.slice(0, 2) + '.' + c.slice(2, 4) + '.' + c.slice(4, 6)].join(' ');
+  }
+
+  function buildSearchText(title) {
+    var hay = [title, attrOf(), state.title, state.attn, state.team, state.notice, tplName(tplKey)];
+    hay.push(dateWords(parseDate(state.start)));
+    hay.push(dateWords(parseDate(state.date)));
+    hay.push(state.meeting, state.local);
+    (state.lines || []).forEach(function (r) { hay.push(r.name, r.qty, r.note); });
+    (state.days || []).forEach(function (d) { hay.push(d.region, d.golf, d.schedule, d.meals); });
+    return hay.join(' ').replace(/\s+/g, ' ').trim().slice(0, 7800);
+  }
+
+  function startIso() {
+    var d = parseDate(state.start);
+    return d ? iso(d) : null;
+  }
+
+  function payloadFor(title) {
+    return {
+      title: title,
+      template_id: tplKey || state.tpl || '',
+      customer_name: attrOf(),
+      start_date: startIso(),
+      search_text: buildSearchText(title),
+      data: state
+    };
+  }
+
+  function savedSnapNow() { savedSnap = JSON.stringify(state); }
+  function savedDirty() { try { return !!savedSnap && JSON.stringify(state) !== savedSnap; } catch (e) { return false; } }
+
+  function savedShowGate(msg) {
+    $('savedGate').hidden = false;
+    $('savedBody').hidden = true;
+    $('savedLogout').hidden = true;
+    $('savedWho').textContent = '관리자 전용';
+    savedMsg(msg || '');
+  }
+
+  function savedSyncUI() {
+    var editing = !!savedCurId;
+    $('btnSaveDb').textContent = editing ? '수정 저장 (덮어쓰기)' : '새로 저장';
+    $('btnSaveAs').hidden = !editing;
+    $('savedCur').hidden = !editing;
+    if (editing) $('savedCurTitle').textContent = savedCurTitle;
+  }
+
+  function fmtShortDate(v) {
+    if (!v) return '';
+    var p = String(v).split('-');
+    return p.length === 3 ? p[0].slice(2) + '.' + p[1] + '.' + p[2] : v;
+  }
+  function fmtStamp(v) {
+    if (!v) return '';
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function savedDateWords(v) {
+    if (!v) return '';
+    var p = String(v).split('-');
+    if (p.length !== 3) return v;
+    var y = p[0], m = p[1], d = p[2];
+    return [y.slice(2) + m + d, y + '-' + m + '-' + d, y + '.' + m + '.' + d, y.slice(2) + '.' + m + '.' + d].join(' ');
+  }
+
+  /* 거래처·팀명·상품명 검색 — 띄어쓰기한 말은 모두 들어 있어야 함 (날짜 6자리도 알아서) */
+  function savedMatch(row, q) {
+    if (!q) return true;
+    var hay = [row.title, row.customer_name, row.search_text, savedDateWords(row.start_date)].join(' ').toLowerCase();
+    var hayNS = hay.replace(/\s+/g, '');
+    return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (t) {
+      var cands = [t];
+      if (/^\d{6}$/.test(t)) {
+        cands.push(t.slice(0, 2) + '.' + t.slice(2, 4) + '.' + t.slice(4, 6),
+          '20' + t.slice(0, 2) + '-' + t.slice(2, 4) + '-' + t.slice(4, 6),
+          '20' + t.slice(0, 2) + '.' + t.slice(2, 4) + '.' + t.slice(4, 6));
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(t)) cands.push(t.slice(2).replace(/-/g, ''));
+      if (/^\d{2}\.\d{2}\.\d{2}$/.test(t)) { var s = t.replace(/\./g, ''); cands.push(s, '20' + s); }
+      return cands.some(function (c) {
+        c = String(c).toLowerCase();
+        return hay.indexOf(c) >= 0 || hayNS.indexOf(c.replace(/\s+/g, '')) >= 0;
+      });
+    });
+  }
+
+  function savedRenderList() {
+    var box = $('savedList');
+    if (!box) return;
+    var q = ($('savedSearch').value || '').trim();
+    var rows = savedRows.filter(function (r) { return savedMatch(r, q); });
+    if (!rows.length) {
+      box.innerHTML = '<div class="saved__empty">' + (savedRows.length
+        ? '검색 결과가 없습니다.<br>다른 말(거래처·팀명·상품명)로 찾아보세요.'
+        : '아직 저장한 인보이스가 없습니다.<br>위 제목을 확인하고 「새로 저장」을 눌러 주세요.') + '</div>';
+    } else {
+      box.innerHTML = rows.map(function (r) {
+        var meta = [];
+        var tn = tplName(r.template_id);
+        if (tn) meta.push(tn);
+        if (r.start_date) meta.push('출발 ' + fmtShortDate(r.start_date));
+        if (r.updated_at) meta.push('수정 ' + fmtStamp(r.updated_at));
+        return '<div class="srow' + (r.id === savedCurId ? ' is-cur' : '') + '">' +
+          '<div class="srow__main" data-load="' + esc(r.id) + '" role="button" tabindex="0">' +
+          '<b class="srow__title">' + esc(r.title) + '</b>' +
+          '<span class="srow__meta">' + esc(meta.join(' · ')) + '</span>' +
+          '</div>' +
+          '<div class="srow__acts">' +
+          '<button class="srow__b srow__b--load" type="button" data-load="' + esc(r.id) + '">불러오기</button>' +
+          '<button class="srow__b srow__b--del" type="button" data-del="' + esc(r.id) + '">삭제</button>' +
+          '</div></div>';
+      }).join('');
+    }
+    var info = '저장 ' + savedRows.length + '건';
+    if (q) info += ' · 검색 ' + rows.length + '건';
+    $('savedInfo').textContent = info;
+  }
+
+  async function savedReload() {
+    if (!sb || !sbAdmin) return;
+    $('savedInfo').textContent = '불러오는 중…';
+    var res = await sb.from('invoices')
+      .select('id,title,template_id,customer_name,start_date,search_text,updated_at')
+      .order('updated_at', { ascending: false })
+      .limit(500);
+    if (res.error) {
+      savedRows = [];
+      savedRenderList();
+      $('savedInfo').textContent = '저장된 인보이스를 불러오지 못했습니다. ' + (res.error.message || '');
+      return;
+    }
+    savedRows = res.data || [];
+    savedRenderList();
+  }
+
+  async function savedEnter(user) {
+    sbUser = user || null;
+    var admin = false;
+    try {
+      var r = await sb.rpc('is_admin');
+      if (!r.error) admin = r.data === true;
+    } catch (e) { /* 네트워크 오류 */ }
+    sbAdmin = admin;
+    if (!admin) {
+      savedShowGate(sbUser && sbUser.email ? sbUser.email + ' 계정은 관리자로 등록되어 있지 않습니다.' : '관리자 계정으로 로그인해 주세요.');
+      $('savedWho').textContent = '권한 없음';
+      return;
+    }
+    $('savedGate').hidden = true;
+    $('savedBody').hidden = false;
+    $('savedLogout').hidden = false;
+    $('savedWho').textContent = sbUser && sbUser.email ? sbUser.email.split('@')[0] : '관리자';
+    savedSyncUI();
+    savedSnapNow();
+    if (!$('savedTitle').value) refreshAutoTitle(true);
+    await savedReload();
+  }
+
+  async function savedLogin(e) {
+    if (e) e.preventDefault();
+    if (!sb) { savedMsg('데이터 연결 모듈을 불러오지 못했습니다. 새로고침해 주세요.'); return; }
+    var email = ($('savedEmail').value || '').trim();
+    var pw = $('savedPw').value;
+    if (!email || !pw) { savedMsg('이메일과 비밀번호를 넣어 주세요.'); return; }
+    var btn = $('savedLoginBtn');
+    btn.disabled = true;
+    btn.textContent = '로그인 중…';
+    savedMsg('');
+    var res = await sb.auth.signInWithPassword({ email: email, password: pw });
+    btn.disabled = false;
+    btn.textContent = '로그인';
+    if (res.error) {
+      var m = String((res.error && res.error.message) || '');
+      savedMsg(/invalid login/i.test(m) ? '이메일 또는 비밀번호가 맞지 않습니다.' : (m || '로그인하지 못했습니다.'));
+      return;
+    }
+    $('savedPw').value = '';
+    await savedEnter(res.data && res.data.session ? res.data.session.user : null);
+  }
+
+  async function savedLogout() {
+    try { if (sb) await sb.auth.signOut(); } catch (e) { }
+    sbUser = null;
+    sbAdmin = false;
+    savedRows = [];
+    savedCurId = null;
+    savedCurTitle = '';
+    savedShowGate('로그아웃했습니다.');
+    $('savedList').innerHTML = '';
+    $('savedInfo').textContent = '';
+    $('savedTitle').value = '';
+    savedTitleDirty = false;
+    savedSyncUI();
+  }
+
+  async function savedSave(mode) {
+    if (!sbAdmin) { savedShowGate('관리자로 로그인해 주세요.'); return; }
+    if (savedBusy) return;
+    var title = ($('savedTitle').value || '').trim();
+    if (!title) {
+      title = autoTitle();
+      $('savedTitle').value = title;
+      savedTitleDirty = false;
+    }
+    if (!title) { toast('저장 제목을 넣어 주세요.', 'warn'); return; }
+    if (title.length > 160) title = title.slice(0, 160);
+
+    var dup = null;
+    if (mode === 'insert') {
+      dup = savedRows.filter(function (r) { return String(r.title || '').toLowerCase() === title.toLowerCase(); })[0] || null;
+      if (dup && !confirm('「' + title + '」 으로 저장된 인보이스가 이미 있습니다.\n지금 내용으로 덮어쓸까요?')) return;
+    }
+
+    savedBusy = true;
+    var btn = $('btnSaveDb');
+    var label = btn.textContent;
+    btn.disabled = true;
+    $('btnSaveAs').disabled = true;
+    btn.textContent = '저장 중…';
+
+    var payload = payloadFor(title);
+    var res;
+    if (mode === 'update' && savedCurId) {
+      res = await sb.from('invoices').update(payload).eq('id', savedCurId).select('id,title').single();
+    } else if (dup) {
+      res = await sb.from('invoices').update(payload).eq('id', dup.id).select('id,title').single();
+    } else {
+      res = await sb.from('invoices').insert(payload).select('id,title').single();
+    }
+
+    savedBusy = false;
+    btn.disabled = false;
+    $('btnSaveAs').disabled = false;
+    btn.textContent = label;
+
+    if (res.error || !res.data) {
+      toast('저장하지 못했습니다. ' + ((res.error && res.error.message) || ''), 'warn');
+      return;
+    }
+    savedCurId = res.data.id;
+    savedCurTitle = res.data.title;
+    $('savedTitle').value = savedCurTitle;
+    savedTitleDirty = true;
+    savedSyncUI();
+    savedSnapNow();
+    await savedReload();
+    toast('저장했습니다 — 「' + savedCurTitle + '」', 'ok');
+  }
+
+  async function savedSaveAs() {
+    if (!sbAdmin) { savedShowGate('관리자로 로그인해 주세요.'); return; }
+    if (savedBusy) return;
+    var cur = ($('savedTitle').value || '').trim() || savedCurTitle || autoTitle();
+    var t = prompt('다른 이름으로 저장할 제목을 적어 주세요.', cur + ' (사본)');
+    if (t === null) return;
+    t = String(t).trim().slice(0, 160);
+    if (!t) { toast('제목을 넣어 주세요.', 'warn'); return; }
+    $('savedTitle').value = t;
+    savedTitleDirty = true;
+    var prevId = savedCurId;
+    savedCurId = null;          /* 새 행으로 INSERT */
+    await savedSave('insert');
+    if (savedCurId === null) savedCurId = prevId;   /* 사용자가 취소하면 원래 인보이스로 되돌린다 */
+    savedSyncUI();
+  }
+
+  async function savedLoad(id) {
+    if (!sbAdmin || savedBusy) return;
+    if (savedDirty() && !confirm('아직 저장하지 않은 수정 내용이 있습니다.\n불러오면 지금 화면이 바뀝니다. 계속할까요?')) return;
+    savedBusy = true;
+    var res = await sb.from('invoices').select('id,title,data').eq('id', id).single();
+    savedBusy = false;
+    if (res.error || !res.data) {
+      toast('불러오지 못했습니다. ' + ((res.error && res.error.message) || ''), 'warn');
+      return;
+    }
+    var s = normalizeTpl(res.data.data);
+    if (!s) { toast('저장된 내용을 읽지 못했습니다.', 'warn'); return; }
+    undoState = state ? clone(state) : null;
+    state = s;
+    tplKey = TPLS[state.tpl] ? state.tpl : 'dynasty_inv';
+    state.tpl = tplKey;
+    savedCurId = res.data.id;
+    savedCurTitle = res.data.title;
+    $('savedTitle').value = savedCurTitle;
+    savedTitleDirty = true;
+    closePop();
+    renderSheet();
+    save();
+    savedSnapNow();
+    savedSyncUI();
+    savedRenderList();
+    toast('「' + savedCurTitle + '」 을 불러왔습니다. DATE ' + (state.date || '') + ' 그대로.', 'ok');
+  }
+
+  async function savedDelete(id) {
+    if (!sbAdmin || savedBusy) return;
+    var row = savedRows.filter(function (r) { return r.id === id; })[0];
+    if (!confirm('「' + (row ? row.title : '이 인보이스') + '」 을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.')) return;
+    savedBusy = true;
+    var res = await sb.from('invoices').delete().eq('id', id);
+    savedBusy = false;
+    if (res.error) { toast('삭제하지 못했습니다. ' + res.error.message, 'warn'); return; }
+    if (savedCurId === id) {
+      savedCurId = null;
+      savedCurTitle = '';
+      savedSyncUI();
+    }
+    await savedReload();
+    toast('삭제했습니다.', 'ok');
+  }
+
+  function initSaved() {
+    if (!window.supabase || !window.supabase.createClient) {
+      savedShowGate('데이터 연결 모듈을 불러오지 못했습니다. 새로고침해 주세요.');
+      return;
+    }
+    sb = window.supabase.createClient(SB_URL, SB_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    });
+
+    $('savedLoginForm').addEventListener('submit', savedLogin);
+    $('savedLogout').addEventListener('click', savedLogout);
+    $('savedTitle').addEventListener('input', function () { savedTitleDirty = true; });
+    $('savedTitleAuto').addEventListener('click', function () { refreshAutoTitle(true); });
+    $('btnSaveDb').addEventListener('click', function () { savedSave(savedCurId ? 'update' : 'insert'); });
+    $('btnSaveAs').addEventListener('click', savedSaveAs);
+    $('savedDetach').addEventListener('click', function () {
+      savedCurId = null;
+      savedCurTitle = '';
+      savedTitleDirty = false;
+      refreshAutoTitle(true);
+      savedSyncUI();
+      savedRenderList();
+      toast('이제 「새로 저장」을 누르면 별도 인보이스로 저장됩니다.', 'ok');
+    });
+    $('savedSearch').addEventListener('input', savedRenderList);
+    $('savedList').addEventListener('click', function (e) {
+      var del = e.target.closest('[data-del]');
+      if (del) { savedDelete(del.getAttribute('data-del')); return; }
+      var ld = e.target.closest('[data-load]');
+      if (ld) savedLoad(ld.getAttribute('data-load'));
+    });
+    $('savedList').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var ld = e.target.closest('[data-load]');
+      if (ld) { e.preventDefault(); savedLoad(ld.getAttribute('data-load')); }
+    });
+
+    savedShowGate('');
+    savedSyncUI();
+
+    sb.auth.onAuthStateChange(function (ev) {
+      if (ev === 'SIGNED_OUT') {
+        sbAdmin = false;
+        sbUser = null;
+        savedShowGate('');
+        savedRows = [];
+        $('savedList').innerHTML = '';
+        $('savedInfo').textContent = '';
+      }
+    });
+
+    sb.auth.getSession().then(function (r) {
+      var sess = r && r.data && r.data.session;
+      if (sess && sess.user) return savedEnter(sess.user);
+      savedShowGate('');
+    }, function () { savedShowGate('로그인 상태를 확인하지 못했습니다. 새로고침해 주세요.'); });
   }
 
   /* ---------------------------------------------------------------- 캡처 */
@@ -1220,6 +1694,7 @@
     bindSheet();
     bindPop();
     renderSheet();
+    initSaved();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
@@ -1237,6 +1712,14 @@
         days: daySum()
       };
     },
-    loadTpl: loadTpl
+    loadTpl: loadTpl,
+    /* 저장 보관함 검증용 */
+    saved: function () {
+      return {
+        admin: sbAdmin, user: sbUser && sbUser.email, current: savedCurId, currentTitle: savedCurTitle,
+        rows: savedRows.map(function (r) { return { id: r.id, title: r.title, template_id: r.template_id, start_date: r.start_date }; })
+      };
+    },
+    autoTitle: autoTitle
   };
 })();
