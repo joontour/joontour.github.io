@@ -592,7 +592,7 @@
       redeye: true,
       noFlight: false,
       fltIn: { airline: '대한항공', route: 'ICN-BKK', dep: '17:00', arr: '21:10', no: 'KE651', next: false },
-      fltOut: { airline: '대한항공', route: 'BKK-ICN', dep: '22:40', arr: '06:10', no: 'KE652', next: true },
+      fltOut: { airline: '대한항공', route: 'BKK-ICN', dep: '22:40', arr: '06:10', no: 'KE652', next: false },
       includes: [
         '· 한국인 스텝 리조트 및 골프장 내 상주 안내',
         '· 바쿠스 홈 리조트 2인 1실 (3성급 / 바닷가 앞 도보 1분, 편의점 5분, 노천펍 1분)',
