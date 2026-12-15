@@ -900,6 +900,9 @@
     tplKey = k;
     state = normalizeTpl(fresh);
     autoDues(state.start);
+    /* 템플릿을 새로 고르면 새 인보이스로 본다 — 저장해 둔 인보이스와의 연결을 끓고 제목도 새로 추천 */
+    if (savedCurId) { savedCurId = null; savedCurTitle = ''; }
+    savedTitleDirty = false;
     save();
     renderSheet();
     refreshAutoTitle(false);
