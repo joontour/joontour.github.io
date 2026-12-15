@@ -5,5 +5,6 @@ Disallow: /settlement.html
 Disallow: /hq.html
 Disallow: /hq.webmanifest
 Disallow: /itinerary.html
+Disallow: /invoice.html
 
 Sitemap: https://joontour.com/sitemap.xml

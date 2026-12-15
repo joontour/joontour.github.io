@@ -1,0 +1,1232 @@
+/* ===================================================================
+   준투어 B2B 인보이스 제작기 (invoice.html) — js/invoice.js
+   · 오른쪽 #sheet 은 모든 글자를 클릭해 바로 고친다 (contenteditable)
+   · 입금가 정산 표는 단가 × 수량 → 금액, TOTAL · 잔금 자동 계산
+   · 왼쪽은 출력 · 템플릿(3종) · 방콕 골프 옵션만 — 나머지는 종이에서 직접
+   =================================================================== */
+(function () {
+  'use strict';
+
+  var LS = 'joontour_invoice_v1';
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  var CE = ' contenteditable="true" spellcheck="false"';
+  var TODAY = '@today';
+
+  /* ---------------------------------------------------------------- 유틸 */
+  function $(id) { return document.getElementById(id); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function br(s) { return esc(s).replace(/\r?\n/g, '<br>'); }
+  function phAttr(ph) { return ph ? ' data-ph="' + esc(ph) + '"' : ''; }
+
+  function num(v) {
+    var s = String(v == null ? '' : v).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+    return s ? parseFloat(s[0]) : 0;
+  }
+  function qtyNum(v) {
+    var m = String(v == null ? '' : v).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : 0;
+  }
+  function isBlank(v) { return v === null || v === undefined || String(v).replace(/[\s,]/g, '') === ''; }
+  function fmt(n) {
+    var v = Math.round(num(n));
+    var sign = v < 0 ? '-' : '';
+    return sign + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function won(n) { return fmt(n) + '원'; }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function parseDate(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return null;
+    var m = s.match(/(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = s.match(/^(\d{1,2})\D(\d{1,2})$/);
+    if (m) return new Date(new Date().getFullYear(), +m[1] - 1, +m[2]);
+    return null;
+  }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function ymd(d) { return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()); }
+  function mdw(d) { return (d.getMonth() + 1) + '.' + pad(d.getDate()) + '(' + WD[d.getDay()] + ')'; }
+  function addDays(d, n) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() + n);
+    return x;
+  }
+
+  /* ---------------------------------------------------------------- 상태 */
+  var state = null;
+  var tplKey = 'dynasty_inv';
+  var undoState = null;
+  var busy = false;
+  var saveTimer = null;
+
+  function blankDay() { return { span: 1, region: '', golf: '', time: '', schedule: '', meals: '' }; }
+  function DAY(span, region, time, schedule, meals, golf) {
+    return {
+      span: span || 1, region: region || '', golf: golf || '', time: time || '',
+      schedule: schedule || '', meals: meals || ''
+    };
+  }
+
+  /* ---------------- 템플릿 3종 ---------------- */
+
+  /* 1) 다이너스티 — 대표님 실제 엑셀 인보이스(261213 하나로투어 김흥중 대표님 3명 4박) 기준 */
+  var TPL_DYNASTY = {
+    tpl: 'dynasty_inv',
+    title: '태국 다이너스티CC+실버우즈골프리조트',
+    notice: '* 환율에 따라 여행요금은 변동 될 수 있습니다.',
+    date: '2026-08-26',
+    attn: '하나로투어 김흥중 대표님',
+    from: '㈜준투어 신상훈 팀장',
+    team: '하나로투어 김흥중 대표님',
+    pax: 3,
+    start: '2026-12-13',
+    nights: 4,
+    redeye: true,
+    flt: {
+      in: { route: 'ICN-BKK', no: 'OZ743', dep: '07:10', arr: '11:15' },
+      out: { route: 'BKK-ICN', no: 'KE658', dep: '21:30', arr: '04:45', next: true }
+    },
+    includes: [
+      ' - 실버우즈리조트 2인1실, 1인 1실 1객실',
+      ' - 그린피 주중 36홀, 주말 및 현지 공휴일 18홀',
+      ' - 일정 내 하루 3끼 식사',
+      ' - 도착일 석식 300바트',
+      ' - 전신맛사지 90분 / 팁 별도'
+    ].join('\n'),
+    excludes: [
+      ' - 1인 18홀 캐디피 400바트, 카트 700바트 / 캐디팁 300바트',
+      ' - 공항 미팅센딩비용 3인 이하 시 1팀 $200',
+      ' - 맛사지사 팁 1인 100바트'
+    ].join('\n'),
+    lines: [
+      { name: '입금가', unit: 520000, qty: '3명', amount: null, note: '13만 × 4박', manual: false },
+      { name: '싱글룸', unit: 30000, qty: '4박', amount: null, note: '', manual: false },
+      { name: '도착일 석식', unit: 13500, qty: '3명', amount: null, note: '300바트 × 45원', manual: false }
+    ],
+    deposit: { amount: 150000, due: '2026-08-28까지 입금 부탁드립니다.', note: '31일 전 취소 시 전액 환불 / 1인 5만원' },
+    balance: { due: '2026-11-29까지 입금 부탁드립니다.', account: '㈜준투어 농협 031-215-18722-08' },
+    memo: '',
+    meeting: '입국심사 후 방콕 환영객 장소 B출구 나와 4번 게이트 앞 [실버우즈 - 고객님 성함] 찾아주세요',
+    local: [
+      '정용상 프로 : 연락처 출발 전 안내',
+      'Silver Woods Resort (TEL 084-033-1919)',
+      '주소 888 Phai Hu Chang, Bang Len District, Nakhon Pathom 73130 태국'
+    ].join('\n'),
+    golfMode: false,
+    days: [
+      DAY(1, '인천\n방콕', '', [
+        '인천 출발',
+        '방콕 도착',
+        'B출구 4번 게이트 [실버우즈 - 고객님 성함] 찾아주세요',
+        '리조트 도착 · 체크인 후 휴식',
+        'RESORT : SILVERWOODS RESORT'
+      ].join('\n'), '중 : 기내식 불포함\n석 : 리조트 포함'),
+      DAY(1, '방콕', '전 일', [
+        '리조트 조식 후, 골프장 이동 — 리조트 앞 캐디·카트 대기',
+        '다이너스티CC 라운드 — 티오프 시간 현지 안내',
+        '석식 후 휴식 / 드라이빙레인지 · 야외수영장 이용'
+      ].join('\n'), '조: 리조트\n중: 리조트\n석: 리조트'),
+      DAY(1, '방콕', '전 일', [
+        '리조트 조식 후, 골프장 이동 — 리조트 앞 캐디·카트 대기',
+        '다이너스티CC 라운드 — 티오프 시간 현지 안내',
+        '석식 후 휴식 / 드라이빙레인지 · 야외수영장 이용'
+      ].join('\n'), '조: 리조트\n중: 리조트\n석: 리조트'),
+      DAY(1, '방콕', '전 일', [
+        '리조트 조식 후, 골프장 이동 — 리조트 앞 캐디·카트 대기',
+        '다이너스티CC 라운드 — 티오프 시간 현지 안내',
+        '석식 후 휴식 / 드라이빙레인지 · 야외수영장 이용'
+      ].join('\n'), '조: 리조트\n중: 리조트\n석: 리조트'),
+      DAY(1, '방콕', '전 일', [
+        '리조트 조식 후, 골프장 이동 — 리조트 앞 캐디·카트 대기',
+        '다이너스티CC 라운드 — 티오프 시간 현지 안내',
+        '레이트 체크아웃 18:00 · 석식 후 공항 이동'
+      ].join('\n'), '조: 리조트\n중: 리조트\n석: 리조트'),
+      DAY(1, '방콕\n인천', '21:30\n04:45', '방콕 출발\n인천 도착', '')
+    ]
+  };
+
+  /* 2) 후아힌 타나랏CC — 다이너스티 기본 틀에 타나랏 상품 내용을 넣은 확정본 */
+  var TPL_THANARAT = {
+    tpl: 'thanarat_inv',
+    title: '태국 프란부리(후아힌) 타나랏CC 골프 인보이스',
+    notice: '※ 환율에 따라 여행요금은 변동 될 수 있습니다.',
+    date: TODAY,
+    attn: '○○○ 여행사 ○○○ 담당자님',
+    from: '㈜준투어 신상훈 팀장',
+    team: '○○○ 고객님',
+    pax: 4,
+    start: '2027-01-15',
+    nights: 10,
+    redeye: true,
+    flt: {
+      in: { route: 'ICN-BKK', no: 'KE651', dep: '', arr: '' },
+      out: { route: 'BKK-ICN', no: 'KE652', dep: '', arr: '', next: false }
+    },
+    includes: [
+      ' - 한국인 스텝 리조트, 골프장 내 상주',
+      ' - 바쿠스 홈 리조트 2인 1실 (3성급 / 바닷가 앞 도보 1분, 편의점 5분, 노천펍 1분)',
+      ' - 전 일정 식사 (조식 리조트 한식, 중식 클럽하우스 한식, 석식 리조트 한식)',
+      ' - 타나랏CC 27홀 그린피 + 카트 (2인 1카트)',
+      ' - 일정 내 세탁 서비스',
+      ' - 매주 금·토 야시장 무료 셔틀 운영 (체류 인원에 따라 주 1~2회)',
+      ' - 리조트 레이트 체크아웃 16:00'
+    ].join('\n'),
+    excludes: [
+      ' - 캐디피·팁 (2인 1캐디 기준) 1인 18홀 350바트, 1인 27홀 550바트',
+      ' - 미팅·샌딩비 1인 $60 (4인 이상 기준 / 3인 이하 시 1팀 $240)'
+    ].join('\n'),
+    lines: [
+      { name: '입금가', unit: 1050000, qty: '4명', amount: null, note: '10.5만 × 10박 (10박↑ 10.5만 / 9박↓ 11만)', manual: false },
+      { name: '싱글룸', unit: 0, qty: '10박', amount: null, note: '', manual: false }
+    ],
+    deposit: { amount: 400000, due: '', note: '31일 전 취소 시 전액 환불 / 1인 5만원' },
+    balance: { due: '', account: '㈜준투어 농협 031-215-18722-08' },
+    memo: '',
+    meeting: '방콕 공항 B출구 나와 외부 3번 문 앞 환영객 장소에서 [고객님 성함] 피켓을 찾아주세요. (공항 미팅은 공항직원(태국인)이 하며, 호텔에서 한국인 직원이 안내합니다.)',
+    local: [
+      '숙박 유형 호텔 : BACCHUS HOME RESORT',
+      '주 : PRACHUAP KHIRIKHAN / 지구 : PRANBURI DISTRICT / 하위지구 : PAK NAM PRAN / 우편번호 : 77220',
+      '호텔 전화번호 : 032-510-753',
+      '주소 : 478/7 Pak Nam Pran, Pran Buri District, Prachuap Khiri Khan'
+    ].join('\n'),
+    golfMode: false,
+    days: [
+      DAY(1, '인천\n방콕\n프란부리', '', [
+        '인천 국제공항 출발',
+        '방콕 도착 — B출구 외부 3번 문 앞 피켓 미팅 후 리조트 이동 (약 3시간)',
+        '한국 스텝 미팅 · 리조트 체크인',
+        'RESORT : BACCHUS HOME RESORT'
+      ].join('\n'), '석 : 기내식'),
+      DAY(1, '프란부리\n(후아힌)', '전 일', [
+        '리조트 조식 후 골프장 이동 (15~20분)',
+        '● 타나랏CC 27홀 라운드',
+        '리조트 복귀 석식 후 자유일정'
+      ].join('\n'), '조: 리조트\n중: 클럽하우스\n석: 리조트'),
+      DAY(8, '프란부리\n(후아힌)', '전 일', [
+        '리조트 조식 후 골프장 이동 (15~20분)',
+        '● 타나랏CC 27홀 라운드',
+        '리조트 복귀 석식 후 자유일정',
+        '(매주 금·토 야시장 무료 셔틀 운행)'
+      ].join('\n'), '조: 리조트\n중: 클럽하우스\n석: 리조트'),
+      DAY(1, '프란부리\n방콕', '전 일', [
+        '리조트 조식 후 골프장 이동 (15~20분)',
+        '● 타나랏CC 27홀 라운드',
+        '리조트 복귀 정비 후 공항 이동'
+      ].join('\n'), '조: 리조트\n중: 클럽하우스\n석: 리조트'),
+      DAY(1, '방콕\n인천', '', '방콕 출발\n인천 도착', '')
+    ]
+  };
+
+  /* 3) 방콕 골프 — 골프장 · 티업시간 칸이 따로 있는 유일한 템플릿 */
+  var TPL_BANGKOK = {
+    tpl: 'bangkok_inv',
+    title: '방콕 실속 가성비 골프 확정서 및 인보이스',
+    notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재) · 골프장 순서는 현지 사정에 따라 변동될 수 있습니다.',
+    date: TODAY,
+    attn: '골프여행닷컴 ○○○ 담당자님',
+    from: '㈜준투어 신상훈 팀장',
+    team: '○○○ 고객님',
+    pax: 4,
+    start: '2026-10-08',
+    nights: 3,
+    redeye: true,
+    flt: {
+      in: { route: 'PUS-BKK', no: '7C2551', dep: '20:00', arr: '23:50' },
+      out: { route: 'BKK-PUS', no: '7C2552', dep: '00:50', arr: '08:30', next: false }
+    },
+    includes: [
+      ' - 타운인타운 호텔 2인 1실 (구글평점 4성급 / 조식 포함)',
+      ' - 골프장 그린피 + 카트',
+      ' - 타논뷰CC 라운드 시 중식'
+    ].join('\n'),
+    excludes: [
+      ' - 자유석식 (호텔 주변 맛집 안내)',
+      ' - RSU비스타CC, 로터스밸리CC 라운드 시 중식',
+      ' - 미팅·샌딩 & 교통비: 1인 $60 (4인 이상)',
+      ' - 1인 18홀 캐디피 400바트 · 캐디팁 400바트~'
+    ].join('\n'),
+    lines: [
+      { name: '입금가', unit: 390000, qty: '4명', amount: null, note: '1박 13만 × 3박', manual: false },
+      { name: '싱글룸', unit: 0, qty: '3박', amount: null, note: '', manual: false }
+    ],
+    deposit: { amount: 0, due: '', note: '31일 전 취소 시 전액 환불 / 1인 5만원' },
+    balance: { due: '', account: '㈜준투어 농협 031-215-18722-08' },
+    memo: '',
+    meeting: '방콕 공항 B출구 나와 외부 4번 문 앞 환영객 장소에서 [타논골프 - 고객님 성함] 피켓을 찾으세요. (공항 미팅은 공항직원(태국인)이 하며, 호텔에서 한국인 직원이 안내합니다.)',
+    local: '임철호 대표 081-981-5545 / Town in Town Hotel - 300/1 Srivara Rd, Phlabphla, Wang Thonglang, Bangkok 10310',
+    golfMode: true,
+    days: [
+      DAY(1, '부산\n방콕', '20:00\n23:50', [
+        '부산(김해) 국제공항 출발',
+        '방콕 도착 — B출구 외부 4번 문 앞 피켓 미팅 후 호텔 이동 (약 30분)',
+        '한국 스텝 미팅 · 호텔 체크인',
+        'HOTEL : Town in Town'
+      ].join('\n'), '석: 불포함', ''),
+      DAY(1, '방콕', '', [
+        '호텔 조식 후 골프장 이동',
+        '타논뷰CC 36홀 라운드',
+        '호텔 복귀 후 자유일정'
+      ].join('\n'), '조: 호텔\n중: 불포함(타논뷰CC 포함)\n석: 불포함', '타논뷰CC 36홀\n티업 현지 안내'),
+      DAY(1, '방콕', '', [
+        '호텔 조식 후 골프장 이동',
+        'RSU비스타CC 18홀 라운드',
+        '호텔 복귀 후 자유일정'
+      ].join('\n'), '조: 호텔\n중: 불포함\n석: 불포함', 'RSU비스타CC 18홀\n티업 12:00'),
+      DAY(1, '방콕', '', [
+        '호텔 조식 후 체크아웃 · 골프장 이동',
+        '로터스밸리CC 18홀 라운드',
+        '자유석식 후 공항 이동'
+      ].join('\n'), '조: 호텔\n중: 불포함\n석: 불포함', '로터스밸리CC 18홀\n티업 11:50'),
+      DAY(1, '방콕\n부산', '00:50\n08:30', '방콕 출발\n부산 도착', '', '')
+    ]
+  };
+
+  var TPLS = { dynasty_inv: TPL_DYNASTY, thanarat_inv: TPL_THANARAT, bangkok_inv: TPL_BANGKOK };
+
+  /* ---------------------------------------------------------------- 계산 */
+  function daySum() {
+    var n = 0;
+    (state.days || []).forEach(function (d) { n += Math.max(1, parseInt(d.span, 10) || 1); });
+    return n;
+  }
+  function dayCount() { return (state.nights || 0) + (state.redeye ? 1 : 0) + 1; }
+  function startDate() { return parseDate(state.start); }
+  function endDate() {
+    var s = startDate();
+    return s ? addDays(s, (state.nights || 0) + (state.redeye ? 1 : 0)) : null;
+  }
+  function periodText() { return (state.nights || 0) + '박 ' + dayCount() + '일'; }
+  function rangeText() {
+    var s = startDate(), e = endDate();
+    return (s && e) ? ymd(s) + ' ~ ' + ymd(e) : '';
+  }
+
+  function lineAmount(r) {
+    if (r.manual && r.amount != null && r.amount !== '') return num(r.amount);
+    if (isBlank(r.unit) && !qtyNum(r.qty)) return null;
+    return num(r.unit) * qtyNum(r.qty);
+  }
+  function totalAmount() {
+    var sum = 0;
+    (state.lines || []).forEach(function (r) { var a = lineAmount(r); if (a != null) sum += a; });
+    return sum;
+  }
+  function depositAmount() { return isBlank(state.deposit.amount) ? 0 : num(state.deposit.amount); }
+  function balanceAmount() {
+    var t = totalAmount();
+    if (!t && !depositAmount()) return null;
+    return t - depositAmount();
+  }
+  function amountText(r) {
+    var a = lineAmount(r);
+    return a == null ? '<span class="dim">－</span>' : esc(fmt(a));
+  }
+  function totalText() {
+    var t = totalAmount();
+    return t ? esc(won(t)) : '<span class="dim">－</span>';
+  }
+  function balanceText() {
+    var b = balanceAmount();
+    return b == null ? '<span class="dim">－</span>' : esc(won(b));
+  }
+
+  /* ---------------------------------------------------------------- 그리기 */
+  function ed(key, html, ph) {
+    return '<span' + CE + ' data-edit="field" data-k="' + key + '"' + phAttr(ph) + '>' + html + '</span>';
+  }
+  function eda(leg, k, html, ph) {
+    return '<span' + CE + ' data-edit="flt" data-leg="' + leg + '" data-k="' + k + '"' + phAttr(ph) + '>' + html + '</span>';
+  }
+
+  function headHTML() {
+    var d = parseDate(state.date);
+    var dateTxt = d ? ymd(d) : esc(state.date || '');
+    var h = '<div class="inv-head"><div class="inv-head__l">';
+    h += '<h1 class="inv-title"><i>▶</i>' + ed('title', esc(state.title), '상품명 — 클릭해 입력') + '</h1>';
+    h += '<p class="inv-notice">' + ed('notice', esc(state.notice), '* 안내문 — 클릭해 입력') + '</p>';
+    h += '</div><table class="inv-meta"><tbody>';
+    h += '<tr><th>DATE</th><td>' + ed('date', dateTxt, 'YYYY-MM-DD') + '</td></tr>';
+    h += '<tr><th>ATTN</th><td>' + ed('attn', esc(state.attn), '거래처 담당자님') + '</td></tr>';
+    h += '<tr><th>FROM</th><td>' + ed('from', esc(state.from), '㈜준투어 신상훈 팀장') + '</td></tr>';
+    return h + '</tbody></table></div>';
+  }
+
+  function flightHTML() {
+    var lg = state.flt;
+    function leg(k, L) {
+      var next = '';
+      if (k === 'out') {
+        next = '<i class="flt-next' + (L.next ? '' : ' is-off') + '" data-flt-next="out" title="도착이 다음 날(+1일) 표시">+1일</i>';
+      }
+      return '<tr>' +
+        '<td class="tbi__k">' + (k === 'in' ? 'IN' : 'OUT') + '</td>' +
+        '<td class="tbi__r">' + eda(k, 'route', esc(L.route), 'ICN-BKK') + '</td>' +
+        '<td class="tbi__n">' + eda(k, 'no', esc(L.no), '편명') + '</td>' +
+        '<td class="tbi__t">' + eda(k, 'dep', esc(L.dep), '00:00') +
+        '<em>→</em>' + eda(k, 'arr', esc(L.arr), '00:00') + next + '</td>' +
+        '</tr>';
+    }
+    return '<table class="tbi"><tbody>' + leg('in', lg.in) + leg('out', lg.out) + '</tbody></table>';
+  }
+
+  function summaryHTML() {
+    var h = '<table class="tb tb--sum"><colgroup><col style="width:104px"><col></colgroup><tbody>';
+    h += '<tr><th>팀 명</th><td class="v">' + ed('team', esc(state.team), '거래처 · 대표님 성함') +
+      ' <span class="dim">/</span> ' + ed('pax', state.pax ? esc(state.pax) : '', '3') + '<span class="dim">명</span></td></tr>';
+    h += '<tr><th>일 정</th><td class="jump" data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">' +
+      '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + esc(periodText()) + '</span>' +
+      '<i class="ed-hint">✎ 기간</i></td></tr>';
+    h += '<tr><th>항공스케줄</th><td>' + flightHTML() + '</td></tr>';
+    h += '<tr><th>포함사항</th><td' + CE + ' data-edit="field" data-k="includes"' + phAttr('포함사항을 한 줄에 하나씩 — 클릭해 입력') + '>' + br(state.includes) + '</td></tr>';
+    h += '<tr><th>불포함<br>현지지불</th><td' + CE + ' data-edit="field" data-k="excludes"' + phAttr('불포함 · 현지지불 항목 — 클릭해 입력') + '>' + br(state.excludes) + '</td></tr>';
+    return h + '</tbody></table>';
+  }
+
+  function moneyHTML() {
+    var h = '<table class="tb tb--money"><colgroup><col style="width:104px"><col style="width:108px"><col style="width:86px"><col style="width:118px"><col></colgroup>';
+    h += '<thead><tr><th>항목</th><th>단가</th><th>수량/단위</th><th>금액</th><th>비고</th></tr></thead><tbody>';
+    (state.lines || []).forEach(function (r, i) {
+      h += '<tr>' +
+        '<td class="m-name"' + CE + ' data-edit="line" data-i="' + i + '" data-k="name"' + phAttr('항목') + '>' + esc(r.name) + '</td>' +
+        '<td class="num"' + CE + ' data-edit="line" data-i="' + i + '" data-k="unit"' + phAttr('0') + '>' + (isBlank(r.unit) ? '' : esc(fmt(r.unit))) + '</td>' +
+        '<td class="ctr"' + CE + ' data-edit="line" data-i="' + i + '" data-k="qty"' + phAttr('3명') + '>' + esc(r.qty) + '</td>' +
+        '<td class="num amount"' + CE + ' data-edit="line" data-i="' + i + '" data-k="amount" title="단가 × 수량 자동 (직접 고쳐도 됩니다)"' + phAttr('자동') + '>' + amountText(r) + '</td>' +
+        '<td class="note"' + CE + ' data-edit="line" data-i="' + i + '" data-k="note"' + phAttr('예: 13만 × 4박') + '>' + esc(r.note) + '</td>' +
+        '</tr>';
+    });
+    h += '<tr class="tot"><th colspan="3">TOTAL</th><td class="tot-amt" colspan="2" id="cellTotal">' + totalText() + '</td></tr>';
+    h += '<tr class="dep"><th>예약금</th>' +
+      '<td class="num"' + CE + ' data-edit="bucket" data-b="deposit" data-k="amount"' + phAttr('0') + '>' +
+      (isBlank(state.deposit.amount) ? '' : esc(fmt(state.deposit.amount))) + '</td>' +
+      '<td class="due" colspan="2"' + CE + ' data-edit="bucket" data-b="deposit" data-k="due"' + phAttr('YYYY-MM-DD까지 입금 부탁드립니다.') + '>' + esc(state.deposit.due) + '</td>' +
+      '<td class="note"' + CE + ' data-edit="bucket" data-b="deposit" data-k="note"' + phAttr('취소·환불 규정') + '>' + esc(state.deposit.note) + '</td></tr>';
+    h += '<tr class="bal"><th>잔금</th>' +
+      '<td class="num amount" id="cellBal" title="TOTAL − 예약금 자동 계산">' + balanceText() + '</td>' +
+      '<td class="due" colspan="2"' + CE + ' data-edit="bucket" data-b="balance" data-k="due"' + phAttr('YYYY-MM-DD까지 입금 부탁드립니다.') + '>' + esc(state.balance.due) + '</td>' +
+      '<td class="note"' + CE + ' data-edit="bucket" data-b="balance" data-k="account"' + phAttr('계좌') + '>' + esc(state.balance.account) + '</td></tr>';
+    return h + '</tbody></table>';
+  }
+
+  /* 확정 일정표 — 체류일(span) 묶음까지 반영 */
+  function dayHTML() {
+    var golf = !!state.golfMode;
+    var s = startDate();
+    var cols = golf
+      ? '<col style="width:88px"><col style="width:58px"><col style="width:120px"><col style="width:52px"><col><col style="width:86px">'
+      : '<col style="width:96px"><col style="width:66px"><col style="width:56px"><col><col style="width:94px">';
+    var head = golf
+      ? '<tr><th>일 자</th><th>지 역</th><th>골프장 · 티업시간</th><th>시 간</th><th>여 행 일 정</th><th>식 사</th></tr>'
+      : '<tr><th>일 자</th><th>지 역</th><th>시 간</th><th>여 행 일 정</th><th>식 사</th></tr>';
+
+    var offset = 0;
+    var body = (state.days || []).map(function (d, i) {
+      var span = Math.max(1, parseInt(d.span, 10) || 1);
+      var start = offset;
+      offset += span;
+
+      var dateCell;
+      if (!s) {
+        dateCell = '<b>' + (start + 1) + '일차</b>';
+      } else if (span > 1) {
+        dateCell = '<b>체류일</b><small>' + esc(mdw(addDays(s, start)) + ' ~ ' + mdw(addDays(s, start + span - 1))) + '</small>';
+      } else {
+        dateCell = '<b>' + esc(mdw(addDays(s, start))) + '</b><small>' + (start + 1) + '일차</small>';
+      }
+
+      var h = '<tr>' +
+        '<td class="d-day jump"' + (span > 1 ? ' rowspan="' + span + '"' : '') + ' data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">' + dateCell + '</td>' +
+        '<td class="d-reg"' + CE + ' data-edit="day" data-i="' + i + '" data-k="region"' + phAttr('지역') + '>' + br(d.region) + '</td>';
+      if (golf) {
+        h += '<td class="d-golf"' + CE + ' data-edit="day" data-i="' + i + '" data-k="golf"' + phAttr('골프장\n티업 00:00') + '>' + br(d.golf) + '</td>';
+      }
+      h += '<td class="d-time"' + CE + ' data-edit="day" data-i="' + i + '" data-k="time"' + phAttr('00:00') + '>' + br(d.time) + '</td>' +
+        '<td class="d-sch"' + CE + ' data-edit="day" data-i="' + i + '" data-k="schedule"' + phAttr('여행일정 — 클릭해 입력') + '>' + br(d.schedule) + '</td>' +
+        '<td class="d-meal"' + CE + ' data-edit="day" data-i="' + i + '" data-k="meals"' + phAttr('조:\n중:\n석:') + '>' + br(d.meals) + '</td>' +
+        '</tr>';
+      return h;
+    }).join('');
+
+    return '<div class="sheet__sechead">확 정 일 정 표</div>' +
+      '<table class="tb tb--day"><colgroup>' + cols + '</colgroup>' +
+      '<thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+  }
+
+  function infoHTML() {
+    var memoBlank = !String(state.memo || '').trim();
+    var h = '<table class="tb tb--info tb--after"><colgroup><col style="width:104px"><col></colgroup><tbody>';
+    /* 비 고 — 기본 공란. 비어 있으면 인쇄·이미지에서는 통째로 빠지고, 화면에서는 눌러서 적을 수 있다 */
+    h += '<tr class="row-memo' + (memoBlank ? ' x-empty' : '') + '"><th>비 고</th>' +
+      '<td class="ph-box"' + CE + ' data-edit="field" data-k="memo"' + phAttr('비고 — 비워 두면 인쇄·이미지에서 빠집니다') + '>' + br(state.memo) + '</td></tr>';
+    h += '<tr><th>방콕 공항 미팅</th><td class="ph-box"' + CE + ' data-edit="field" data-k="meeting"' + phAttr('입국심사 후 방콕 환영객 장소 B출구 나와 4번 게이트 앞 [실버우즈 - 고객님 성함] 찾아주세요') + '>' + br(state.meeting) + '</td></tr>';
+    h += '<tr><th>현지 책임자<br>호텔 주소<br>출발 72시간 전<br>TDAC 필수작성</th>' +
+      '<td class="ph-box"' + CE + ' data-edit="field" data-k="local"' + phAttr('현지 책임자 / 호텔 주소 / 출발 72시간 전 TDAC') + '>' + br(state.local) + '</td></tr>';
+    return h + '</tbody></table>';
+  }
+
+  function footHTML() {
+    return '<div class="inv-foot">' +
+      '<div class="inv-foot__row"><span><b>법인명</b> : ㈜준투어</span><span><b>사업자등록번호</b> : 264-88-00432</span><span><b>업태</b> : 서비스업 · <b>종목</b> : 여행사</span></div>' +
+      '<div class="inv-foot__row"><span><b>주소</b> : 경기도 수원시 영통구 매영로 85, 성일코아 208호(매탄동)</span></div>' +
+      '<div class="inv-foot__row"><span><b>담당자</b> : 신상훈 031-215-1872 / 010-2997-0618 / s695374@nate.com</span></div>' +
+      '</div>';
+  }
+
+  function sheetHTML() {
+    return '<img class="sheet__lh" src="assets/img/letterhead-navy.png" alt="JOON TOUR">' +
+      '<div class="sheet__pad">' + headHTML() + summaryHTML() + moneyHTML() + dayHTML() + infoHTML() + footHTML() + '</div>';
+  }
+
+  function renderSheet() {
+    var scroll = document.querySelector('.inv-scroll');
+    var top = scroll ? scroll.scrollTop : 0;
+    $('sheet').innerHTML = sheetHTML();
+    if (scroll) scroll.scrollTop = top;
+    syncTplUI();
+    syncOptUI();
+  }
+
+  function syncTplUI() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tpl[data-tpl]'), function (b) {
+      var on = b.getAttribute('data-tpl') === tplKey;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var u = $('btnUndo');
+    if (u) u.hidden = !undoState;
+  }
+  function syncOptUI() {
+    var c = $('optGolf');
+    if (c) c.checked = !!state.golfMode;
+  }
+
+  /* ---------------------------------------------------------------- 편집 */
+  function editTarget(el) {
+    var n = 0;
+    while (el && el !== document.body && n++ < 14) {
+      if (el.getAttribute && el.getAttribute('data-edit')) {
+        var type = el.getAttribute('data-edit');
+        if (type === 'field') return { type: type, k: el.getAttribute('data-k'), el: el };
+        if (type === 'line') return { type: type, i: +el.getAttribute('data-i'), k: el.getAttribute('data-k'), el: el };
+        if (type === 'day') return { type: type, i: +el.getAttribute('data-i'), k: el.getAttribute('data-k'), el: el };
+        if (type === 'flt') return { type: type, leg: el.getAttribute('data-leg'), k: el.getAttribute('data-k'), el: el };
+        if (type === 'bucket') return { type: type, b: el.getAttribute('data-b'), k: el.getAttribute('data-k'), el: el };
+      }
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  var ONE_LINE = { title: 1, notice: 1, date: 1, attn: 1, from: 1, team: 1, pax: 1 };
+
+  function readText(t) {
+    var raw = '';
+    try { raw = t.el.innerText; } catch (e) { raw = ''; }
+    if (raw == null) raw = t.el.textContent || '';
+    raw = String(raw).replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n');
+    var oneLine = (t.type === 'field' && ONE_LINE[t.k]) || t.type === 'flt' || t.type === 'line' ||
+      (t.type === 'bucket' && t.k === 'amount');
+    if (oneLine) return raw.replace(/\n+/g, ' ').replace(/^\s+|\s+$/g, '');
+    return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
+  }
+
+  function applyText(t, text) {
+    if (t.type === 'field') {
+      if (t.k === 'pax') {
+        var d = String(text).replace(/\D/g, '');
+        state.pax = d ? Math.min(parseInt(d, 10), 99) : '';
+      } else {
+        state[t.k] = text;
+      }
+      return;
+    }
+    if (t.type === 'flt') {
+      var L = state.flt[t.leg];
+      if (!L) return;
+      if (t.k === 'route') L.route = String(text).toUpperCase().replace(/[^A-Z-]/g, '');
+      else if (t.k === 'no') L.no = String(text).toUpperCase().replace(/\s+/g, '');
+      else if (t.k === 'dep' || t.k === 'arr') L[t.k] = String(text).replace(/[^\d:]/g, '').slice(0, 5);
+      return;
+    }
+    if (t.type === 'line') {
+      var r = state.lines[t.i];
+      if (!r) return;
+      if (t.k === 'unit') {
+        r.unit = isBlank(text) ? null : num(text);
+        if (r.unit !== null) r.manual = false;
+      } else if (t.k === 'qty') {
+        r.qty = text;
+      } else if (t.k === 'amount') {
+        if (isBlank(text)) { r.manual = false; r.amount = null; }
+        else { r.manual = true; r.amount = num(text); }
+      } else if (t.k === 'name' || t.k === 'note') {
+        r[t.k] = text;
+      }
+      return;
+    }
+    if (t.type === 'day') {
+      if (!state.days[t.i]) state.days[t.i] = blankDay();
+      state.days[t.i][t.k] = text;
+      return;
+    }
+    if (t.type === 'bucket') {
+      var B = state[t.b];
+      if (!B) return;
+      if (t.k === 'amount') B.amount = isBlank(text) ? null : num(text);
+      else B[t.k] = text;
+    }
+  }
+
+  /* 자동 계산 칸만 다시 칠한다 (커서가 있는 칸은 건드리지 않음) */
+  function paintCalculated() {
+    var sheet = $('sheet');
+    (state.lines || []).forEach(function (r, i) {
+      var cell = sheet.querySelector('[data-edit="line"][data-i="' + i + '"][data-k="amount"]');
+      if (cell && cell !== document.activeElement) cell.innerHTML = amountText(r);
+    });
+    var t = $('cellTotal'); if (t) t.innerHTML = totalText();
+    var b = $('cellBal'); if (b) b.innerHTML = balanceText();
+  }
+
+  function repaintCell(t) {
+    if (t.type === 'field') {
+      if (t.k === 'pax') { t.el.textContent = state.pax ? String(state.pax) : ''; return; }
+      if (t.k === 'date') {
+        var d = parseDate(state.date);
+        if (d) state.date = iso(d);
+        t.el.innerHTML = d ? esc(ymd(d)) : esc(state.date || '');
+        return;
+      }
+      t.el.innerHTML = br(state[t.k] || '');
+      return;
+    }
+    if (t.type === 'flt') {
+      var L = state.flt[t.leg] || {};
+      t.el.textContent = L[t.k] || '';
+      return;
+    }
+    if (t.type === 'line') {
+      var r = state.lines[t.i];
+      if (!r) return;
+      if (t.k === 'unit') t.el.innerHTML = isBlank(r.unit) ? '' : esc(fmt(r.unit));
+      else if (t.k === 'amount') t.el.innerHTML = amountText(r);
+      else t.el.innerHTML = esc(r[t.k] || '');
+      return;
+    }
+    if (t.type === 'day') {
+      var d2 = state.days[t.i] || blankDay();
+      t.el.innerHTML = br(d2[t.k] || '');
+      return;
+    }
+    if (t.type === 'bucket') {
+      var B = state[t.b] || {};
+      if (t.k === 'amount') t.el.innerHTML = isBlank(B.amount) ? '' : esc(fmt(B.amount));
+      else t.el.innerHTML = esc(B[t.k] || '');
+    }
+  }
+
+  function onInput(e) {
+    var t = editTarget(e.target);
+    if (!t || busy) return;
+    applyText(t, readText(t));
+    paintCalculated();
+    scheduleSave();
+  }
+
+  function onFocusOut(e) {
+    var t = editTarget(e.target);
+    if (!t) return;
+    var el = t.el;
+    setTimeout(function () {
+      if (!document.body.contains(el)) return;
+      repaintCell(t);
+      paintCalculated();
+      /* 비고가 비면 인쇄·이미지에서 빠지도록 표시만 바꾼다 */
+      if (t.type === 'field' && t.k === 'memo') {
+        var tr = el.closest ? el.closest('tr') : null;
+        if (tr) tr.classList.toggle('x-empty', !String(state.memo || '').trim());
+      }
+      save();
+    }, 0);
+  }
+
+  function onPaste(e) {
+    var t = editTarget(e.target);
+    if (!t) return;
+    var cd = e.clipboardData || window.clipboardData;
+    if (!cd) return;
+    var text = cd.getData('text/plain');
+    if (text == null) return;
+    e.preventDefault();
+    text = String(text).replace(/\r\n?/g, '\n');
+    if ((t.type === 'field' && ONE_LINE[t.k]) || t.type === 'flt' || t.type === 'line' || (t.type === 'bucket' && t.k === 'amount')) {
+      text = text.replace(/\n+/g, ' ');
+    }
+    try { document.execCommand('insertText', false, text); } catch (err) { }
+  }
+
+  function onKey(e) {
+    var t = editTarget(e.target);
+    if (!t) return;
+    if (e.key === 'Escape') { e.target.blur(); return; }
+    var oneLine = (t.type === 'field' && ONE_LINE[t.k]) || t.type === 'flt' || t.type === 'line' || (t.type === 'bucket' && t.k === 'amount');
+    if (e.key === 'Enter' && oneLine) { e.preventDefault(); e.target.blur(); }
+  }
+
+  function onSheetClick(e) {
+    var chip = e.target.closest ? e.target.closest('[data-flt-next]') : null;
+    if (chip) {
+      e.preventDefault();
+      state.flt.out.next = !state.flt.out.next;
+      save();
+      renderSheet();
+      toast(state.flt.out.next ? 'OUT 도착을 다음 날(+1일)로 표시합니다.' : '+1일 표시를 껐습니다.', 'ok');
+      return;
+    }
+    var el = e.target, n = 0;
+    while (el && el !== document.body && n++ < 14) {
+      if (el.hasAttribute && el.hasAttribute('data-edit')) return;
+      if (el.hasAttribute && el.hasAttribute('data-pop')) {
+        e.preventDefault();
+        openPeriod(el);
+        return;
+      }
+      el = el.parentNode;
+    }
+  }
+
+  function bindSheet() {
+    var sheet = $('sheet');
+    sheet.addEventListener('input', onInput);
+    sheet.addEventListener('focusout', onFocusOut);
+    sheet.addEventListener('paste', onPaste);
+    sheet.addEventListener('keydown', onKey);
+    sheet.addEventListener('click', onSheetClick);
+  }
+
+  function blurActive() {
+    var a = document.activeElement;
+    if (a && a !== document.body && a.blur) { try { a.blur(); } catch (e) { } }
+  }
+
+  /* ---------------------------------------------------------------- 기간 팝오버 */
+  var popOpenEl = null;
+
+  function positionPop(el, rect) {
+    var w = el.offsetWidth, h = el.offsetHeight;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var left = Math.max(8, Math.min(rect.left, vw - w - 8));
+    var top = rect.bottom + 8;
+    if (top + h > vh - 8) top = rect.top - h - 8;
+    var minTop = (h + 70 < vh) ? 62 : 8;
+    if (top < minTop) top = minTop;
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+  }
+
+  function openPeriod(anchor) {
+    var r = (anchor && anchor.getBoundingClientRect) ? anchor.getBoundingClientRect()
+      : { left: 120, top: 160, bottom: 190, width: 90, height: 30 };
+    fillPeriodForm();
+    var el = $('popPeriod');
+    el.hidden = false;
+    popOpenEl = el;
+    positionPop(el, { left: r.left, top: r.top, bottom: r.bottom });
+    setTimeout(function () { try { $('fStart').focus(); } catch (e) { } }, 0);
+  }
+
+  function closePop() {
+    if (popOpenEl) { popOpenEl.hidden = true; popOpenEl = null; }
+  }
+
+  function fillPeriodForm() {
+    $('fStart').value = state.start || '';
+    $('fNights').value = state.nights || '';
+    $('fRedeem').checked = !!state.redeye;
+    syncPeriodOut();
+  }
+
+  function syncPeriodOut() {
+    var s = parseDate($('fStart').value);
+    var n = parseInt($('fNights').value, 10);
+    n = (n > 0) ? Math.min(n, 40) : 0;
+    var redeem = $('fRedeem').checked;
+    $('oEnd').textContent = s ? ymd(addDays(s, n + (redeem ? 1 : 0))) : '—';
+    $('oPeriod').textContent = n ? (n + '박 ' + (n + (redeem ? 1 : 0) + 1) + '일') : '—';
+  }
+
+  /* 일자 묶음(체류일)을 유지한 채 날짜 칸 수를 다시 맞춘다 */
+  function reflowDays(total) {
+    total = Math.max(1, total | 0);
+    var rows = (state.days || []).filter(Boolean);
+    if (!rows.length) rows = [blankDay()];
+    if (rows.length === 1) { rows[0].span = total; state.days = rows; return; }
+    if (total <= 2) {
+      var keep = rows.length >= 2 ? [rows[0], rows[rows.length - 1]] : [rows[0]];
+      keep.forEach(function (d) { d.span = 1; });
+      state.days = keep.slice(0, total);
+      return;
+    }
+    var first = rows[0], last = rows[rows.length - 1];
+    var mids = rows.slice(1, rows.length - 1);
+    var cap = total - 2;
+    while (mids.length > cap) mids.pop();
+    if (!mids.length) mids.push(blankDay());
+    var spans = mids.map(function (d) { return Math.max(1, parseInt(d.span, 10) || 1); });
+    var sum = spans.reduce(function (a, b) { return a + b; }, 0) || 1;
+    var out = spans.map(function (v) { return Math.max(1, Math.round(v * cap / sum)); });
+    var diff = cap - out.reduce(function (a, b) { return a + b; }, 0);
+    var guard = 0;
+    while (diff !== 0 && guard++ < 300) {
+      var idx = out.indexOf(Math.max.apply(null, out));
+      if (diff > 0) { out[idx] += 1; diff -= 1; }
+      else if (out[idx] > 1) { out[idx] -= 1; diff += 1; }
+      else break;
+    }
+    mids.forEach(function (d, i) { d.span = out[i]; });
+    first.span = 1; last.span = 1;
+    state.days = [first].concat(mids, [last]);
+  }
+
+  function applyPeriod() {
+    var s = parseDate($('fStart').value);
+    var n = parseInt($('fNights').value, 10);
+    if (!s) { toast('출발일을 YYYY-MM-DD 로 적어 주세요.', 'warn'); return; }
+    if (!(n > 0)) { toast('박수를 1 이상으로 적어 주세요.', 'warn'); return; }
+    state.start = iso(s);
+    state.nights = Math.min(n, 40);
+    state.redeye = $('fRedeem').checked;
+    reflowDays(dayCount());
+    save();
+    closePop();
+    renderSheet();
+    toast('기간을 적용했습니다 — ' + periodText(), 'ok');
+  }
+
+  function fillDueFromStart() {
+    var s = parseDate($('fStart').value) || startDate();
+    if (!s) { toast('출발일을 먼저 적어 주세요.', 'warn'); return; }
+    state.deposit.due = iso(addDays(s, -15)) + '까지 입금 부탁드립니다.';
+    state.balance.due = iso(addDays(s, -7)) + '까지 입금 부탁드립니다.';
+    save();
+    renderSheet();
+    fillPeriodForm();
+    toast('입금기한을 채웠습니다 — 예약금 D-15 · 잔금 D-7', 'ok');
+  }
+
+  function bindPop() {
+    $('popPeriod').addEventListener('click', function (e) {
+      var c = e.target.closest ? e.target.closest('[data-pop-close]') : null;
+      if (c) { closePop(); return; }
+      e.stopPropagation();
+    });
+    $('fStart').addEventListener('input', syncPeriodOut);
+    $('fNights').addEventListener('input', syncPeriodOut);
+    $('fRedeem').addEventListener('change', syncPeriodOut);
+    $('btnPeriodApply').addEventListener('click', applyPeriod);
+    $('btnDueAuto').addEventListener('click', fillDueFromStart);
+    $('btnPeriod').addEventListener('click', function (e) {
+      e.stopPropagation();
+      var r = this.getBoundingClientRect();
+      openPeriod({ getBoundingClientRect: function () { return r; } });
+    });
+    document.addEventListener('click', function (e) {
+      if (!popOpenEl) return;
+      if (popOpenEl.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('[data-pop="period"]')) return;
+      if (e.target.id === 'btnPeriod') return;
+      closePop();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePop(); });
+    $('fStartCal').addEventListener('click', function () {
+      var pick = $('fStartPick');
+      if (pick.showPicker) { try { pick.showPicker(); return; } catch (e) { } }
+      pick.classList.add('is-live');
+      pick.click();
+    });
+    $('fStartPick').addEventListener('change', function () {
+      if (this.value) { $('fStart').value = this.value; syncPeriodOut(); }
+      this.classList.remove('is-live');
+    });
+  }
+
+  /* ---------------------------------------------------------------- 템플릿 · 옵션 */
+  function tplName(k) {
+    if (k === 'thanarat_inv') return '후아힌 타나랏CC';
+    if (k === 'bangkok_inv') return '방콕 골프';
+    return '다이너스티 골프리조트';
+  }
+
+  function loadTpl(k) {
+    var T = TPLS[k];
+    if (!T) return;
+    var fresh = clone(T);
+    if (fresh.date === TODAY) fresh.date = iso(new Date());
+    undoState = state ? clone(state) : null;
+    tplKey = k;
+    state = normalizeTpl(fresh);
+    save();
+    renderSheet();
+    toast('「' + tplName(k) + '」 인보이스를 불러왔습니다.', 'ok');
+  }
+
+  function undoLoad() {
+    if (!undoState) return;
+    state = undoState;
+    undoState = null;
+    tplKey = state.tpl || 'dynasty_inv';
+    save();
+    renderSheet();
+    toast('방금 전 인보이스로 되돌렸습니다.', 'ok');
+  }
+
+  function bindTpl() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tpl[data-tpl]'), function (b) {
+      b.addEventListener('click', function () { loadTpl(b.getAttribute('data-tpl')); });
+    });
+    $('optGolf').addEventListener('change', function () {
+      state.golfMode = this.checked;
+      save();
+      renderSheet();
+    });
+    $('btnUndo').addEventListener('click', undoLoad);
+    $('btnAddLine').addEventListener('click', function () {
+      state.lines.push({ name: '', unit: null, qty: '', amount: null, note: '', manual: false });
+      save();
+      renderSheet();
+      toast('항목 한 줄을 추가했습니다. 항목·단가·수량을 적어 주세요.', 'ok');
+    });
+    $('btnDelLine').addEventListener('click', function () {
+      if (state.lines.length <= 1) { toast('항목은 최소 한 줄은 남아 있어야 합니다.', 'warn'); return; }
+      state.lines.pop();
+      save();
+      renderSheet();
+      toast('마지막 항목을 지웠습니다.', 'ok');
+    });
+  }
+
+  /* ---------------------------------------------------------------- 저장 */
+  function normalizeTpl(o) {
+    var base = clone(TPL_DYNASTY);
+    if (!o || typeof o !== 'object') return base;
+    var out = {};
+    Object.keys(base).forEach(function (k) { out[k] = (o[k] === undefined ? base[k] : o[k]); });
+    out.tpl = o.tpl || 'dynasty_inv';
+    out.flt = out.flt || clone(base.flt);
+    out.flt.in = out.flt.in || clone(base.flt.in);
+    out.flt.out = out.flt.out || clone(base.flt.out);
+    out.deposit = out.deposit || clone(base.deposit);
+    out.balance = out.balance || clone(base.balance);
+    out.lines = (Array.isArray(out.lines) && out.lines.length) ? out.lines : clone(base.lines);
+    out.lines.forEach(function (r) {
+      if (r.manual === undefined) r.manual = false;
+      if (r.amount === undefined) r.amount = null;
+    });
+    out.days = (Array.isArray(out.days) && out.days.length) ? out.days : clone(base.days);
+    out.days.forEach(function (d) {
+      ['region', 'golf', 'time', 'schedule', 'meals'].forEach(function (k) {
+        if (d[k] === undefined || d[k] === null) d[k] = '';
+      });
+      if (!(parseInt(d.span, 10) > 0)) d.span = 1;
+    });
+    out.nights = parseInt(out.nights, 10) || base.nights;
+    out.golfMode = !!out.golfMode;
+    return out;
+  }
+
+  function scheduleSave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 320);
+  }
+
+  function save() {
+    try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) { }
+    var el = $('autosave');
+    if (el) {
+      el.textContent = '작업 내용은 이 브라우저에 자동 저장됩니다. (' +
+        new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 저장)';
+    }
+  }
+
+  function load() {
+    var raw = null;
+    try { raw = localStorage.getItem(LS); } catch (e) { raw = null; }
+    if (!raw) return null;
+    try { return normalizeTpl(JSON.parse(raw)); } catch (e) { return null; }
+  }
+
+  /* ---------------------------------------------------------------- 캡처 */
+  function ensureLib() {
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    if (ensureLib.p) return ensureLib.p;
+    ensureLib.p = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = 'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js';
+      s.onload = function () { window.html2canvas ? res(window.html2canvas) : rej(new Error('lib')); };
+      s.onerror = function () { rej(new Error('lib')); };
+      document.head.appendChild(s);
+    });
+    return ensureLib.p;
+  }
+
+  function waitImages() {
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('#sheet img'));
+    return Promise.all(imgs.map(function (im) {
+      if (im.complete && im.naturalWidth) return Promise.resolve();
+      return new Promise(function (r) { im.onload = r; im.onerror = r; });
+    }));
+  }
+  function nextFrame() {
+    return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+  }
+
+  function makeCanvas() {
+    return ensureLib().then(function () {
+      blurActive();
+      closePop();
+      var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(function () { }) : Promise.resolve();
+      return Promise.all([fontsReady, waitImages(), nextFrame()]);
+    }).then(function () {
+      var el = $('sheet');
+      document.documentElement.classList.add('capturing');
+      return nextFrame().then(function () {
+        return window.html2canvas(el, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false,
+          width: el.offsetWidth,
+          height: el.offsetHeight,
+          windowWidth: Math.max(document.documentElement.clientWidth, 900)
+        });
+      }).then(function (canvas) {
+        document.documentElement.classList.remove('capturing');
+        return canvas;
+      }, function (err) {
+        document.documentElement.classList.remove('capturing');
+        throw err;
+      });
+    });
+  }
+
+  function fileBase() {
+    var d = (state.date || state.start || '').replace(/[^\d]/g, '');
+    var who = String(state.team || '').replace(/[\\/:*?"<>|\s]/g, '');
+    return '준투어 인보이스 ' + d + (who ? ' ' + who : '');
+  }
+
+  function downloadCanvas(canvas, type) {
+    var url = (type === 'image/jpeg') ? canvas.toDataURL('image/jpeg', 0.95) : canvas.toDataURL('image/png');
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileBase() + (type === 'image/jpeg' ? '.jpg' : '.png');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function downloadBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function withBusy(fn) {
+    return function () {
+      if (busy) return;
+      busy = true;
+      var buttons = document.querySelectorAll('.act .btn');
+      Array.prototype.forEach.call(buttons, function (b) { b.disabled = true; });
+      var done = function () {
+        busy = false;
+        Array.prototype.forEach.call(buttons, function (b) { b.disabled = false; });
+      };
+      Promise.resolve().then(fn).then(done, function () {
+        done();
+        toast('이미지를 만드는 데 실패했습니다. 잠시 뒤 다시 눌러 주세요.', 'warn');
+      });
+    };
+  }
+
+  function copyImage() {
+    return makeCanvas().then(function (canvas) {
+      return new Promise(function (res, rej) {
+        canvas.toBlob(function (blob) {
+          if (!blob) return rej(new Error('blob'));
+          if (!navigator.clipboard || !window.ClipboardItem) {
+            downloadBlob(blob, fileBase() + '.png');
+            return res('fallback');
+          }
+          var item;
+          try { item = new ClipboardItem({ 'image/png': blob }); } catch (e) { item = null; }
+          if (!item) {
+            downloadBlob(blob, fileBase() + '.png');
+            return res('fallback');
+          }
+          navigator.clipboard.write([item]).then(function () { res('ok'); }, function () {
+            downloadBlob(blob, fileBase() + '.png');
+            res('fallback');
+          });
+        }, 'image/png');
+      });
+    }).then(function (result) {
+      if (result === 'ok') toast('인보이스 이미지가 복사됐습니다. 카카오톡 대화창에서 Ctrl+V 하세요.', 'ok');
+      else toast('이 브라우저는 이미지 복사를 막습니다. PNG로 내려받았으니 카톡에 사진첨부(또는 끌어다 놓기) 해 주세요.', 'warn');
+    });
+  }
+
+  function saveJpg() {
+    return makeCanvas().then(function (c) { downloadCanvas(c, 'image/jpeg'); toast('JPG로 저장했습니다.', 'ok'); });
+  }
+  function savePng() {
+    return makeCanvas().then(function (c) { downloadCanvas(c, 'image/png'); toast('PNG로 저장했습니다.', 'ok'); });
+  }
+
+  /* ---------------------------------------------------------------- 텍스트 복사 */
+  function buildText() {
+    var L = [];
+    var d = parseDate(state.date);
+    if ((state.title || '').trim()) L.push('▶ ' + state.title.trim());
+    if ((state.notice || '').trim()) L.push(state.notice.trim());
+    L.push('');
+    if (d) L.push('DATE : ' + ymd(d));
+    if ((state.attn || '').trim()) L.push('ATTN : ' + state.attn.trim());
+    if ((state.from || '').trim()) L.push('FROM : ' + state.from.trim());
+    L.push('');
+    if ((state.team || '').trim()) L.push('팀 명 : ' + state.team.trim() + (state.pax ? ' / ' + state.pax + '명' : ''));
+    L.push('일 정 : ' + rangeText() + ' / ' + periodText());
+    var i = state.flt.in, o = state.flt.out;
+    var a = ['IN', i.route, i.no, (i.dep || '') + (i.arr ? ' → ' + i.arr : '')].filter(Boolean).join(' ');
+    var b = ['OUT', o.route, o.no, (o.dep || '') + (o.arr ? ' → ' + o.arr : '')].filter(Boolean).join(' ') + (o.next ? ' (+1일)' : '');
+    L.push('항공 : ' + a + ' / ' + b);
+    if ((state.includes || '').trim()) { L.push(''); L.push('[포함사항]'); L.push(state.includes.trim()); }
+    if ((state.excludes || '').trim()) { L.push(''); L.push('[불포함 · 현지지불]'); L.push(state.excludes.trim()); }
+
+    L.push('');
+    L.push('[입금가 정산]');
+    state.lines.forEach(function (r) {
+      var amt = lineAmount(r);
+      var row = (r.name || '항목') + '  ' + (isBlank(r.unit) ? '-' : fmt(r.unit)) + ' × ' + (r.qty || '-') + ' = ' + (amt == null ? '-' : fmt(amt));
+      if ((r.note || '').trim()) row += '   (' + r.note.trim() + ')';
+      L.push(row);
+    });
+    L.push('TOTAL : ' + (totalAmount() ? won(totalAmount()) : '-'));
+    var dep = state.deposit, bal = state.balance;
+    L.push('예약금 : ' + (isBlank(dep.amount) ? '-' : fmt(dep.amount)) + (dep.due ? ' / ' + dep.due : '') + (dep.note ? ' / ' + dep.note : ''));
+    L.push('잔금 : ' + (balanceAmount() == null ? '-' : fmt(balanceAmount())) + (bal.due ? ' / ' + bal.due : '') + (bal.account ? ' / ' + bal.account : ''));
+
+    L.push('');
+    L.push('[확정 일정표]');
+    var s = startDate();
+    var offset = 0;
+    state.days.forEach(function (dd) {
+      var span = Math.max(1, parseInt(dd.span, 10) || 1);
+      var head;
+      if (!s) head = (offset + 1) + '일차';
+      else if (span > 1) head = '체류일 ' + mdw(addDays(s, offset)) + ' ~ ' + mdw(addDays(s, offset + span - 1));
+      else head = mdw(addDays(s, offset));
+      offset += span;
+      if ((dd.region || '').trim()) head += ' · ' + dd.region.split('\n').join(' / ');
+      if (state.golfMode && (dd.golf || '').trim()) head += ' · ' + dd.golf.split('\n').join(' / ');
+      if ((dd.time || '').trim()) head += ' · ' + dd.time.split('\n').filter(Boolean).join(' / ');
+      L.push(head);
+      String(dd.schedule || '').split('\n').forEach(function (ln) { if (ln.trim()) L.push('  ' + ln.trim()); });
+      if ((dd.meals || '').trim()) L.push('  식사 · ' + dd.meals.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).join(' / '));
+    });
+
+    if ((state.memo || '').trim()) { L.push(''); L.push('[비 고]'); L.push(state.memo.trim()); }
+    if ((state.meeting || '').trim()) { L.push(''); L.push('[방콕 공항 미팅]'); L.push(state.meeting.trim()); }
+    if ((state.local || '').trim()) { L.push(''); L.push('[현지 책임자 / 호텔 주소 / 출발 72시간 전 TDAC 필수작성]'); L.push(state.local.trim()); }
+
+    L.push('');
+    L.push('법인명 : ㈜준투어 | 사업자등록번호 : 264-88-00432');
+    L.push('주소 : 경기도 수원시 영통구 매영로 85, 성일코아 208호(매탄동) | 업태 : 서비스업 · 종목 : 여행사');
+    L.push('담당자 : 신상훈 031-215-1872 / 010-2997-0618 / s695374@nate.com');
+    return L.join('\n').replace(/\n{3,}/g, '\n\n');
+  }
+
+  function copyText() {
+    var text = buildText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('인보이스 텍스트를 복사했습니다. 카톡·메일·문자에 붙여넣기 하세요.', 'ok');
+      }, fallback);
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      toast(ok ? '인보이스 텍스트를 복사했습니다.' : '복사가 막혔습니다. 브라우저 주소창이 https인지 확인해 주세요.', ok ? 'ok' : 'warn');
+    }
+  }
+
+  /* ---------------------------------------------------------------- 토스트 */
+  var toastTimer = null;
+  function toast(msg, kind) {
+    var el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'toast on' + (kind ? ' toast--' + kind : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = 'toast' + (kind ? ' toast--' + kind : ''); }, 5200);
+  }
+
+  /* ---------------------------------------------------------------- 시작 */
+  function bindActions() {
+    $('btnCopyImage').addEventListener('click', withBusy(copyImage));
+    $('btnJpg').addEventListener('click', withBusy(saveJpg));
+    $('btnPng').addEventListener('click', withBusy(savePng));
+    $('btnCopyText').addEventListener('click', copyText);
+    $('btnPrint').addEventListener('click', function () {
+      blurActive();
+      closePop();
+      setTimeout(function () { window.print(); }, 60);
+    });
+  }
+
+  function init() {
+    var saved = load();
+    state = saved || normalizeTpl(clone(TPL_DYNASTY));
+    tplKey = state.tpl || 'dynasty_inv';
+    if (!TPLS[tplKey]) tplKey = 'dynasty_inv';
+    bindActions();
+    bindTpl();
+    bindSheet();
+    bindPop();
+    renderSheet();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  /* 검증용 — 콘솔에서 joontourInvoice.state / .calc() / .loadTpl('bangkok_inv') */
+  window.joontourInvoice = {
+    get state() { return state; },
+    calc: function () {
+      return {
+        lines: state.lines.map(lineAmount),
+        total: totalAmount(),
+        deposit: depositAmount(),
+        balance: balanceAmount(),
+        days: daySum()
+      };
+    },
+    loadTpl: loadTpl
+  };
+})();
