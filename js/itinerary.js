@@ -10,6 +10,8 @@
 
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   var LS_KEY = 'joontour.itinerary.v1';
+  /* 자동 임시 저장 — 저장 버튼을 누르기 전 작업 내용을 브라우저에 통째로 남기는 열쇠 */
+  var AS_KEY = 'joontour_itinerary_autosave_v1';
   var CUSTOM = '기타(직접입력)';
   var AIRLINES = [
     '제주항공', '진에어', '티웨이항공', '에어서울', '에어부산', '이스타항공',
@@ -1611,7 +1613,7 @@
     $('oPeriod').textContent = periodText();
     syncReturnModeUI();
     syncToolbar();
-    $('autosave').textContent = '작업 내용은 이 브라우저에 자동 저장됩니다.';
+    asPaint();
     refreshAutoTitle();
   }
 
@@ -2620,6 +2622,21 @@
     }
   }
 
+  /* 빈 일정표로 새로 시작 — 템플릿 「＋ 빈 일정표」와 복구 안내의 「새로 시작」이 함께 쓴다 */
+  function startBlank() {
+    state = blankState();
+    openSet = { 0: true };
+    savedCurId = null;
+    savedCurTitle = '';
+    savedTitleDirty = false;
+    if ($('savedTitle')) $('savedTitle').value = '';
+    renderAll();
+    save();
+    savedSyncUI();
+    savedRenderList();
+    asHideNotice();
+  }
+
   function bindPresets() {
     Array.prototype.forEach.call(document.querySelectorAll('#presetTabs .ptab'), function (t) {
       t.addEventListener('click', function () { presetFilter(t.getAttribute('data-country')); });
@@ -2628,7 +2645,8 @@
       b.addEventListener('click', function () {
         var k = b.getAttribute('data-preset');
         closePop();
-        state = (k === 'blank') ? blankState() : clone(PRESETS[k]);
+        if (k === 'blank') { startBlank(); toast('빈 일정표로 새로 시작합니다.', 'ok'); return; }
+        state = clone(PRESETS[k]);
         openSet = { 0: true };
         if (state.days.length) openSet[0] = true;
         /* 템플릿을 불러오면 새 일정표로 시작 (저장본과의 연결 끊기) */
@@ -2639,22 +2657,101 @@
         save();
         savedSyncUI();
         savedRenderList();
+        asHideNotice();
         toast('「' + (PRESET_NAMES[k] || k) + '」 템플릿을 불러왔습니다.', 'ok');
       });
     });
   }
 
   /* ----------------------------------------------------------------
-     저장 / 복원
+     저장 / 복원 · 자동 임시 저장 (localStorage)
+     · DB(public.itineraries)는 건드리지 않고, 브라우저 단위로만 작업 유실을 막는다.
+     · state + updatedAt + 어느 저장본을 고치던 중이었는지(savedId·제목)를 함께 담아
+       복구한 뒤 「수정 저장」을 눌러도 새 문서가 아니라 원래 문서를 덮어쓰게 한다.
      ---------------------------------------------------------------- */
+  var AS_DEBOUNCE = 400;
+  var asShownAt = '';
+  var asReady = false;
+
+  function asClock(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+  function asPayload() {
+    var box = $('savedTitle');
+    return {
+      v: 1,
+      updatedAt: new Date().toISOString(),
+      savedId: savedCurId || null,
+      savedTitle: savedCurTitle || '',
+      savedTitleDirty: !!savedTitleDirty,
+      titleBox: box ? box.value : '',
+      state: state
+    };
+  }
+
+  function asWrite() {
+    if (!state) return null;
+    var o = asPayload();
+    try { localStorage.setItem(AS_KEY, JSON.stringify(o)); } catch (e) { /* 저장 불가 */ }
+    asShownAt = o.updatedAt;
+    asPaint();
+    return o;
+  }
+
+  /* 왼쪽 아래 작은 상태 줄 — 마지막으로 이 브라우저에 담은 시각 */
+  function asPaint() {
+    var el = $('autosave');
+    if (!el) return;
+    var at = asShownAt ? new Date(asShownAt) : null;
+    el.textContent = '작업 내용은 이 브라우저에 자동 임시 저장됩니다' +
+      (at && !isNaN(at.getTime()) ? ' · 마지막 ' + asClock(at) : '');
+  }
+
+  function asNoticeText(at, title) {
+    var d = at ? new Date(at) : null;
+    var hm = '', lead = '방금 전';
+    if (d && !isNaN(d.getTime())) {
+      hm = asClock(d);
+      var now = new Date();
+      if (d.toDateString() === now.toDateString()) {
+        lead = (now - d) < 10 * 60000 ? '방금 전' : '오늘 ' + hm + '에';
+      } else {
+        lead = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm + '에';
+      }
+    }
+    var t = lead + (lead === '방금 전' && hm ? ' (' + hm + ')' : '') + ' 임시 저장본을 복구했습니다';
+    if (title) t += ' · ' + title;
+    return t;
+  }
+
+  function asShowNotice(at, title) {
+    var bar = $('asBar');
+    if (!bar) return;
+    var el = $('asBarText');
+    if (el) el.textContent = asNoticeText(at, title);
+    bar.hidden = false;
+  }
+
+  function asHideNotice() {
+    var bar = $('asBar');
+    if (bar) bar.hidden = true;
+  }
+
   function scheduleSave() {
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(save, 600);
+    saveTimer = setTimeout(save, AS_DEBOUNCE);
   }
   function save() {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    if (!state) return;
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* 저장 불가 */ }
-    $('autosave').textContent = '저장됨 · ' + new Date().toTimeString().slice(0, 5);
+    asWrite();
   }
+  /* 창을 닫거나 다른 관리자 메뉴로 넘어가는 순간 — 남은 타이핑까지 지금 담는다 */
+  function asFlush() {
+    if (!asReady) return;
+    try { save(); } catch (e) { /* 저장 불가 */ }
+  }
+
   function load() {
     try {
       var raw = localStorage.getItem(LS_KEY);
@@ -2667,6 +2764,27 @@
         try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) { /* 저장 불가 */ }
       }
       return st;
+    } catch (e) { return null; }
+  }
+
+  /* 임시 저장본 읽기 — state 에 더해 저장본 연결(savedId·제목)과 시각까지 */
+  function loadAutosave() {
+    try {
+      var raw = localStorage.getItem(AS_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.state) return null;
+      var st = normalizeState(o.state);
+      if (!st) return null;
+      upgradeBooking(st);
+      return {
+        state: st,
+        updatedAt: o.updatedAt || '',
+        savedId: o.savedId || null,
+        savedTitle: typeof o.savedTitle === 'string' ? o.savedTitle : '',
+        savedTitleDirty: !!o.savedTitleDirty,
+        titleBox: typeof o.titleBox === 'string' ? o.titleBox : ''
+      };
     } catch (e) { return null; }
   }
 
@@ -3229,6 +3347,7 @@
     $('savedTitle').value = '';
     savedTitleDirty = false;
     savedSyncUI();
+    asWrite();
   }
 
   async function savedSave(mode) {
@@ -3260,6 +3379,13 @@
     var res;
     if (mode === 'update' && savedCurId) {
       res = await sb.from('itineraries').update(payload).eq('id', savedCurId).select('id,title').single();
+      /* 복구한 임시 저장본이 가리키던 문서가 그 사이 지워졌으면 새 문서로 저장한다 */
+      if (res.error) {
+        var em = String((res.error.code || '') + ' ' + (res.error.message || ''));
+        if (/PGRST116|0 rows|no rows|JSON object requested/i.test(em)) {
+          res = await sb.from('itineraries').insert(payload).select('id,title').single();
+        }
+      }
     } else if (dup) {
       res = await sb.from('itineraries').update(payload).eq('id', dup.id).select('id,title').single();
     } else {
@@ -3282,6 +3408,9 @@
     savedSyncUI();
     savedSnapNow();
     await savedReload();
+    /* DB에 들어갔으니 임시 저장본도 같은 문서·같은 시각으로 갱신 — 유실 안내를 남기지 않는다 */
+    asWrite();
+    asHideNotice();
     toast('저장했습니다 — 「' + savedCurTitle + '」', 'ok');
   }
 
@@ -3308,6 +3437,7 @@
     savedSnapNow();
     savedSyncUI();
     savedRenderList();
+    asHideNotice();
     toast('「' + savedCurTitle + '」 을 불러왔습니다.', 'ok');
   }
 
@@ -3323,6 +3453,7 @@
       savedCurId = null;
       savedCurTitle = '';
       savedSyncUI();
+      asWrite();
     }
     await savedReload();
     toast('삭제했습니다.', 'ok');
@@ -3350,6 +3481,8 @@
       refreshAutoTitle(true);
       savedSyncUI();
       savedRenderList();
+      asWrite();
+      asHideNotice();
     });
     $('savedSearch').addEventListener('input', savedRenderList);
     $('savedList').addEventListener('click', function (e) {
@@ -3777,13 +3910,38 @@
   /* ----------------------------------------------------------------
      시작
      ---------------------------------------------------------------- */
+  function bindAutosaveBar() {
+    var close = $('asBarClose');
+    if (close) close.addEventListener('click', asHideNotice);
+    var start = $('asBarStart');
+    if (start) start.addEventListener('click', function () {
+      if (!confirm('지금 화면을 버리고 빈 일정표로 새로 시작할까요?\n복구한 내용은 사라집니다.')) return;
+      startBlank();
+      toast('빈 일정표로 새로 시작했습니다.', 'ok');
+    });
+    /* 탭을 닫거나 다른 관리자 메뉴로 넘어가는 순간 남은 타이핑까지 담는다 */
+    window.addEventListener('beforeunload', asFlush);
+    window.addEventListener('pagehide', asFlush);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') asFlush();
+    });
+  }
+
   function init() {
     fillAirlineSelect($('fInAirline'));
     fillAirlineSelect($('fOutAirline'));
 
-    var saved = load();
-    state = saved || clone(PRESETS.dynasty);
+    /* 임시 저장본이 있으면 먼저 그것을 되살린다 (저장본 연결까지 함께) */
+    var back = loadAutosave();
+    state = (back && back.state) || load() || clone(PRESETS.dynasty);
     openSet = { 0: true };
+    if (back) {
+      savedCurId = back.savedId || null;
+      savedCurTitle = back.savedTitle || '';
+      savedTitleDirty = !!back.savedTitleDirty;
+      if (back.titleBox) $('savedTitle').value = back.titleBox;
+      else if (savedCurTitle) $('savedTitle').value = savedCurTitle;
+    }
 
     bindText();
     bindTimeInputs();
@@ -3793,6 +3951,7 @@
     bindSheetEditing();
     bindToolbar();
     bindPops();
+    bindAutosaveBar();
 
     $('btnCopyImage').addEventListener('click', withBusy(copyImage));
     $('btnJpg').addEventListener('click', withBusy(saveJpg));
@@ -3809,6 +3968,13 @@
     initFxCalc();
     initTCalc();
     initFx();
+
+    asReady = true;
+    if (back) {
+      asShownAt = back.updatedAt || asShownAt;
+      asPaint();
+      asShowNotice(back.updatedAt, back.savedTitle);
+    }
   }
 
   if (document.readyState === 'loading') {

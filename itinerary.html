@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261215m">
+<link rel="stylesheet" href="css/itinerary.css?v=20261216a">
 </head>
 <body class="it-body">
 
@@ -31,6 +31,14 @@
     </nav>
   </div>
 </header>
+
+<!-- 임시 저장본을 되살렸을 때만 조용히 한 줄로 알린다 (평소에는 숨김) -->
+<div class="asbar" id="asBar" role="status" aria-live="polite" hidden>
+  <span class="asbar__ic" aria-hidden="true">💾</span>
+  <span class="asbar__t" id="asBarText"></span>
+  <button class="asbar__b" type="button" id="asBarStart" title="지금 화면을 비우고 빈 일정표로 새로 시작합니다">새로 시작</button>
+  <button class="asbar__x" type="button" id="asBarClose" title="안내만 닫습니다 (작업 내용은 그대로)" aria-label="안내 닫기">✕</button>
+</div>
 
 <main class="it-wrap">
   <div class="it-grid">
@@ -432,6 +440,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261215j"></script>
+<script src="js/itinerary.js?v=20261216a"></script>
 </body>
 </html>
