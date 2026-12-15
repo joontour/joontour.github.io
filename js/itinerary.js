@@ -2746,6 +2746,7 @@
      ---------------------------------------------------------------- */
   var FX_CACHE_KEY = 'joontour.fx.v1';
   var fxBusy = false;
+  var fxPrimaryRetry = 0;
 
   function fxNum(v) { var n = Number(v); return (isFinite(n) && n > 0) ? n : 0; }
 
@@ -2809,6 +2810,11 @@
           src: srcName || '', savedAt: Date.now()
         }));
       } catch (e) { /* 저장 불가 — 화면 표시에는 지장 없음 */ }
+      /* 2·3차로 받아 왔다면 1차(가장 최신)를 한 번만 조용히 다시 시도한다 */
+      if (srcName && srcName !== 'open.er-api.com' && fxPrimaryRetry < 1) {
+        fxPrimaryRetry++;
+        setTimeout(function () { fxLoad(false); }, 3000);
+      }
     }
     $('fxStamp').title = '출처 ' + (srcName || '—');
   }
