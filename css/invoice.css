@@ -362,6 +362,23 @@ html.capturing .pop{display:none!important}
   .inv-grid{display:block}
   .inv-scroll{border:0;background:#fff;padding:0;max-height:none;overflow:visible;border-radius:0}
   .sheet{width:100%;box-shadow:none;zoom:1!important;padding-bottom:0}
+  /* A4 한 장에 담기게 인쇄용으로만 살짝 좁힌다 */
+  .sheet__pad{padding:10px 16px 0}
+  .sheet{font-size:11.3px;line-height:1.4}
+  .inv-title{font-size:15px}
+  .inv-notice{font-size:10.6px}
+  .inv-meta td{font-size:10.8px}
+  .tb th,.tb td{padding:3px 7px}
+  .tb th{font-size:10.8px}
+  .tb td{font-size:11.2px;line-height:1.4}
+  .tb--day td,.tb--day .d-sch{font-size:11.1px;padding:3px 6px}
+  .tb--day .d-golf{font-size:10.6px}
+  .tb--day .d-meal{font-size:10.4px}
+  .tb--money .tot .tot-amt{font-size:14px;padding:5px 10px}
+  .tb--money .note{font-size:10.4px}
+  .sheet__sechead{margin:8px 0 4px;font-size:11px}
+  .tbi td{font-size:11px}
+  .inv-foot{font-size:9.6px;line-height:1.5;margin-top:8px;padding-top:5px}
   .x-empty{display:none!important}
   .flt-next.is-off{display:none!important}
 }
