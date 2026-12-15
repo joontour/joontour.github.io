@@ -307,6 +307,24 @@
     return (s && e) ? ymd(s) + ' ~ ' + ymd(e) : '';
   }
 
+  /* ---------------- 입금기한 자동 (대표님 지시 2026-12-15) ----------------
+     · 예약금 : 오늘 + 3일까지
+     · 잔금   : 출발일 D-9 까지  (예: 출발 2026-12-13 → 잔금 2026-12-04)
+     템플릿을 새로 열거나 출발일을 바꿀 때 기본값으로 다시 채운다.
+     저장한 인보이스를 불러올 때는 저장 당시 글 그대로 둔다. */
+  var DEPOSIT_DAYS = 3;
+  var BALANCE_DAYS = 9;
+
+  function dueText(d) { return d ? iso(d) + '까지 입금 부탁드립니다.' : ''; }
+
+  function autoDues(startish) {
+    var s = parseDate(startish) || startDate();
+    state.deposit = state.deposit || {};
+    state.balance = state.balance || {};
+    state.deposit.due = dueText(addDays(new Date(), DEPOSIT_DAYS));
+    state.balance.due = s ? dueText(addDays(s, -BALANCE_DAYS)) : '';
+  }
+
   function lineAmount(r) {
     if (r.manual && r.amount != null && r.amount !== '') return num(r.amount);
     if (isBlank(r.unit) && !qtyNum(r.qty)) return null;
@@ -812,21 +830,21 @@
     state.nights = Math.min(n, 40);
     state.redeye = $('fRedeem').checked;
     reflowDays(dayCount());
+    autoDues(state.start);
     save();
     closePop();
     renderSheet();
-    toast('기간을 적용했습니다 — ' + periodText(), 'ok');
+    toast('기간을 적용했습니다 — ' + periodText() + ' · 잔금 ' + iso(addDays(s, -BALANCE_DAYS)).replace(/-/g, '.') + ' (D-' + BALANCE_DAYS + ')', 'ok');
   }
 
   function fillDueFromStart() {
     var s = parseDate($('fStart').value) || startDate();
     if (!s) { toast('출발일을 먼저 적어 주세요.', 'warn'); return; }
-    state.deposit.due = iso(addDays(s, -15)) + '까지 입금 부탁드립니다.';
-    state.balance.due = iso(addDays(s, -7)) + '까지 입금 부탁드립니다.';
+    autoDues(s);
     save();
     renderSheet();
     fillPeriodForm();
-    toast('입금기한을 채웠습니다 — 예약금 D-15 · 잔금 D-7', 'ok');
+    toast('입금기한을 채웠습니다 — 예약금 오늘+' + DEPOSIT_DAYS + '일 · 잔금 출발 D-' + BALANCE_DAYS, 'ok');
   }
 
   function bindPop() {
@@ -880,6 +898,7 @@
     undoState = state ? clone(state) : null;
     tplKey = k;
     state = normalizeTpl(fresh);
+    autoDues(state.start);
     save();
     renderSheet();
     toast('「' + tplName(k) + '」 인보이스를 불러왔습니다.', 'ok');
@@ -1689,6 +1708,8 @@
     state = saved || normalizeTpl(clone(TPL_DYNASTY));
     tplKey = state.tpl || 'dynasty_inv';
     if (!TPLS[tplKey]) tplKey = 'dynasty_inv';
+    /* 처음 여는 인보이스는 입금기한도 오늘·출발일 기준으로 바로 채워 둔다 */
+    if (!saved) autoDues(state.start);
     bindActions();
     bindTpl();
     bindSheet();

@@ -261,6 +261,8 @@ html.capturing .tbi .flt-arrow.is-empty{display:none!important}
 }
 .tb--money .dep th,.tb--money .bal th{background:#f4f6f8}
 .tb--money .bal .amount{color:#14382d}
+/* 잔금 계좌(법인 계좌) — 조금 더 진하고 굵게 */
+.tb--money .bal .note{font-weight:800;color:#0f172a;letter-spacing:0}
 .tb--money .due{font-size:12px;color:#33465c}
 .tb--money tr.is-off{display:none}
 
@@ -432,6 +434,7 @@ html.capturing .pop{display:none!important}
   .tb--day .d-meal{font-size:10.4px}
   .tb--money .tot .tot-amt{font-size:14px;padding:5px 10px}
   .tb--money .note{font-size:10.4px}
+  .tb--money .bal .note{font-weight:800;color:#0f172a}
   .sheet__sechead{margin:4px 0 2px;font-size:11px}
   .tbi td{font-size:11px}
   .inv-foot{font-size:9.5px;line-height:1.4;margin-top:2px;padding-top:3px}
