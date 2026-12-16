@@ -1193,7 +1193,7 @@
         inputCell('profit_agency', r.pAgency ? won(r.pAgency) : '', { td: 'xnum xprofit xprofit--agency', inputmode: 'numeric', maxlength: 12, label: '여행사수익' }) +
         inputCell('profit_air', r.pAir ? won(r.pAir) : '', { td: 'xnum xprofit xprofit--air', inputmode: 'numeric', maxlength: 12, label: '항공수익' }) +
         '<td class="xprofit xprofit--total xc-money" data-calc="profit">' + (r.pDirect || r.pAgency || r.pAir ? '<strong>' + won(profitTotal(r)) + '</strong>' : '') + '</td>' +
-        inputCell('memo', r.memo, { td: 'xmemo', maxlength: 2000, label: '메모', title: r.memo }) +
+        '<td class="xmemo"><textarea class="cellin" data-col="memo" rows="1" maxlength="2000" spellcheck="false" aria-label="메모">' + esc(r.memo) + '</textarea></td>' +
         '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-menu="' + esc(r.id) + '" aria-label="행 메뉴">⋯</button></td>' +
         '</tr>';
     }
@@ -1220,6 +1220,14 @@
       html += '<tr class="xblank" data-add="1"><td></td><td colspan="21">+ 새 예약 — 이 줄을 누르면 한 줄이 추가됩니다</td></tr>';
     }
     tbody.innerHTML = html;
+    $$('#rows td.xmemo textarea').forEach(adminMemoSize);
+  }
+
+  /* 메모 칸(textarea) 높이를 내용 줄 수에 맞춘다 — 상담관리·메모장과 같은 규칙 */
+  function adminMemoSize(ta) {
+    if (!ta || ta.tagName !== 'TEXTAREA') return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(190, Math.max(32, ta.scrollHeight)) + 'px';
   }
 
   /* ---------------- 하단 합계 행 (tfoot) ----------------
@@ -1236,7 +1244,7 @@
     let pD = 0, pA = 0, pV = 0, pT = 0;
     trs.forEach(function (tr) {
       const inp = function (col) {
-        const el = tr.querySelector('input[data-col="' + col + '"]');
+        const el = tr.querySelector('.cellin[data-col="' + col + '"]');
         return el ? num(el.value) : 0;
       };
       const calc = function (kind) {
@@ -1289,7 +1297,7 @@
 
   /* ---------------- 셀 계산 ---------------- */
   function readVal(tr, col) {
-    const el = tr.querySelector('input[data-col="' + col + '"]');
+    const el = tr.querySelector('.cellin[data-col="' + col + '"]');
     return el ? el.value : '';
   }
 
@@ -1507,10 +1515,13 @@
 
   function focusCell(tr, col, atEnd) {
     if (!tr) return;
-    const el = tr.querySelector('input[data-col="' + col + '"]');
+    const el = tr.querySelector('.cellin[data-col="' + col + '"]');
     if (!el) return;
     el.focus();
-    if (atEnd) {
+    if (el.tagName === 'TEXTAREA') {
+      const len = el.value.length;
+      try { el.setSelectionRange(len, len); } catch (e) {}
+    } else if (atEnd) {
       const len = el.value.length;
       try { el.setSelectionRange(len, len); } catch (e) {}
     } else {
@@ -1526,7 +1537,7 @@
     while (el) {
       const hidden = state.dense && el.classList && el.classList.contains('xc-money');
       if (!hidden) {
-        const inp = el.querySelector ? el.querySelector('input.cellin') : null;
+        const inp = el.querySelector ? el.querySelector('.cellin') : null;
         if (inp) return inp;
       }
       el = dir < 0 ? el.previousElementSibling : el.nextElementSibling;
@@ -1907,7 +1918,7 @@
         if (tr) {
           const cells = tr.children;
           const td = cells[startCol + 1];
-          const target = td && td.querySelector('input.cellin');
+          const target = td && td.querySelector('.cellin');
           if (target) { target.focus(); try { target.setSelectionRange(target.value.length, target.value.length); } catch (err) {} }
         }
       }
@@ -2065,7 +2076,7 @@
       const tr0 = input.closest('tr');
       const row0 = tr0 && tr0.dataset.id ? findRow(tr0.dataset.id) : null;
       input.dataset.prev = row0 ? fieldValue(row0, input.dataset.col) : input.value;
-      try { input.select(); } catch (err) {}
+      if (input.tagName !== 'TEXTAREA') { try { input.select(); } catch (err) {} }
       showFormulaFor(input);
     });
 
@@ -2077,6 +2088,7 @@
         const d = digits(input.value);
         if (input.value !== d) input.value = d;
       }
+      if (col === 'memo') adminMemoSize(input);
       const tr = input.closest('tr');
       if (col === 'price' || col === 'direct' || col === 'agency_pax' || col === 'air' || col === 'extra' || col === 'deposit' || col === 'depart_date' || col === 'profit_direct' || col === 'profit_agency' || col === 'profit_air') recalcRow(tr);
       showFormulaFor(input);
@@ -2111,6 +2123,20 @@
       const key = e.key;
 
       if (key === 'Enter') {
+        /* 메모 칸(textarea): Shift+Enter(브라우저 기본) · Alt+Enter(직접 넣기) 둘 다 셀 안 줄바꿈 */
+        const isArea = input.tagName === 'TEXTAREA';
+        if (isArea && (e.shiftKey || e.altKey)) {
+          if (e.altKey) {
+            e.preventDefault();
+            const s0 = input.selectionStart, s1 = input.selectionEnd;
+            if (typeof s0 === 'number' && typeof s1 === 'number') {
+              input.value = input.value.slice(0, s0) + '\n' + input.value.slice(s1);
+              try { input.setSelectionRange(s0 + 1, s0 + 1); } catch (err) {}
+            } else { input.value += '\n'; }
+          }
+          adminMemoSize(input);
+          return;
+        }
         e.preventDefault();
         commitCell(input);
         const tr = input.closest('tr');

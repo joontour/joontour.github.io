@@ -408,7 +408,7 @@
       (shown !== all.length ? ' · 검색 결과 <b>' + shown.toLocaleString('ko-KR') + '</b>건' : '') +
       (today ? ' · 오늘 <b>' + today + '</b>건' : '') +
       '<span class="xcstat__spacer"></span>' +
-      '<span class="xcstat__hint"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 내용 줄바꿈 · <kbd>Esc</kbd> 입력 취소</span>';
+      '<span class="xcstat__hint"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Shift</kbd>·<kbd>Alt</kbd>+<kbd>Enter</kbd> 내용 줄바꿈 · <kbd>Esc</kbd> 입력 취소</span>';
   }
 
   function mAutoSize(ta) {
@@ -844,7 +844,19 @@
       const isArea = el.tagName === 'TEXTAREA';
 
       if (key === 'Enter') {
-        if (isArea && e.shiftKey) { mAutoSize(el); return; }
+        /* 내용 칸(textarea): Shift+Enter(브라우저 기본) · Alt+Enter(직접 넣기) 둘 다 셀 안 줄바꿈 */
+        if (isArea && (e.shiftKey || e.altKey)) {
+          if (e.altKey) {
+            e.preventDefault();
+            const s0 = el.selectionStart, s1 = el.selectionEnd;
+            if (typeof s0 === 'number' && typeof s1 === 'number') {
+              el.value = el.value.slice(0, s0) + '\n' + el.value.slice(s1);
+              try { el.setSelectionRange(s0 + 1, s0 + 1); } catch (err) {}
+            } else { el.value += '\n'; }
+          }
+          mAutoSize(el);
+          return;
+        }
         e.preventDefault();
         mCommit(el);
         mMove(el, e.shiftKey ? -1 : 1);
