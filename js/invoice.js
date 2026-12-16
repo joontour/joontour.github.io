@@ -268,17 +268,17 @@
         '한국 스텝 미팅 · 호텔 체크인',
         'HOTEL : Town in Town'
       ].join('\n'), '석: 불포함', ''),
-      DAY(1, '방콕', '', [
+      DAY(1, '방콕', '전 일', [
         '호텔 조식 후 골프장 이동',
         '타논뷰CC 36홀 라운드',
         '호텔 복귀 후 자유일정'
       ].join('\n'), '조: 호텔\n중: 불포함(타논뷰CC 포함)\n석: 불포함', '타논뷰CC 36홀\n티업 현지 안내'),
-      DAY(1, '방콕', '', [
+      DAY(1, '방콕', '전 일', [
         '호텔 조식 후 골프장 이동',
         'RSU비스타CC 18홀 라운드',
         '호텔 복귀 후 자유일정'
       ].join('\n'), '조: 호텔\n중: 불포함\n석: 불포함', 'RSU비스타CC 18홀\n티업 12:00'),
-      DAY(1, '방콕', '', [
+      DAY(1, '방콕', '전 일', [
         '호텔 조식 후 체크아웃 · 골프장 이동',
         '로터스밸리CC 18홀 라운드',
         '자유석식 후 공항 이동'
@@ -432,16 +432,75 @@
     return h + '</tbody></table>';
   }
 
-  /* 확정 일정표 — 체류일(span) 묶음까지 반영 */
+  /* ---------------- 일정표 시간 — 항공스케줄 시간을 출발·도착 줄에 붙인다 ----------------
+     기본 일정표(itinerary.html)와 같은 규칙: 1일차(IN)·마지막 날(OUT)의 「출발 / 도착」 줄
+     자리에 항공 시간이 나란히 오도록 시간 칸 앞을 빈 줄로 비운다.
+     「전 일」처럼 직접 적어 둔 글자는 건드리지 않는다. */
+  var FLIGHT_LINE = /^([가-힣A-Za-z0-9]+)\s*(출발|도착)\s*(?:[\u2014\u2013\-:~].*)?$/;
+  function stripLeadTime(line) { return String(line == null ? '' : line).replace(/^\s*\d{1,2}:\d{2}\s*/, ''); }
+
+  function flightSlots(day) {
+    var lines = String((day && day.schedule) || '').split('\n');
+    var vis = -1, dep = -1, arr = -1;
+    for (var k = 0; k < lines.length; k++) {
+      if (!lines[k].trim()) continue;      /* 화면에 그려지는 줄만 센다 */
+      vis++;
+      var m = FLIGHT_LINE.exec(stripLeadTime(lines[k]).trim());
+      if (!m) continue;
+      if (m[2] === '출발' && dep < 0) dep = vis;
+      else if (m[2] === '도착' && arr < 0) arr = vis;
+    }
+    return { dep: dep, arr: arr };
+  }
+
+  function onlyTimes(v) {
+    var a = String(v == null ? '' : v).split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    return a.length > 0 && a.every(function (s) { return /^\d{1,2}:\d{2}$/.test(s); });
+  }
+
+  function flightTimeCell(day, leg) {
+    var d = String((leg && leg.dep) || '').trim(), a = String((leg && leg.arr) || '').trim();
+    if (!d && !a) return '';
+    var idx = flightSlots(day);
+    var dp = idx.dep >= 0 ? idx.dep : 0;
+    var ap = idx.arr >= 0 ? idx.arr : dp + 1;
+    if (ap <= dp) ap = dp + 1;
+    var n = (a ? ap : dp) + 1, out = [];
+    for (var i = 0; i < n; i++) out.push('');
+    out[dp] = d;
+    if (a) out[ap] = a;
+    return out.join('\n');
+  }
+
+  /* 시간 칸이 바뀌었으면 true — 바뀐 것이 있을 때만 다시 그린다 */
+  function syncDayTimes() {
+    var ds = state.days || [];
+    if (!ds.length) return false;
+    var dirty = false;
+    var pairs = [[0, state.flt.in]];
+    if (ds.length > 1) pairs.push([ds.length - 1, state.flt.out]);
+    pairs.forEach(function (p) {
+      var day = ds[p[0]], leg = p[1] || {};
+      if (!day) return;
+      var cell = flightTimeCell(day, leg);
+      var cur = String(day.time || '');
+      if (cell) {
+        if (cur !== cell && (!cur.trim() || onlyTimes(cur))) { day.time = cell; dirty = true; }
+      } else if (onlyTimes(cur)) {
+        day.time = '';
+        dirty = true;
+      }
+    });
+    return dirty;
+  }
+
+  /* 확정 일정표 — 세 템플릿 모두 같은 5열 (일자 | 지역 | 시간 | 여행일정 | 식사)
+     방콕 골프의 골프장·티업시간은 여행일정 칸 맨 위에 진한 초록 한 줄로 들어간다. */
   function dayHTML() {
     var golf = !!state.golfMode;
     var s = startDate();
-    var cols = golf
-      ? '<col style="width:88px"><col style="width:58px"><col style="width:120px"><col style="width:52px"><col><col style="width:86px">'
-      : '<col style="width:96px"><col style="width:66px"><col style="width:56px"><col><col style="width:94px">';
-    var head = golf
-      ? '<tr><th>일 자</th><th>지 역</th><th>골프장 · 티업시간</th><th>시 간</th><th>여 행 일 정</th><th>식 사</th></tr>'
-      : '<tr><th>일 자</th><th>지 역</th><th>시 간</th><th>여 행 일 정</th><th>식 사</th></tr>';
+    var cols = '<col style="width:96px"><col style="width:66px"><col style="width:56px"><col><col style="width:94px">';
+    var head = '<tr><th>일 자</th><th>지 역</th><th>시 간</th><th>여 행 일 정</th><th>식 사</th></tr>';
 
     var offset = 0;
     var body = (state.days || []).map(function (d, i) {
@@ -458,14 +517,17 @@
         dateCell = '<b>' + esc(mdw(addDays(s, start))) + '</b><small>' + (start + 1) + '일차</small>';
       }
 
+      var golfTxt = String(d.golf || '').trim();
       var h = '<tr>' +
         '<td class="d-day jump" data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">' + dateCell + '</td>' +
-        '<td class="d-reg"' + CE + ' data-edit="day" data-i="' + i + '" data-k="region"' + phAttr('지역') + '>' + br(d.region) + '</td>';
-      if (golf) {
-        h += '<td class="d-golf"' + CE + ' data-edit="day" data-i="' + i + '" data-k="golf"' + phAttr('골프장\n티업 00:00') + '>' + br(d.golf) + '</td>';
+        '<td class="d-reg"' + CE + ' data-edit="day" data-i="' + i + '" data-k="region"' + phAttr('지역') + '>' + br(d.region) + '</td>' +
+        '<td class="d-time"' + CE + ' data-edit="day" data-i="' + i + '" data-k="time"' + phAttr('00:00') + '>' + br(d.time) + '</td>' +
+        '<td class="d-sch">';
+      if (golf && golfTxt) {
+        h += '<span class="d-gline"' + CE + ' data-edit="day" data-i="' + i + '" data-k="golf"' + phAttr('골프장\n티업 00:00') + '>' + br(d.golf) + '</span>';
       }
-      h += '<td class="d-time"' + CE + ' data-edit="day" data-i="' + i + '" data-k="time"' + phAttr('00:00') + '>' + br(d.time) + '</td>' +
-        '<td class="d-sch"' + CE + ' data-edit="day" data-i="' + i + '" data-k="schedule"' + phAttr('여행일정 — 클릭해 입력') + '>' + br(d.schedule) + '</td>' +
+      h += '<span class="d-stext"' + CE + ' data-edit="day" data-i="' + i + '" data-k="schedule"' + phAttr('여행일정 — 클릭해 입력') + '>' + br(d.schedule) + '</span>' +
+        '</td>' +
         '<td class="d-meal"' + CE + ' data-edit="day" data-i="' + i + '" data-k="meals"' + phAttr('조:\n중:\n석:') + '>' + br(d.meals) + '</td>' +
         '</tr>';
       return h;
@@ -664,6 +726,8 @@
       if (!document.body.contains(el)) return;
       repaintCell(t);
       paintCalculated();
+      /* 항공 시간을 고쳤으면 1일차·마지막 날 시간 칸을 출발·도착 줄에 다시 붙인다 */
+      if (t.type === 'flt' && syncDayTimes()) renderSheet();
       /* 비고가 비면 인쇄·이미지에서 빠지도록 표시만 바꾼다 */
       if (t.type === 'field' && t.k === 'memo') {
         var tr = el.closest ? el.closest('tr') : null;
@@ -831,6 +895,7 @@
     state.redeye = $('fRedeem').checked;
     reflowDays(dayCount());
     autoDues(state.start);
+    syncDayTimes();
     save();
     closePop();
     renderSheet();
@@ -900,6 +965,7 @@
     tplKey = k;
     state = normalizeTpl(fresh);
     autoDues(state.start);
+    syncDayTimes();
     /* 템플릿을 새로 고르면 새 인보이스로 본다 — 저장해 둔 인보이스와의 연결을 끊고 제목도 새로 추천 */
     if (savedCurId) { savedCurId = null; savedCurTitle = ''; }
     savedTitleDirty = false;
@@ -1412,6 +1478,7 @@
     $('savedTitle').value = savedCurTitle;
     savedTitleDirty = true;
     closePop();
+    syncDayTimes();
     renderSheet();
     save();
     savedSnapNow();
@@ -1674,8 +1741,8 @@
       else head = mdw(addDays(s, offset));
       offset += span;
       if ((dd.region || '').trim()) head += ' · ' + dd.region.split('\n').join(' / ');
-      if (state.golfMode && (dd.golf || '').trim()) head += ' · ' + dd.golf.split('\n').join(' / ');
       if ((dd.time || '').trim()) head += ' · ' + dd.time.split('\n').filter(Boolean).join(' / ');
+      if (state.golfMode && (dd.golf || '').trim()) head += ' · ' + dd.golf.split('\n').join(' / ');
       L.push(head);
       String(dd.schedule || '').split('\n').forEach(function (ln) { if (ln.trim()) L.push('  ' + ln.trim()); });
       if ((dd.meals || '').trim()) L.push('  식사 · ' + dd.meals.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).join(' / '));
@@ -1745,6 +1812,7 @@
     if (!TPLS[tplKey]) tplKey = 'dynasty_inv';
     /* 처음 여는 인보이스는 입금기한도 오늘·출발일 기준으로 바로 채워 둔다 */
     if (!saved) autoDues(state.start);
+    syncDayTimes();
     bindActions();
     bindTpl();
     bindSheet();

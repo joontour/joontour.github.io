@@ -259,7 +259,7 @@ html.capturing .tbi .flt-arrow.is-empty{display:none!important}
 .tb--money .amount{font-weight:700;color:#16233a}
 .tb--money .note{font-size:11.5px;color:#5d6b7b;line-height:1.45}
 .tb--money .tot .tot-merged{
-  background:#e9eef3;color:#0f172a;text-align:center;
+  background:#e9eef3;color:#0f172a;text-align:left;
   font-weight:800;font-size:15px;letter-spacing:-.01em;
   padding:8px 14px;font-variant-numeric:tabular-nums;line-height:1.35;
 }
@@ -268,10 +268,25 @@ html.capturing .tbi .flt-arrow.is-empty{display:none!important}
   margin-right:14px;vertical-align:1px;
 }
 .tb--money .tot .tot-amt{font-size:16.5px;font-weight:800;color:#0f172a;letter-spacing:-.02em}
-.tb--money .dep th,.tb--money .bal th{background:#f4f6f8}
-.tb--money .bal .amount{color:#14382d}
+.tb--money .dep th{background:#f4f6f8}
+/* 잔금 줄 — 연한 노란 배경 + 진한 남색 글씨 (예약금보다 잔금을 먼저 보게)
+   편집 중(hover·focus)·캡처·인쇄에서도 배경이 그대로 남도록 !important */
+.tb--money .bal td,
+.sheet .tb--money .bal [contenteditable="true"],
+.sheet .tb--money .bal [contenteditable="true"]:hover,
+.sheet .tb--money .bal [contenteditable="true"]:focus,
+html.capturing .sheet .tb--money .bal [contenteditable="true"]{
+  background:#FEF9C3!important;color:#1B365D;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+}
+.tb--money .bal th{
+  background:#FDF3A8!important;color:#1B365D;font-weight:800;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+}
+.tb--money .bal .amount{color:#1B365D;font-weight:800}
 /* 잔금 계좌(법인 계좌) — 조금 더 진하고 굵게 */
-.tb--money .bal .note{font-weight:800;color:#0f172a;letter-spacing:0}
+.tb--money .bal .note{font-weight:800;color:#1B365D;letter-spacing:0}
+.tb--money .bal .due{color:#1B365D;font-weight:700}
 .tb--money .due{font-size:12px;color:#33465c}
 .tb--money tr.is-off{display:none}
 
@@ -285,14 +300,13 @@ html.capturing .tbi .flt-arrow.is-empty{display:none!important}
 }
 .tb--day .d-day small{display:block;font-size:10px;font-weight:500;color:#8391a0;letter-spacing:0}
 .tb--day .d-reg{text-align:center;color:#33465c;white-space:pre-line}
-.tb--day .d-golf{
-  text-align:center;color:#145a32;font-weight:600;white-space:pre-line;
-  font-size:11.6px;line-height:1.45;background:#f6faf7;
+/* 여행일정 칸 — 방콕 골프의 골프장·티업시간은 맨 위 진한 초록 한 줄 */
+.tb--day .d-sch .d-gline{
+  display:block;color:#145a32;font-weight:700;white-space:pre-line;
+  font-size:11.8px;line-height:1.45;margin-bottom:2px;
 }
-.tb--day .d-golf::first-line{font-weight:700}
+.tb--day .d-sch .d-stext{display:block;white-space:pre-line;min-height:16px}
 .tb--day .d-time{text-align:center;color:#5d6b7b;white-space:pre-line;font-variant-numeric:tabular-nums;font-size:11.8px}
-.tb--day .d-sch{color:#2b3440}
-.tb--day .d-sch .d-golf{color:#145a32;font-weight:700}
 .tb--day .d-meal{color:#45525f;white-space:pre-line;font-size:11.5px;background:#fbfcfd}
 
 /* 하단 고정 블록 */
@@ -439,13 +453,14 @@ html.capturing .pop{display:none!important}
   .tb th{font-size:10.8px}
   .tb td{font-size:11.1px;line-height:1.36}
   .tb--day td,.tb--day .d-sch{font-size:11px;padding:1.5px 6px;line-height:1.32}
-  .tb--day .d-golf{font-size:10.6px}
+  .tb--day .d-gline{font-size:10.6px}
   .tb--day .d-meal{font-size:10.4px}
   .tb--money .tot .tot-merged{font-size:12px;padding:4px 10px}
   .tb--money .tot .tot-label{font-size:9.5px;margin-right:10px}
   .tb--money .tot .tot-amt{font-size:13px}
   .tb--money .note{font-size:10.4px}
-  .tb--money .bal .note{font-weight:800;color:#0f172a}
+  .tb--money .bal .note{font-weight:800;color:#1B365D}
+  .tb--money .bal th,.tb--money .bal td{color:#1B365D}
   .sheet__sechead{margin:4px 0 2px;font-size:11px}
   .tbi td{font-size:11px}
   .inv-foot{font-size:9.5px;line-height:1.4;margin-top:2px;padding-top:3px}
