@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261216n">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261216o">
 <style>
   /* 메모장 — 상담관리보다 부품이 적어 표가 더 길게 보인다 */
   .xmemo .xsheet__scroll { max-height: calc(100vh - 250px); }
@@ -176,7 +176,7 @@
       <span class="xsave" id="saveState"><i></i><span id="saveStateText">저장됨</span></span>
       <div class="xsearch" id="mSearchWrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="mSearchInput" type="search" placeholder="지역 · 관련 사람 · 내용 · 비고 검색" aria-label="메모 검색어">
+        <input id="mSearchInput" type="search" placeholder="내용(지역·상품) · 관련 사람 · 비고 검색" aria-label="메모 검색어">
       </div>
       <button class="xbtn" id="mExportBtn" type="button" title="지금 검색·필터에 걸린 메모 전체를 엑셀(CSV)로 내려받습니다">📥 엑셀 저장</button>
       <button class="xbtn xbtn--primary" id="mNewBtn" type="button">+ 메모 추가</button>
@@ -189,23 +189,21 @@
             <colgroup>
               <col style="width:38px">
               <col style="width:96px">
+              <col style="width:480px">
               <col style="width:124px">
-              <col style="width:136px">
-              <col style="width:430px">
-              <col style="width:250px">
+              <col style="width:260px">
               <col style="width:40px">
             </colgroup>
             <thead>
               <tr class="xletters">
                 <th class="xgutter"></th>
-                <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th></th>
+                <th>A</th><th>B</th><th>C</th><th>D</th><th></th>
               </tr>
               <tr class="xcols">
                 <th class="xgutter">#</th>
                 <th>메모 날짜</th>
-                <th>지역</th>
+                <th class="mcontent">내용 (지역·상품) <span class="fx-note">Shift+Enter 줄바꿈</span></th>
                 <th>관련 사람</th>
-                <th class="mcontent">내용 <span class="fx-note">Shift+Enter 줄바꿈</span></th>
                 <th>비고</th>
                 <th></th>
               </tr>
@@ -225,6 +223,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/memo.js?v=20261216a"></script>
+<script src="js/memo.js?v=20261216b"></script>
 </body>
 </html>

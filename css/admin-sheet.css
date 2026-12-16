@@ -1056,7 +1056,7 @@ thead .xcols th.ccontent .fx-note {
   overflow: hidden;
 }
 .xmemo .xsheet { border: none; border-radius: 0; box-shadow: none; background: transparent; }
-table.xmgrid { min-width: 1074px; }
+table.xmgrid { min-width: 1038px; }
 table.xmgrid tbody td { height: 34px; }
 table.xmgrid tbody th.xgutter { border-left: 3px solid #9dbcb0; }
 table.xmgrid td.mctext { white-space: normal; vertical-align: middle; padding: 1px 7px; }
