@@ -1183,6 +1183,21 @@
     return true;
   }
 
+  /* IN 항공사를 고쳤을 때 — OUT 항공사가 아직 IN을 따라오는 상태(비었거나 같은 값)면 같이 바뀐다.
+     사용자가 OUT을 다른 항공사로 직접 골랐으면 그대로 둔다 (노선 뒤집기와 같은 규칙). */
+  function followOutAirline(prevIn) {
+    var now = String((state.fltIn && state.fltIn.airline) || '').replace(/\s+/g, ' ').trim();
+    var out = String((state.fltOut && state.fltOut.airline) || '').replace(/\s+/g, ' ').trim();
+    var prev = String(prevIn == null ? '' : prevIn).replace(/\s+/g, ' ').trim();
+    if (out === now) return false;
+    if (out && out !== prev) return false;   /* OUT을 직접 지정한 상태 — 건드리지 않는다 */
+    state.fltOut.airline = now;
+    var el = document.querySelector('#sheet [data-edit="flt"][data-leg="out"][data-k="airline"]');
+    if (el && document.activeElement !== el) el.textContent = now;
+    syncAirlineUI();
+    return true;
+  }
+
   /* ----------------------------------------------------------------
      1일차·마지막 날 「출발 / 도착」 줄에 항공 시간 연동
      ---------------------------------------------------------------- */
@@ -1693,6 +1708,8 @@
       } else if (t.k === 'no') lg.no = planeCode(text);
       else if (t.k === 'dep' || t.k === 'arr') lg[t.k] = String(text).replace(/[^\d:]/g, '').slice(0, 5);
       else lg.airline = String(text).replace(/\s+/g, ' ').trim();
+      /* IN 항공사를 고쳐도 OUT이 따라온다 (OUT을 직접 고친 상태면 그대로) */
+      if (t.k === 'airline' && t.leg === 'in' && lg.airline !== was) followOutAirline(was);
     } else {
       if (!state.days[t.i]) state.days[t.i] = blankDay();
       state.days[t.i][t.k] = text;
@@ -2395,12 +2412,17 @@
 
     [['fInAirline', 'fInAirlineCustom', 'fltIn'], ['fOutAirline', 'fOutAirlineCustom', 'fltOut']].forEach(function (t) {
       $(t[0]).addEventListener('change', function () {
+        var was = state[t[2]].airline;
         state[t[2]].airline = this.value === CUSTOM ? '' : this.value;
+        if (t[2] === 'fltIn') followOutAirline(was);
         syncAirlineUI();
         renderSheet(); save();
       });
       $(t[1]).addEventListener('input', function () {
+        var was = state[t[2]].airline;
         state[t[2]].airline = this.value;
+        if (t[2] === 'fltIn') followOutAirline(was);
+        syncAirlineUI();
         renderSheet(); save();
       });
     });
@@ -3965,6 +3987,41 @@
     });
   }
 
+  /* ----------------------------------------------------------------
+     Tab·키보드로 들어온 칸은 내용을 통째로 선택
+     · 19:30 이 있는 칸에 Tab 으로 들어가 2030 을 치면 그대로 덮어써진다
+     · 마우스로 누른 칸은 누른 자리에 커서를 그대로 둔다
+     ---------------------------------------------------------------- */
+  var SELECT_ALL_FOCUS = '#flightBox input, #sheet [data-edit="flt"]';
+  var kbFocusPending = false;
+
+  function bindSelectOnTab() {
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') kbFocusPending = true;
+    }, true);
+    ['mousedown', 'touchstart', 'pointerdown'].forEach(function (ev) {
+      document.addEventListener(ev, function () { kbFocusPending = false; }, true);
+    });
+    document.addEventListener('focus', function (e) {
+      if (!kbFocusPending) return;
+      var el = e.target;
+      if (!el || !el.matches || !el.matches(SELECT_ALL_FOCUS)) return;
+      kbFocusPending = false;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+        try { el.select(); } catch (err) { /* 무시 */ }
+        return;
+      }
+      /* 미리보기의 직접 편집 칸(contenteditable) — 안의 글자를 통째로 선택 */
+      try {
+        var s = window.getSelection();
+        var r = document.createRange();
+        r.selectNodeContents(el);
+        s.removeAllRanges();
+        s.addRange(r);
+      } catch (err) { /* 무시 */ }
+    }, true);
+  }
+
   function init() {
     fillAirlineSelect($('fInAirline'));
     fillAirlineSelect($('fOutAirline'));
@@ -3983,6 +4040,7 @@
 
     bindText();
     bindTimeInputs();
+    bindSelectOnTab();
     bindDays();
     bindPresets();
     presetFilter('all');

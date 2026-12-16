@@ -384,7 +384,7 @@
       <div class="leg">
         <div class="leg__h"><b>IN</b> 가는 편</div>
         <div class="f2">
-          <label class="f f--xs"><span>항공사</span><select id="fInAirline"></select></label>
+          <label class="f f--xs"><span>항공사 <em>OUT도 같이</em></span><select id="fInAirline"></select></label>
           <label class="f f--xs"><span>노선 <em>IN을 고치면 OUT이 뒤집혀 자동</em></span><input id="fInRoute" type="text" placeholder="ICN-FUK" autocomplete="off" spellcheck="false" autocapitalize="characters" lang="en"></label>
         </div>
         <label class="f f--xs" id="fInAirlineCustomWrap" hidden><span>항공사 직접 입력</span>
@@ -426,7 +426,7 @@
           <label class="f f--xs"><span>도착 (4자리)</span><input id="fOutArr" class="t" type="text" inputmode="numeric" maxlength="5" placeholder="0825" autocomplete="off"></label>
         </div>
       </div>
-      <p class="tiny" style="margin:2px 0 0">노선은 종이의 항공스케줄 칸에서도 바로 고칠 수 있습니다. IN 노선을 완성하면 OUT 노선이 뒤집혀 자동으로 들어가고, OUT은 언제든 직접 고칠 수 있습니다.</p>
+      <p class="tiny" style="margin:2px 0 0">노선·항공사는 종이의 항공스케줄 칸에서도 바로 고칠 수 있습니다. IN 노선을 완성하면 OUT 노선이 뒤집혀 자동으로 들어가고, IN 항공사를 고치면 OUT 항공사도 따라옵니다. OUT을 직접 다르게 고르면 그 값이 그대로 남습니다.</p>
     </div>
   </div>
 </div>
@@ -440,6 +440,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261216b"></script>
+<script src="js/itinerary.js?v=20261216c"></script>
 </body>
 </html>
