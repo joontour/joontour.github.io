@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261215l">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261216m">
 </head>
 <body>
 
@@ -144,6 +144,7 @@
       <span class="xbar__title">예약 관리<small>JOON TOUR ADMIN</small></span>
       <span class="xbar__spacer"></span>
       <nav class="xbar__nav" aria-label="관리자 페이지 이동">
+        <a class="xbar__btn" href="consult.html" title="상담관리">📝 상담관리</a>
         <span class="xbar__btn is-active" aria-current="page">📋 예약관리</span>
         <a class="xbar__btn" href="itinerary.html" title="일정표 제작기">✈️ 일정표</a>
         <a class="xbar__btn" href="settlement.html" title="정산서">💰 정산서</a>
@@ -214,23 +215,16 @@
       <div class="xview" role="tablist" aria-label="보기 방식">
         <button class="xview__btn is-on" id="viewSheet" type="button" role="tab" aria-selected="true">📋 표 보기</button>
         <button class="xview__btn" id="viewCal" type="button" role="tab" aria-selected="false">📅 달력 보기</button>
-        <button class="xview__btn" id="viewConsult" type="button" role="tab" aria-selected="false">📝 상담 일지</button>
       </div>
       <div class="xtabs" id="statusTabs" role="tablist" aria-label="진행 상태"></div>
-      <div class="xtabs" id="cTabs" role="tablist" aria-label="상담 상태" hidden></div>
       <span class="xtool__spacer"></span>
       <span class="xsave" id="saveState"><i></i><span id="saveStateText">저장됨</span></span>
       <div class="xsearch" id="searchWrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="searchInput" type="search" placeholder="대표자 · 지역 · 메모 검색" aria-label="검색어">
       </div>
-      <div class="xsearch" id="cSearchWrap" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="cSearchInput" type="search" placeholder="이름 · 연락처(뒷자리 4자리) · 지역 · 내용 검색" aria-label="상담 검색어">
-      </div>
       <button class="xbtn" id="csvBtn" type="button">엑셀(CSV) 저장</button>
       <button class="xbtn xbtn--primary" id="newBtn" type="button">+ 행 추가</button>
-      <button class="xbtn xbtn--primary" id="cNewBtn" type="button" hidden>+ 상담 추가</button>
       <div class="xmonths" id="monthBar">
         <span class="xmonths__label">출발월</span>
         <div class="xtabs xtabs--month" id="monthTabs" role="tablist" aria-label="출발 월"></div>
@@ -317,52 +311,6 @@
       </div>
     </section>
 
-    <!-- ================= 상담 일지 ================= -->
-    <section class="xconsult" id="consultPanel" aria-label="상담 일지" hidden>
-      <div class="xsheet">
-        <div class="xsheet__scroll" id="consultScroll">
-          <table class="xgrid xcgrid" id="cGrid">
-            <colgroup>
-              <col style="width:38px">
-              <col style="width:92px">
-              <col style="width:96px">
-              <col style="width:112px">
-              <col style="width:132px">
-              <col style="width:112px">
-              <col style="width:372px">
-              <col style="width:100px">
-              <col style="width:186px">
-              <col style="width:58px">
-              <col style="width:40px">
-            </colgroup>
-            <thead>
-              <tr class="xletters">
-                <th class="xgutter"></th>
-                <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th><th>I</th><th></th>
-              </tr>
-              <tr class="xcols">
-                <th class="xgutter">#</th>
-                <th>상태</th>
-                <th>문의날짜</th>
-                <th>이름</th>
-                <th>연락처</th>
-                <th>나라/지역</th>
-                <th class="ccontent">내용 <span class="fx-note">Shift+Enter 줄바꿈</span></th>
-                <th>희망출발일</th>
-                <th>메모·체류기간</th>
-                <th class="ctr">인원</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="cRows"></tbody>
-            <tfoot id="cFoot"></tfoot>
-          </table>
-        </div>
-      </div>
-      <div class="cpager" id="cPager" hidden></div>
-      <div class="xcstat" id="cStat"></div>
-    </section>
-
     <section class="xcal" id="calPanel" aria-label="출발 달력" hidden>
       <div class="xcal__bar">
         <button class="xbtn xcal__nav" id="calPrev" type="button" aria-label="이전 달">◀ 이전 달</button>
@@ -391,7 +339,6 @@
 </div>
 
 <div class="xmenu" id="rowMenu" hidden></div>
-<div class="xmenu" id="cMenu" hidden></div>
 
 <!-- ================= 달력 상세 (날짜 클릭) ================= -->
 <div class="calmodal" id="calModal" hidden>
@@ -411,8 +358,17 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script>
+/* 상담 일지가 consult.html 로 나가면서, 예전 링크(admin.html?view=consult)로
+   들어오면 상담관리 페이지로 넘긴다. */
+(function () {
+  if (/[?&]view=consult(&|$)/.test(location.search)) {
+    location.replace('consult.html');
+  }
+})();
+</script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/admin.js?v=20261215o"></script>
+<script src="js/admin.js?v=20261216d"></script>
 <script src="js/visits-stats.js?v=20261213b"></script>
 </body>
 </html>

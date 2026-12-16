@@ -59,11 +59,21 @@
 .xbar__user { font-size: 11.5px; color: rgba(247, 243, 236, .7); }
 .xbar__btn {
   border: 1px solid rgba(247, 243, 236, .38); background: transparent;
-  color: #f7f3ec; border-radius: 7px; padding: 5px 11px; font-size: 12px;
+  color: #f7f3ec; border-radius: 7px; padding: 5px 9px; font-size: 12px;
   text-decoration: none; white-space: nowrap;
 }
 .xbar__btn:hover { background: rgba(247, 243, 236, .12); }
-.xbar__nav { display: flex; align-items: center; gap: 8px; }
+/* 메뉴가 6개(상담관리·예약관리·일정표·정산서·인보이스·비서실)라
+   좁은 화면에서 잘리지 않도록 간격을 줄이고, 넘치면 오른쪽 정렬로 접어 준다 */
+.xbar__nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 1220px) {
+  .xbar__user { display: none; }
+  .xbar__nav { gap: 5px; }
+  .xbar__nav .xbar__btn { padding: 5px 8px; font-size: 11.5px; }
+}
+@media (max-width: 1040px) {
+  .xbar__nav .xbar__btn { padding: 5px 6px; font-size: 11px; }
+}
 .xbar__nav .xbar__btn.is-active {
   background: #f6f1e6; border-color: #f6f1e6; color: var(--green-deep);
   font-weight: 700; cursor: default;
