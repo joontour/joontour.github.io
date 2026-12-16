@@ -29,6 +29,7 @@
     adding: false,
     view: 'sheet',
     cal: null,
+    settlements: [], /* 정산서 — 달력 상단 '이 달 수익'을 정산서 수익(입금 − 출금) 기준으로 보여 줄 때 쓴다 */
     month: 'all',   /* 월별 탭 — 'all' | 'undated' | 'YYYY-MM' */
     dense: false,   /* 요약 보기 — 금액 5열(1인·전체·추가비용·예약금·잔금) + 총수익 숨김 */
   };
@@ -431,6 +432,12 @@
   async function loadBookings() {
     const tbody = $('#rows');
     tbody.innerHTML = '<tr><td colspan="22" style="text-align:center;color:#6f7a74;padding:34px">예약을 불러오는 중…</td></tr>';
+    /* 정산서도 함께 읽는다 — 달력 상단 '이 달 수익'은 정산서에 적힌 수익이 기준이다.
+       정산서를 못 읽어도 예약 목록은 그대로 보여 주고, 수익은 예약관리 수익으로 대신한다. */
+    const settleP = (async function () {
+      try { return await state.sb.from('settlements').select('depart_date,deposits,withdrawals'); }
+      catch (e) { return null; }
+    })();
     const res = await state.sb.from('bookings').select('*');
     if (res.error) {
       tbody.innerHTML = '';
@@ -438,6 +445,9 @@
       toast('목록을 불러오지 못했습니다', true);
       return;
     }
+    let sres = null;
+    try { sres = await settleP; } catch (e) { sres = null; }
+    state.settlements = (sres && !sres.error && Array.isArray(sres.data)) ? sres.data : [];
     state.rows = (res.data || []).map(normalizeRow);
     sortRows();
     render();
@@ -896,6 +906,37 @@
     else fitDenseWidth();
   }
 
+  /* 정산서 한 장의 수익 = 입금 합계 − 출금 합계 (settlement.js 와 같은 계산) */
+  function settleBankSum(list) {
+    let t = 0;
+    (Array.isArray(list) ? list : []).forEach(function (x) {
+      t += num(x && x.nh) + num(x && x.kb);
+    });
+    return t;
+  }
+  /* 달력의 그 달 수익 — '정산서에 적혀 있는 수익'과 같게 맞춘다.
+     · 그 달에 금액이 적힌 정산서가 있으면: 그 정산서들의 수익(입금 − 출금) 합계
+     · 정산서가 아직 없는 달이면: 예약관리(bookings) 그 달 총수익 합계
+     · 둘 다 없으면 null (표시하지 않음) */
+  function calMonthRevenue(key) {
+    let settleSum = 0, settleWritten = false;
+    (state.settlements || []).forEach(function (s) {
+      if (!s || !s.depart_date || String(s.depart_date).slice(0, 7) !== key) return;
+      const inT = settleBankSum(s.deposits), outT = settleBankSum(s.withdrawals);
+      if (inT !== 0 || outT !== 0) settleWritten = true;
+      settleSum += inT - outT;
+    });
+    if (settleWritten) return settleSum;
+    let bSum = 0, any = false;
+    (state.rows || []).forEach(function (r) {
+      if (monthKeyOf(r) !== key || r.status === '취소') return;
+      if (!profitAny(r)) return;
+      any = true;
+      bSum += profitTotal(r);
+    });
+    return any ? bSum : null;
+  }
+
   function renderCalendar() {
     calInitMonth();
     const y = state.cal.y, m = state.cal.m;
@@ -920,7 +961,9 @@
     });
     const sumEl = $('#calSum');
     if (sumEl) {
-      sumEl.innerHTML = '이 달 출발 <b>' + teams + '팀</b> · <b>' + pax + '명</b>' +
+      const rev = calMonthRevenue(y + '-' + pad(m + 1));
+      sumEl.innerHTML = (rev !== null ? (m + 1) + '월 수익 <b class="calrev' + (rev < 0 ? ' is-minus' : '') + '">' + won(rev) + '원</b> · ' : '') +
+        '이 달 출발 <b>' + teams + '팀</b> · <b>' + pax + '명</b>' +
         (due > 0 ? ' · 잔금 <b>' + won(due) + '원</b>' : '');
     }
 
