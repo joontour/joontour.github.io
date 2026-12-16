@@ -1065,6 +1065,9 @@
     const addBtn = $('#cNewBtn');
     if (addBtn) addBtn.addEventListener('click', addConsult);
 
+    const expBtn = $('#cExportBtn');
+    if (expBtn) expBtn.addEventListener('click', exportConsultCsv);
+
     const menu = $('#cMenu');
     if (menu) {
       menu.addEventListener('click', function (e) {
@@ -1166,6 +1169,69 @@
     goH(el, dir);
     return true;
   }
+  /* =============================================================
+     📥 엑셀 저장 — 지금 상태 탭·검색에 걸린 상담 전체를 CSV 로
+     -------------------------------------------------------------
+     · 페이지 나누기와 무관하게 '전체'를 내려받는다
+       (필터가 전체면 6,061건 전부, 검색 중이면 검색 결과 전부).
+     · UTF-8 BOM(\uFEFF) 을 붙여 엑셀에서 한글이 깨지지 않는다.
+     · 쉼표·따옴표·줄바꿈은 RFC 4180 규칙으로 감싼다.
+     · 연락처는 0으로 시작하는 숫자·하이픈만 있는 값이면 ="010-..." 로
+       적어 엑셀이 숫자로 바꾸며 앞자리 0을 지우지 않게 한다.
+     · 날짜는 2026-12-16(YYYY-MM-DD) 로 적어 엑셀이 날짜로 알아보게 한다.
+     ============================================================= */
+  function csvCell(v) {
+    const s = v == null ? '' : String(v);
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function csvText(v) {
+    const s = v == null ? '' : String(v).trim();
+    if (!s) return '';
+    const d = s.replace(/[^0-9]/g, '');
+    if (/^[0-9+\-() ]+$/.test(s) && d.charAt(0) === '0') return '="' + s + '"';
+    return s;
+  }
+  function downloadCsv(filename, header, rows) {
+    const lines = [header.map(csvCell).join(',')];
+    rows.forEach(function (r) { lines.push(r.map(csvCell).join(',')); });
+    const text = '\uFEFF' + lines.join('\r\n') + '\r\n';
+    const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      try { document.body.removeChild(a); } catch (e) {}
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
+  function exportConsultCsv() {
+    if (!state.cLoaded) { toast('상담 일지를 아직 불러오지 못했습니다', true); return; }
+    const rows = cFiltered();
+    if (!rows.length) { toast('내려받을 상담이 없습니다', true); return; }
+    const header = ['상태', '문의날짜', '이름', '연락처', '나라/지역', '내용', '희망출발일', '메모·체류기간', '인원'];
+    const body = rows.map(function (r) {
+      return [
+        r.status,
+        r.inquired_at || '',
+        r.name,
+        csvText(r.contact),
+        r.region,
+        r.content,
+        r.depart_date || '',
+        r.memo,
+        r.pax == null ? '' : String(r.pax)
+      ];
+    });
+    downloadCsv('준투어_상담관리_' + todayKST().replace(/-/g, '') + '.csv', header, body);
+    toast('상담 ' + rows.length.toLocaleString('ko-KR') + '건을 엑셀(CSV)로 내려받았습니다');
+  }
+
   /* ---------------- 이벤트 ---------------- */
   function bindAuth() {
     $('#loginForm').addEventListener('submit', async function (e) {

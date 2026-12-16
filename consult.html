@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261216m">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261216n">
 <style>
   /* 상담관리 독립 페이지 — 예약관리보다 위쪽 부품이 적어서 표가 더 길게 보인다 */
   .xconsult .xsheet__scroll { max-height: calc(100vh - 266px); }
@@ -149,6 +149,7 @@
       <span class="xbar__title">상담 관리<small>JOON TOUR CONSULT</small></span>
       <span class="xbar__spacer"></span>
       <nav class="xbar__nav" aria-label="관리자 페이지 이동">
+        <a class="xbar__btn" href="memo.html" title="메모장">🗒️ 메모장</a>
         <span class="xbar__btn is-active" aria-current="page">📝 상담관리</span>
         <a class="xbar__btn" href="admin.html" title="예약관리">📋 예약관리</a>
         <a class="xbar__btn" href="itinerary.html" title="일정표 제작기">✈️ 일정표</a>
@@ -177,6 +178,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="cSearchInput" type="search" placeholder="이름 · 연락처(뒷자리 4자리) · 지역 · 내용 검색" aria-label="상담 검색어">
       </div>
+      <button class="xbtn" id="cExportBtn" type="button" title="지금 상태 탭·검색에 걸린 상담 전체를 엑셀(CSV)로 내려받습니다">📥 엑셀 저장</button>
       <button class="xbtn xbtn--primary" id="cNewBtn" type="button">+ 상담 추가</button>
     </section>
 
@@ -232,6 +234,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/consult.js?v=20261216b"></script>
+<script src="js/consult.js?v=20261216c"></script>
 </body>
 </html>

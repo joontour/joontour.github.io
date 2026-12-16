@@ -1040,3 +1040,46 @@ thead .xcols th.ccontent .fx-note {
   .cpager__btn { height: 26px; padding: 0 7px; }
   .cpager__nums { display: none; }
 }
+
+/* =============================================================
+   메모장 (memo.html · public.memos)
+   -------------------------------------------------------------
+   상담관리와 같은 엑셀형 표를 쓰되 상태 칸·상태 탭이 없고
+   칸이 다섯 개뿐이다. 내용 칸은 여러 줄(Shift+Enter 줄바꿈).
+   ============================================================= */
+.xcnt { font-size: 11.5px; color: #4a5d52; padding: 0 2px; white-space: nowrap; }
+.xcnt b { color: #1b4d3e; font-weight: 700; font-variant-numeric: tabular-nums; }
+#mSearchWrap input { width: 216px; }
+.xmemo {
+  background: #fff; border: 1px solid #d9dedb; border-top: none;
+  border-radius: 0 0 9px 9px; box-shadow: 0 8px 24px rgba(40, 55, 47, .07);
+  overflow: hidden;
+}
+.xmemo .xsheet { border: none; border-radius: 0; box-shadow: none; background: transparent; }
+table.xmgrid { min-width: 1074px; }
+table.xmgrid tbody td { height: 34px; }
+table.xmgrid tbody th.xgutter { border-left: 3px solid #9dbcb0; }
+table.xmgrid td.mctext { white-space: normal; vertical-align: middle; padding: 1px 7px; }
+table.xmgrid td.mctext textarea.cellin {
+  width: 100%; height: 32px; max-height: 190px; border: 0; background: transparent;
+  outline: none; resize: none; overflow: auto; font: inherit; color: inherit;
+  padding: 5px 0; margin: 0; line-height: 1.45; display: block;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+table.xmgrid td.mname input.cellin { color: #1b4ea0; font-weight: 700; }
+.xmemo tfoot .xfoot th, .xmemo tfoot .xfoot td {
+  background: #eceee9; color: #2c3a33; font-weight: 700;
+  border-top: 2px solid #bfc9c1; border-bottom: none;
+  font-variant-numeric: tabular-nums;
+}
+.xmemo tfoot .xfoot th.xgutter {
+  background: #dfe4de; color: #4a5d52; font-size: 10.5px; text-align: center;
+}
+thead .xcols th.mcontent .fx-note {
+  font-size: 9.5px; font-weight: 500; color: #97a39d; margin-left: 4px;
+  border: 1px solid #d5dbd7; border-radius: 3px; padding: 0 3px;
+}
+@media (max-width: 760px) {
+  .xmemo .xsheet__scroll { max-height: none; }
+  table.xmgrid { min-width: 900px; }
+}
