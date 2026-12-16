@@ -9,8 +9,10 @@
    ▶ 📥 엑셀 저장 → 지금 검색에 걸린 메모 전체를 UTF-8 BOM CSV 로 내려받기
    -------------------------------------------------------------
    상담관리(consult.html)와 같은 엑셀형 UI 를 쓰되 훨씬 단순하다.
-   상태 칸·상태 탭은 없고, 칸은 네 개다.
-     #  |  메모 날짜  |  내용 (지역·상품)  |  관련 사람  |  비고
+   상태 칸·상태 탭은 없고, 칸은 다섯 개다.
+     #  |  메모 날짜  |  상품  |  내용  |  관련 사람  |  비고
+   · 메모 날짜와 상품은 같은 폭(96px). 내용이 남는 폭을 모두 갖고, 비고는 260px.
+   · DB 컬럼은 그대로 — 상품 = region, 관련 사람 = person, 비고 = note.
    ============================================================= */
 (function () {
   'use strict';
@@ -242,7 +244,7 @@
   /* =============================================================
      메모장 — public.memos
      ============================================================= */
-  const M_COLS = ['memo_date', 'content', 'person', 'note'];
+  const M_COLS = ['memo_date', 'region', 'content', 'person', 'note'];
   const M_MISSING = '메모장 표(public.memos)가 DB에 아직 없습니다. supabase/memos.sql 을 Supabase SQL Editor에서 한 번 실행해 주세요.';
 
   function normalizeMemo(r) {
@@ -296,7 +298,7 @@
 
   async function loadMemos() {
     const tbody = $('#mRows');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6f7a74;padding:34px">메모장을 불러오는 중…</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#6f7a74;padding:34px">메모장을 불러오는 중…</td></tr>';
     let res;
     try {
       res = await state.sb.from('memos').select('*')
@@ -324,7 +326,7 @@
     const text = missing ? M_MISSING : ('메모장을 불러오지 못했습니다 · ' + esc(msg));
     const tbody = $('#mRows');
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="6">' +
+      tbody.innerHTML = '<tr><td colspan="7">' +
         '<div class="xempty"><h3>메모장을 열 수 없습니다</h3><p>' + text + '</p></div></td></tr>';
     }
     const tf = $('#mFoot'); if (tf) tf.innerHTML = '';
@@ -349,7 +351,7 @@
     renderCount(rows.length, state.mrows.length);
     if (!rows.length) {
       const hasAny = state.mrows.length > 0;
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:#6f7a74">' +
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:#6f7a74">' +
         (hasAny ? '조건에 맞는 메모가 없습니다. 검색어를 바꿔 보세요.' : '아직 메모가 없습니다. <b>+ 메모 추가</b>로 첫 메모를 적어 보세요.') +
         '</td></tr>';
       renderFoot([], 0);
@@ -379,9 +381,10 @@
     return '<tr data-mid="' + esc(r.id) + '">' +
       '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
       mInput('memo_date', fmtCellDate(r.memo_date), { ci: 0, td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '메모 날짜', title: fmtLongDate(r.memo_date) }) +
-      '<td class="mctext" data-ci="1"><textarea class="cellin" data-c="content" rows="1" spellcheck="false" aria-label="내용 (지역·상품)">' + esc(r.content) + '</textarea></td>' +
-      mInput('person', r.person, { ci: 2, td: 'mname', maxlength: 120, label: '관련 사람' }) +
-      mInput('note', r.note, { ci: 3, maxlength: 2000, label: '비고' }) +
+      mInput('region', r.region, { ci: 1, td: 'mregion', maxlength: 120, label: '상품', title: r.region }) +
+      '<td class="mctext" data-ci="2"><textarea class="cellin" data-c="content" rows="1" spellcheck="false" aria-label="내용">' + esc(r.content) + '</textarea></td>' +
+      mInput('person', r.person, { ci: 3, td: 'mname', maxlength: 120, label: '관련 사람' }) +
+      '<td class="mctext mntext" data-ci="4"><textarea class="cellin" data-c="note" rows="1" spellcheck="false" aria-label="비고">' + esc(r.note) + '</textarea></td>' +
       '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-mmenu="' + esc(r.id) + '" aria-label="메모 행 메뉴">⋯</button></td>' +
       '</tr>';
   }
@@ -395,7 +398,7 @@
       : rows.length + '건';
     tf.innerHTML = '<tr class="xfoot">' +
       '<th class="xgutter" title="지금 표시된 메모 건수">합계</th>' +
-      '<td class="xfoot__rows" colspan="4">' + label + '</td>' +
+      '<td class="xfoot__rows" colspan="5">' + label + '</td>' +
       '<td class="xact"></td></tr>';
   }
 
@@ -408,7 +411,7 @@
       (shown !== all.length ? ' · 검색 결과 <b>' + shown.toLocaleString('ko-KR') + '</b>건' : '') +
       (today ? ' · 오늘 <b>' + today + '</b>건' : '') +
       '<span class="xcstat__spacer"></span>' +
-      '<span class="xcstat__hint"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Shift</kbd>·<kbd>Alt</kbd>+<kbd>Enter</kbd> 내용 줄바꿈 · <kbd>Esc</kbd> 입력 취소</span>';
+      '<span class="xcstat__hint"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Shift</kbd>·<kbd>Alt</kbd>+<kbd>Enter</kbd> 내용·비고 줄바꿈 · <kbd>Esc</kbd> 입력 취소</span>';
   }
 
   function mAutoSize(ta) {
@@ -482,14 +485,9 @@
     } else {
       const v = String(el.value || '').trim();
       next = v;
-      if (col === 'content') {
-        el.value = v;
-        if (next !== prev) { patch.content = v; row.content = v; }
-        mAutoSize(el);
-      } else {
-        el.value = v;
-        if (next !== prev) { patch[col] = v; row[col] = v; }
-      }
+      el.value = v;
+      if (next !== prev) { patch[col] = v; row[col] = v; }
+      if (el.tagName === 'TEXTAREA') mAutoSize(el);
     }
     el.dataset.prev = next;
 
@@ -619,7 +617,8 @@
   }
 
   async function deleteMemo(row) {
-    const label = (row.content ? String(row.content).split('\n')[0].slice(0, 40) : '내용 없음') +
+    const label = (row.region ? '[' + row.region + '] ' : '') +
+      (row.content ? String(row.content).split('\n')[0].slice(0, 40) : '내용 없음') +
       (row.memo_date ? ' · ' + fmtLongDate(row.memo_date) : '');
     if (!window.confirm('이 메모 행을 삭제할까요?\n\n' + label + '\n\n삭제하면 되돌릴 수 없습니다.')) return;
     const res = await state.sb.from('memos').delete().eq('id', row.id);
@@ -791,9 +790,9 @@
     if (!state.mLoaded) { toast('메모장을 아직 불러오지 못했습니다', true); return; }
     const rows = mFiltered();
     if (!rows.length) { toast('내려받을 메모가 없습니다', true); return; }
-    const header = ['메모 날짜', '내용 (지역·상품)', '관련 사람', '비고'];
+    const header = ['메모 날짜', '상품', '내용', '관련 사람', '비고'];
     const body = rows.map(function (r) {
-      return [csvDate(r.memo_date), r.content, r.person, r.note];
+      return [csvDate(r.memo_date), r.region, r.content, r.person, r.note];
     });
     downloadCsv('준투어_메모장_' + stampToday() + '.csv', header, body);
     toast('메모 ' + rows.length.toLocaleString('ko-KR') + '건을 엑셀(CSV)로 내려받았습니다');
@@ -833,6 +832,9 @@
       if (!text) return;
       const probe = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
       if (probe.indexOf('\t') < 0 && probe.indexOf('\n') < 0) return;
+      /* 내용·비고(여러 줄 칸)에 탭 없이 여러 줄을 붙이면 칸 안 줄바꿈으로 둔다.
+         (예전에는 아래 줄 메모를 덮어쓰는 사고가 났다) */
+      if (el.tagName === 'TEXTAREA' && probe.indexOf('\t') < 0) return;
       e.preventDefault();
       mPasteBlock(el, text);
     });
