@@ -728,6 +728,8 @@
       paintCalculated();
       /* 항공 시간을 고쳤으면 1일차·마지막 날 시간 칸을 출발·도착 줄에 다시 붙인다 */
       if (t.type === 'flt' && syncDayTimes()) renderSheet();
+      /* 골프장·티업 줄을 다 지우면 그 줄은 표에서 빠진다 */
+      if (t.type === 'day' && t.k === 'golf' && !String((state.days[t.i] || {}).golf || '').trim()) renderSheet();
       /* 비고가 비면 인쇄·이미지에서 빠지도록 표시만 바꾼다 */
       if (t.type === 'field' && t.k === 'memo') {
         var tr = el.closest ? el.closest('tr') : null;
