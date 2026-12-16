@@ -44,6 +44,24 @@
   function won(v) { return num(v).toLocaleString('ko-KR'); }
   function pad(n) { return String(n).padStart(2, '0'); }
 
+  /* 수익 칸 값 읽기 — 빈 칸(null)과 직접 넣은 0을 구분한다.
+     2026-12-16 대표님 요청: "0을 입력할 수 있게 해 줘" —
+     미입력(빈 칸)은 미정산, 직접 넣은 0은 '정산했고 수익 0원'으로 본다. */
+  function numOrNull(v) {
+    if (v == null) return null;
+    const s = String(v).trim();
+    if (!s || s === '-') return null;
+    return num(s);
+  }
+  function zeroToNull(v) {
+    const n = Number(v) || 0;
+    return n === 0 ? null : n;
+  }
+  /* DB(depositor)에 쓰는 수익 토큰 — 빈 칸은 '-', 0은 '0' */
+  function profitToken(v) {
+    return v == null || v === '' ? '-' : String(Number(v) || 0);
+  }
+
   function todayKST() {
     // en-CA → YYYY-MM-DD
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -237,10 +255,10 @@
     const hasSplit = Object.prototype.hasOwnProperty.call(r, 'profit_direct');
     if (hasPax || hasSplit) {
       const direct = num(r.direct_pax), agency = num(r.agency_pax), air = num(r.air_pax);
-      let pd = num(r.profit_direct), pa = num(r.profit_agency), pv = num(r.profit_air);
+      let pd = numOrNull(r.profit_direct), pa = numOrNull(r.profit_agency), pv = numOrNull(r.profit_air);
       if (!hasSplit) {
         const al = allocateProfit(direct, agency, air, num(r.profit));
-        pd = al.direct; pa = al.agency; pv = al.air;
+        pd = zeroToNull(al.direct); pa = zeroToNull(al.agency); pv = zeroToNull(al.air);
       }
       return {
         direct: direct, agency: agency, air: air,
@@ -252,7 +270,7 @@
     const m = s.match(/PAX\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/i);
     const out = {
       direct: 0, agency: 0, air: 0,
-      pDirect: 0, pAgency: 0, pAir: 0,
+      pDirect: null, pAgency: null, pAir: null,
       native: false, split: false, legacyProfit: 0
     };
     if (m) {
@@ -264,16 +282,26 @@
       else if (/여행사모객/.test(memo)) out.agency = Number(r.pax);
       else out.direct = Number(r.pax);
     }
-    const split = s.match(/수익\s*(-?\d+)\s*\/\s*(-?\d+)\s*\/\s*(-?\d+)/);
-    if (split) {
-      out.pDirect = num(split[1]); out.pAgency = num(split[2]); out.pAir = num(split[3]);
+    /* 현재 저장 형식(2026-12-16~) : "PAX a/b/c · 수익 v2 x/y/z"
+       x·y·z 의 '-' 는 미입력(빈 칸), 숫자(0 포함)는 직접 넣은 값 */
+    const v2 = s.match(/수익\s*v2\s*(-?\d+|-)\s*\/\s*(-?\d+|-)\s*\/\s*(-?\d+|-)/i);
+    if (v2) {
+      out.pDirect = numOrNull(v2[1]); out.pAgency = numOrNull(v2[2]); out.pAir = numOrNull(v2[3]);
       out.split = true;
     } else {
-      const legacy = s.match(/수익\s*(-?\d+)/);
-      if (legacy) {
-        out.legacyProfit = num(legacy[1]);
-        const al = allocateProfit(out.direct, out.agency, out.air, out.legacyProfit);
-        out.pDirect = al.direct; out.pAgency = al.agency; out.pAir = al.air;
+      const split = s.match(/수익\s*(-?\d+)\s*\/\s*(-?\d+)\s*\/\s*(-?\d+)/);
+      if (split) {
+        /* 예전 "수익 a/b/c" — 0 은 나머지 칸을 채우던 기본값이었으므로 빈 칸으로 읽는다
+           (그때는 0을 직접 입력할 수 없어 0은 모두 기본값이다) */
+        out.pDirect = zeroToNull(split[1]); out.pAgency = zeroToNull(split[2]); out.pAir = zeroToNull(split[3]);
+        out.split = true;
+      } else {
+        const legacy = s.match(/수익\s*(-?\d+)/);
+        if (legacy) {
+          out.legacyProfit = num(legacy[1]);
+          const al = allocateProfit(out.direct, out.agency, out.air, out.legacyProfit);
+          out.pDirect = zeroToNull(al.direct); out.pAgency = zeroToNull(al.agency); out.pAir = zeroToNull(al.air);
+        }
       }
     }
     return out;
@@ -293,6 +321,8 @@
         direct_pax: row.direct || 0, agency_pax: row.agencyPax || 0, air_pax: row.air || 0
       };
       if (row.splitNative) {
+        /* 정식 컬럼을 쓸 때도 빈 칸(null)과 직접 넣은 0을 구분하려면 컬럼이 nullable 이어야 한다.
+           (지금 운영 DB에는 아직 이 컬럼들이 없어 아래 보관용 depositor 경로를 쓴다) */
         patch.profit_direct = row.pDirect || 0;
         patch.profit_agency = row.pAgency || 0;
         patch.profit_air = row.pAir || 0;
@@ -303,7 +333,7 @@
     }
     return {
       depositor: 'PAX ' + (row.direct || 0) + '/' + (row.agencyPax || 0) + '/' + (row.air || 0) +
-        ' · 수익 ' + (row.pDirect || 0) + '/' + (row.pAgency || 0) + '/' + (row.pAir || 0)
+        ' · 수익 v2 ' + profitToken(row.pDirect) + '/' + profitToken(row.pAgency) + '/' + profitToken(row.pAir)
     };
   }
 
@@ -347,6 +377,10 @@
   /* 수익 합계 */
   function profitTotal(row) {
     return (Number(row.pDirect) || 0) + (Number(row.pAgency) || 0) + (Number(row.pAir) || 0);
+  }
+  /* 수익 칸이 하나라도 입력됐는가 — 직접 넣은 0도 입력으로 본다 */
+  function profitAny(row) {
+    return row.pDirect != null || row.pAgency != null || row.pAir != null;
   }
 
   /* 인원 합계 = 직판 + 여행사 + 항공  */
@@ -1189,10 +1223,10 @@
         inputCell('extra', r.extra ? won(r.extra) : '', { td: 'xnum xc-money', inputmode: 'numeric', maxlength: 12, label: '추가비용' }) +
         inputCell('deposit', r.deposit ? won(r.deposit) : '', { td: 'xnum xc-money', inputmode: 'numeric', maxlength: 12, label: '예약금' }) +
         '<td class="xcalc xc-money" data-calc="due">' + (blankCalc ? '' : '<strong>' + won(due) + '</strong>') + '</td>' +
-        inputCell('profit_direct', r.pDirect ? won(r.pDirect) : '', { td: 'xnum xprofit xprofit--direct', inputmode: 'numeric', maxlength: 12, label: '직판수익' }) +
-        inputCell('profit_agency', r.pAgency ? won(r.pAgency) : '', { td: 'xnum xprofit xprofit--agency', inputmode: 'numeric', maxlength: 12, label: '여행사수익' }) +
-        inputCell('profit_air', r.pAir ? won(r.pAir) : '', { td: 'xnum xprofit xprofit--air', inputmode: 'numeric', maxlength: 12, label: '항공수익' }) +
-        '<td class="xprofit xprofit--total xc-money" data-calc="profit">' + (r.pDirect || r.pAgency || r.pAir ? '<strong>' + won(profitTotal(r)) + '</strong>' : '') + '</td>' +
+        inputCell('profit_direct', r.pDirect == null ? '' : won(r.pDirect), { td: 'xnum xprofit xprofit--direct', inputmode: 'numeric', maxlength: 12, label: '직판수익' }) +
+        inputCell('profit_agency', r.pAgency == null ? '' : won(r.pAgency), { td: 'xnum xprofit xprofit--agency', inputmode: 'numeric', maxlength: 12, label: '여행사수익' }) +
+        inputCell('profit_air', r.pAir == null ? '' : won(r.pAir), { td: 'xnum xprofit xprofit--air', inputmode: 'numeric', maxlength: 12, label: '항공수익' }) +
+        '<td class="xprofit xprofit--total xc-money" data-calc="profit">' + (profitAny(r) ? '<strong>' + won(profitTotal(r)) + '</strong>' : '') + '</td>' +
         '<td class="xmemo"><textarea class="cellin" data-col="memo" rows="1" maxlength="2000" spellcheck="false" aria-label="메모">' + esc(r.memo) + '</textarea></td>' +
         '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-menu="' + esc(r.id) + '" aria-label="행 메뉴">⋯</button></td>' +
         '</tr>';
@@ -1318,11 +1352,13 @@
     if (tdTotal) tdTotal.innerHTML = blank ? '' : '<strong>' + won(total) + '</strong>';
     if (tdDue) tdDue.innerHTML = blank ? '' : '<strong>' + won(due) + '</strong>';
 
-    /* 총수익 = 직판수익 + 여행사수익 + 항공수익 (자동 계산) */
-    const pSum = num(digits(readVal(tr, 'profit_direct'))) + num(digits(readVal(tr, 'profit_agency'))) +
-      num(digits(readVal(tr, 'profit_air')));
+    /* 총수익 = 직판수익 + 여행사수익 + 항공수익 (자동 계산)
+       세 칸이 모두 빈 칸일 때만 빈 칸 — 직접 넣은 0도 입력으로 보고 '0'을 보여 준다 */
+    const pRaw = [readVal(tr, 'profit_direct'), readVal(tr, 'profit_agency'), readVal(tr, 'profit_air')];
+    const pEntered = pRaw.some(function (v) { return String(v == null ? '' : v).trim() !== ''; });
+    const pSum = num(digits(pRaw[0])) + num(digits(pRaw[1])) + num(digits(pRaw[2]));
     const tdProfit = tr.querySelector('[data-calc="profit"]');
-    if (tdProfit) tdProfit.innerHTML = pSum ? '<strong>' + won(pSum) + '</strong>' : '';
+    if (tdProfit) tdProfit.innerHTML = pEntered ? '<strong>' + won(pSum) + '</strong>' : '';
 
     const depart = tr.querySelector('input[data-col="depart_date"]');
     const iso = depart ? parseDateInput(depart.value) : null;
@@ -1412,9 +1448,9 @@
     if (col === 'direct') return row.direct ? String(row.direct) : '';
     if (col === 'agency_pax') return row.agencyPax ? String(row.agencyPax) : '';
     if (col === 'air') return row.air ? String(row.air) : '';
-    if (col === 'profit_direct') return row.pDirect ? String(row.pDirect) : '';
-    if (col === 'profit_agency') return row.pAgency ? String(row.pAgency) : '';
-    if (col === 'profit_air') return row.pAir ? String(row.pAir) : '';
+    if (col === 'profit_direct') return row.pDirect == null ? '' : String(row.pDirect);
+    if (col === 'profit_agency') return row.pAgency == null ? '' : String(row.pAgency);
+    if (col === 'profit_air') return row.pAir == null ? '' : String(row.pAir);
     if (col === 'price' || col === 'extra' || col === 'deposit') return String(row[col] || 0);
     if (col === 'leader') return row.leader || '';
     return row[col] == null ? '' : String(row[col]);
@@ -1466,12 +1502,14 @@
         patch.pax = row.pax;
       }
     } else if (col === 'profit_direct' || col === 'profit_agency' || col === 'profit_air') {
-      const v = num(digits(raw));
-      next = v ? String(v) : '';
+      /* 빈 칸으로 지우면 미입력(null), '0'을 넣으면 정산한 0원으로 남긴다 */
+      const rawTrim = String(raw == null ? '' : raw).trim();
+      const v = rawTrim === '' ? null : num(digits(rawTrim));
+      next = v == null ? '' : String(v);
       if (col === 'profit_direct') row.pDirect = v;
       else if (col === 'profit_agency') row.pAgency = v;
       else row.pAir = v;
-      input.value = v ? won(v) : '';
+      input.value = v == null ? '' : won(v);
       if (next !== prev) Object.assign(patch, extraPatch(row));
     } else if (col === 'price' || col === 'extra' || col === 'deposit') {
       const v = num(digits(raw));
@@ -1664,7 +1702,8 @@
         ddayText(r), r.reserved_at || '', r.depart_date || '', r.agency, r.leader,
         r.direct || '', r.agencyPax || '', r.air || '', r.itinerary, r.region, r.land,
         r.price || 0, totalOf(r), extraOf(r), r.deposit || 0, dueOf(r),
-        r.pDirect || '', r.pAgency || '', r.pAir || '', profitTotal(r) || '',
+        r.pDirect == null ? '' : r.pDirect, r.pAgency == null ? '' : r.pAgency,
+        r.pAir == null ? '' : r.pAir, profitAny(r) ? profitTotal(r) : '',
         r.memo, r.status
       ].map(csvCell).join(','));
     });
@@ -1755,7 +1794,10 @@
       const p = {}; p[col] = toInt(text, 200); return p;
     }
     if (col === 'profit_direct' || col === 'profit_agency' || col === 'profit_air') {
-      const p = {}; p[col] = num(digits(text)); return p;
+      /* 빈 칸은 미입력(null), '-' 는 빈 칸으로 보아 지운다 */
+      const s = String(text == null ? '' : text).trim();
+      const v = (s === '' || s === '-') ? null : num(digits(s));
+      const p = {}; p[col] = v; return p;
     }
     if (col === 'leader') {
       return { leader_name: text, customer_name: text || '미입력' };
@@ -1775,16 +1817,23 @@
       else if (k === 'deposit_amount') row.deposit = Number(v) || 0;
       else if (k === 'land_company') row.land = v;
       else if (k === 'total_amount') row.legacyTotal = Number(v) || 0;
-      else if (k === 'depositor') row.depositor = v;
+      else if (k === 'depositor') {
+        row.depositor = v;
+        /* 보관용 문자열이 바뀌면 화면 행의 모객·수익 값도 다시 읽는다 */
+        const ex = parseExtra({ depositor: v, pax: row.pax, memo: row.memo });
+        row.direct = ex.direct; row.agencyPax = ex.agency; row.air = ex.air;
+        row.pDirect = ex.pDirect; row.pAgency = ex.pAgency; row.pAir = ex.pAir;
+        row.splitStored = !!ex.split;
+      }
       else if (k === 'direct_pax') row.direct = Number(v) || 0;
       else if (k === 'agency_pax') row.agencyPax = Number(v) || 0;
       else if (k === 'air_pax') row.air = Number(v) || 0;
-      else if (k === 'profit_direct') row.pDirect = Number(v) || 0;
-      else if (k === 'profit_agency') row.pAgency = Number(v) || 0;
-      else if (k === 'profit_air') row.pAir = Number(v) || 0;
+      else if (k === 'profit_direct') row.pDirect = numOrNull(v);
+      else if (k === 'profit_agency') row.pAgency = numOrNull(v);
+      else if (k === 'profit_air') row.pAir = numOrNull(v);
       else if (k === 'profit') {
         const al = allocateProfit(row.direct, row.agencyPax, row.air, Number(v) || 0);
-        row.pDirect = al.direct; row.pAgency = al.agency; row.pAir = al.air;
+        row.pDirect = zeroToNull(al.direct); row.pAgency = zeroToNull(al.agency); row.pAir = zeroToNull(al.air);
       }
       else if (k in row) row[k] = v;
     });
@@ -1883,9 +1932,9 @@
           const merged = {
             direct: payload.direct || 0, agencyPax: payload.agency_pax || 0,
             air: payload.air || 0,
-            pDirect: payload.profit_direct || 0,
-            pAgency: payload.profit_agency || 0,
-            pAir: payload.profit_air || 0,
+            pDirect: ('profit_direct' in payload) ? payload.profit_direct : null,
+            pAgency: ('profit_agency' in payload) ? payload.profit_agency : null,
+            pAir: ('profit_air' in payload) ? payload.profit_air : null,
             nativeExtra: false, splitNative: false
           };
           delete payload.direct; delete payload.agency_pax; delete payload.air;
@@ -2161,9 +2210,9 @@
           else if (col === 'direct') input.value = row.direct ? String(row.direct) : '';
           else if (col === 'agency_pax') input.value = row.agencyPax ? String(row.agencyPax) : '';
           else if (col === 'air') input.value = row.air ? String(row.air) : '';
-          else if (col === 'profit_direct') input.value = row.pDirect ? won(row.pDirect) : '';
-          else if (col === 'profit_agency') input.value = row.pAgency ? won(row.pAgency) : '';
-          else if (col === 'profit_air') input.value = row.pAir ? won(row.pAir) : '';
+          else if (col === 'profit_direct') input.value = row.pDirect == null ? '' : won(row.pDirect);
+          else if (col === 'profit_agency') input.value = row.pAgency == null ? '' : won(row.pAgency);
+          else if (col === 'profit_air') input.value = row.pAir == null ? '' : won(row.pAir);
           else if (col === 'pax') input.value = row.pax ? String(row.pax) : '';
           else if (col === 'price' || col === 'extra' || col === 'deposit') input.value = row[col] ? won(row[col]) : '';
           else input.value = row[col] || '';
