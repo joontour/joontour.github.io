@@ -2125,8 +2125,7 @@
   /* 툴바 — ＋ 하루 / − 하루 / 항공스케줄 표시·숨김 */
   function addOneDay() {
     if (state.nights >= 40) { toast('박수는 40박까지입니다.'); return; }
-    state.days.splice(Math.max(1, state.days.length - 1), 0, blankDay());
-    state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
+    state.nights = state.nights + 1;
     fitDays();
     applyFlightTimes();
     renderDayList();
@@ -2137,12 +2136,8 @@
 
   function removeOneDay() {
     if (state.nights <= 1) { toast('박수는 1박 이상이어야 합니다.'); return; }
-    var at = state.days.length - 2;
-    if (at < 1) { toast('더 줄일 수 없습니다.'); return; }
-    var gone = state.days.splice(at, 1)[0];
-    if (!Array.isArray(state._spare)) state._spare = [];
-    state._spare.push(gone);
-    state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
+    if (state.days.length <= 2) { toast('더 줄일 수 없습니다.'); return; }
+    state.nights = state.nights - 1;
     fitDays();
     applyFlightTimes();
     renderDayList();
@@ -2282,23 +2277,66 @@
     $('dayList').innerHTML = html;
   }
 
+  /* 마지막 체류일(묶음) 인덱스 — 묶인 날이 없으면 -1 */
+  function lastGroupIdx() {
+    var idx = -1;
+    for (var i = 0; i < state.days.length; i++) {
+      if (state.days[i] && state.days[i].group) idx = i;
+    }
+    return idx;
+  }
+
+  /* 하루를 끼워 넣을 자리
+     · 체류일 묶음이 있으면 그 묶음 끝 다음 (묶음이 하루 늘어남)
+     · 없으면 귀국 전날 앞 (마지막 날은 늘 귀국일) */
+  function dayInsertIndex() {
+    var n = state.days.length;
+    var gi = lastGroupIdx();
+    if (gi >= 0) return Math.min(gi + 1, n);
+    if (n <= 2) return Math.max(1, n - 1);
+    return Math.max(1, n - 2);
+  }
+
+  /* 하루를 빼낼 자리 — 체류일 묶음의 가장 뒤쪽 날.
+     첫날(0)과 마지막 두 날(귀국 전날·귀국일)은 되도록 건드리지 않는다 */
+  function dayCutIndex() {
+    var n = state.days.length;
+    if (n <= 3) return Math.max(1, n - 2);
+    var gi = lastGroupIdx();
+    if (gi >= 0) return Math.min(gi, n - 3);
+    return Math.max(1, n - 3);
+  }
+
   /* 칸 수를 맞춘다 — 줄어든 날은 버리지 않고 _spare 에 담아 두었다가 늘어나면 되살린다
      (당일귀국 ↔ 밤비행귀국 전환으로 하루가 줄었다 늘어도 적어 둔 내용이 살아 있음) */
   function fitDays() {
     var need = Math.max(1, dayCount());
     if (!Array.isArray(state._spare)) state._spare = [];
     var guard = 0;
-    /* 늘어난 하루는 귀국일(마지막 날) 앞에 넣는다 — 마지막 줄이 꼭 귀국일이 되도록 */
+    /* 늘어난 하루는 체류일 묶음 안으로 — 마지막 두 날(레이트 체크아웃·귀국일)은 그대로 둔다 */
     while (state.days.length < need && guard++ < 200) {
       var back = state._spare.pop();
-      var nd = back ? dayNorm(back) : blankDay();
-      if (!state.days.length) state.days.push(nd);
-      else state.days.splice(Math.max(1, state.days.length - 1), 0, nd);
+      var nd = back ? dayNorm(back) : null;
+      if (!state.days.length) { state.days.push(nd || blankDay()); continue; }
+      var gi = lastGroupIdx();
+      var src = gi >= 0 ? (state.days[gi] || blankDay()) : null;
+      if (!nd) {
+        /* 새 날 — 묶음 안이면 지역·시간을 물려받아 「체류일」 한 줄에 자연스럽게 합쳐진다 */
+        nd = src ? { region: src.region || '', time: src.time || '', group: true, schedule: '', meals: '' }
+                 : blankDay();
+      } else if (src && !String(nd.schedule || '').trim() && !String(nd.meals || '').trim()) {
+        /* 되살린 날이 비어 있으면 묶음 표시·지역·시간만 맞춘다 (적어 둔 내용은 건드리지 않음) */
+        nd.group = true;
+        if (!nd.region) nd.region = src.region || '';
+        if (!nd.time) nd.time = src.time || '';
+      }
+      state.days.splice(Math.min(dayInsertIndex(), state.days.length), 0, nd);
     }
     guard = 0;
-    /* 줄어든 하루는 귀국일 바로 앞 날부터 _spare 에 담아 둔다 (되살릴 수 있게) */
+    /* 줄어든 하루는 체류일 묶음의 뒤쪽 날부터 _spare 에 담아 둔다 (되살릴 수 있게) */
     while (state.days.length > need && guard++ < 200) {
-      var cut = Math.max(1, state.days.length - 2);
+      var cut = dayCutIndex();
+      if (cut < 1 || cut > state.days.length - 2) cut = Math.max(1, state.days.length - 2);
       state._spare.push(state.days.splice(cut, 1)[0]);
     }
   }
