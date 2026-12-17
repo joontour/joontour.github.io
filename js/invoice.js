@@ -518,11 +518,11 @@
     h += '<tr class="dep"><th>예약금</th>' +
       '<td class="num"' + CE + ' data-edit="bucket" data-b="deposit" data-k="amount"' + phAttr('0') + '>' +
       (isBlank(state.deposit.amount) ? '' : esc(fmt(state.deposit.amount))) + '</td>' +
-      '<td class="due" colspan="2"' + CE + ' data-edit="bucket" data-b="deposit" data-k="due"' + phAttr('YYYY-MM-DD까지 입금 부탁드립니다.') + '>' + esc(state.deposit.due) + '</td>' +
+      '<td class="due" colspan="2"' + CE + ' data-edit="bucket" data-b="deposit" data-k="due"' + phAttr('YYYY-MM-DD까지') + '>' + esc(state.deposit.due) + '</td>' +
       '<td class="note"' + CE + ' data-edit="bucket" data-b="deposit" data-k="note"' + phAttr('취소·환불 규정') + '>' + esc(state.deposit.note) + '</td></tr>';
     h += '<tr class="bal"><th>잔금</th>' +
       '<td class="num amount" id="cellBal" title="TOTAL − 예약금 자동 계산">' + balanceText() + '</td>' +
-      '<td class="due" colspan="2"' + CE + ' data-edit="bucket" data-b="balance" data-k="due"' + phAttr('YYYY-MM-DD까지 입금 부탁드립니다.') + '>' + esc(state.balance.due) + '</td>' +
+      '<td class="due" colspan="2"' + CE + ' data-edit="bucket" data-b="balance" data-k="due"' + phAttr('YYYY-MM-DD까지') + '>' + esc(state.balance.due) + '</td>' +
       '<td class="note"' + CE + ' data-edit="bucket" data-b="balance" data-k="account"' + phAttr('계좌') + '>' + esc(state.balance.account) + '</td></tr>';
     return h + '</tbody></table>';
   }
@@ -1224,9 +1224,25 @@
     });
     out.nights = parseInt(out.nights, 10) || base.nights;
     out.golfMode = !!out.golfMode;
+    /* 예전에 콜른 없이 적어 둔 시간(1930)도 19:30 으로 — 항공스케줄과 일정표 시간 칸 둘 다 */
+    ['in', 'out'].forEach(function (k) {
+      var leg = out.flt[k];
+      if (!leg) return;
+      leg.dep = fmtTime(leg.dep);
+      leg.arr = fmtTime(leg.arr);
+    });
+    out.days.forEach(function (d) { d.time = normalizeTimeCell(d.time); });
     /* DATE가 '@today'로 남아 있으면 오늘 날짜로 확정 — 저장할 때는 항상 실제 날짜(YYYY-MM-DD)로 저장된다 */
     if (out.date === TODAY) out.date = iso(new Date());
     return out;
+  }
+
+  /* 일정표 시간 칸 — 숫자만 적힌 줄(1930 · 930)은 19:30 · 09:30 으로. 「전 일」같은 글자는 그대로 */
+  function normalizeTimeCell(v) {
+    return String(v == null ? '' : v).split('\n').map(function (line) {
+      var t = line.trim();
+      return /^\d{3,4}$/.test(t) ? fmtTime(t) : line;
+    }).join('\n');
   }
 
   function scheduleSave() {

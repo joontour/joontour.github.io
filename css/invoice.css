@@ -292,7 +292,10 @@ html.capturing .sheet .tb--money .bal [contenteditable="true"]{
 /* 잔금 계좌(법인 계좌) — 조금 더 진하고 굵게 */
 .tb--money .bal .note{font-weight:800;color:#1B365D;letter-spacing:0}
 .tb--money .bal .due{color:#1B365D;font-weight:700}
+  /* 예약금·잔금 줄의 기한 칸 — 빈 칸의 안내문(플레이스홀더)이 두 줄로 넘어가
+   예약금 줄만 높아지지 않게 한 줄로 둔다 (대표님 2026-12-17) */
 .tb--money .due{font-size:12px;color:#33465c}
+.sheet .tb--money .due[contenteditable][data-ph]:empty::before{white-space:nowrap}
 .tb--money tr.is-off{display:none}
 
 /* 확정 일정표 — 지역 · 시간 · 여행일정 세 칸은 위에서부터 같은 줄 높이(18px)로 맞춘다
