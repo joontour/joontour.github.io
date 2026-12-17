@@ -205,10 +205,11 @@ h1,h2,p{margin:0}
 .sheet__lh{display:block;width:100%;height:auto}
 .sheet__pad{padding:15px 26px 0}
 
-/* 제목 · ※ 안내 줄 · DATE/ATTN/FROM — 오른쪽 날짜 줄은 아래로 내려 ※ 안내 줄과 같은 높이에서 표 바로 위에 붙는다 */
+/* 제목 · ※ 안내 줄 · DATE/ATTN/FROM — 오른쪽 날짜 줄은 아래로 내려 ※ 안내 줄과 같은 높이에서 표 바로 위에 붙는다
+   제목은 아래 여백 8px 로 ※ 줄 위로 살짝 올린다 — ※ 줄·DATE/ATTN/FROM 은 표 바로 위 그대로 (대표님 2026-12-17) */
 .inv-head{display:flex;align-items:flex-end;gap:14px;margin-bottom:0}
 .inv-head__l{flex:1 1 auto;min-width:0}
-.inv-title{margin:0;font-size:19px;font-weight:700;color:#16233a;letter-spacing:-.025em;line-height:1.15}
+.inv-title{margin:0 0 8px;font-size:19px;font-weight:700;color:#16233a;letter-spacing:-.025em;line-height:1.15}
 .inv-title i{font-style:normal;color:var(--accent);margin-right:5px;font-size:13px;vertical-align:2px}
 /* ※ 안내 줄 — 제목에 바짝 붙여 아래 요약표 바로 위에 (대표님 2026-12-17) */
 .inv-notice{margin:0;font-size:11.6px;color:#c0392b;font-weight:500;line-height:1.35;letter-spacing:-.012em}
@@ -308,6 +309,14 @@ html.capturing .sheet .tb--money .bal [contenteditable="true"]{
   font-variant-numeric:tabular-nums;padding:5px 4px;cursor:pointer;
 }
 .tb--day .d-day small{display:block;font-size:10px;font-weight:500;color:#8391a0;letter-spacing:0}
+/* 마지막 날 일자 칸 — 출발일(위)·도착일(아래) 두 줄을 지역·시간·여행일정의 출발·도착 줄과 나란히 (대표님 2026-12-17)
+   두 줄 다 클릭해 고치고, 「N일차」는 그 아래에 둔다 */
+.tb--day td.d-day--last{vertical-align:top}
+.tb--day .d-day .d-date{
+  display:block;line-height:18px;font-weight:700;color:#16233a;white-space:nowrap;letter-spacing:-.01em;border-radius:3px;
+  font-variant-numeric:tabular-nums;
+}
+.tb--day .d-day small.jump{display:inline-block;padding:1px 5px;border-radius:4px;line-height:1.4}
 .tb--day .d-reg{text-align:center;color:#33465c;white-space:pre-line;line-height:18px}
 /* 여행일정 칸 — 방콕 골프의 골프장·티업시간은 맨 위 진한 초록 한 줄,
    세 템플릿 모두 골프장 라운드 줄(.d-golf)도 같은 진한 초록으로 표시 */
@@ -469,6 +478,8 @@ html.capturing .pop{display:none!important}
   .tb--day .d-sch .d-stext{line-height:14.5px;min-height:14.5px}
   .tb--day .d-sch .d-gline{font-size:10.6px;line-height:14.5px}
   .tb--day .d-meal{font-size:10.4px;line-height:14.5px}
+  .tb--day .d-day .d-date{line-height:14.5px}
+  .tb--day .d-day small{font-size:9.5px;line-height:1.3}
   .tb--money .tot .tot-merged{font-size:12px;padding:4px 10px}
   .tb--money .tot .tot-label{font-size:9.5px;margin-right:10px}
   .tb--money .tot .tot-amt{font-size:13px}

@@ -636,6 +636,59 @@
     }).join('<br>');
   }
 
+  /* ---------------- 마지막 날 일자 — 출발일(위) · 도착일(아래) 두 줄 ----------------
+     항공 OUT 에 +1일이 붙거나 출발시각이 도착시각보다 늦은(밤 비행)이면 위 줄에 전날(출발일),
+     아래 줄에 도착일. 당일 도착이면 두 줄 다 같은 날로 둔다.
+     두 줄 모두 클릭해 고칠 수 있고, 손으로 고친 줄(…Manual)은 자동값으로 덮지 않는다.
+     (대표님 2026-12-17: 마지막 날은 출발일과 도착일이 다를 수 있으니 일자 칸을 위아래 두 줄로) */
+  function toMin(v) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(v == null ? '' : v).trim());
+    return m ? (+m[1]) * 60 + (+m[2]) : null;
+  }
+  function outNextDay() {
+    var o = (state.flt && state.flt.out) || {};
+    if (o.next) return true;
+    var d = toMin(fmtTime(o.dep)), a = toMin(fmtTime(o.arr));
+    return d != null && a != null && a < d;   /* 출발시각 > 도착시각 → 자정을 넘어 다음 날 도착 */
+  }
+  function lastDayBase() {
+    var ds = state.days || [];
+    if (!ds.length) return null;
+    var i = ds.length - 1, s = startDate(), start = 0;
+    for (var k = 0; k < i; k++) start += Math.max(1, parseInt(ds[k].span, 10) || 1);
+    var span = Math.max(1, parseInt(ds[i].span, 10) || 1);
+    return { i: i, d: ds[i], start: start, span: span, s: s, arrDate: s ? addDays(s, start + span - 1) : null };
+  }
+  function autoLastDates() {
+    var b = lastDayBase();
+    if (!b || !b.arrDate) return { dep: '', arr: '' };
+    var arr = mdw(b.arrDate);
+    return outNextDay() ? { dep: mdw(addDays(b.arrDate, -1)), arr: arr } : { dep: arr, arr: arr };
+  }
+  function lastDateValue(k) {
+    var b = lastDayBase();
+    if (!b) return '';
+    if (b.d[k === 'depDate' ? 'depManual' : 'arrManual']) return String(b.d[k] || '');
+    var a = autoLastDates();
+    return k === 'depDate' ? a.dep : a.arr;
+  }
+  function syncDayDates() {
+    var b = lastDayBase();
+    if (!b) return false;
+    var a = autoLastDates(), dirty = false;
+    if (!b.d.depManual && String(b.d.depDate || '') !== a.dep) { b.d.depDate = a.dep; dirty = true; }
+    if (!b.d.arrManual && String(b.d.arrDate || '') !== a.arr) { b.d.arrDate = a.arr; dirty = true; }
+    return dirty;
+  }
+  function repaintDayDates() {
+    var b = lastDayBase();
+    if (!b) return;
+    ['depDate', 'arrDate'].forEach(function (k) {
+      var cell = $('sheet').querySelector('[data-edit="day"][data-i="' + b.i + '"][data-k="' + k + '"]');
+      if (cell && cell !== document.activeElement) cell.textContent = lastDateValue(k);
+    });
+  }
+
   function dayHTML() {
     var golf = !!state.golfMode;
     var s = startDate();
@@ -643,23 +696,33 @@
     var head = '<tr><th>일 자</th><th>지 역</th><th>시 간</th><th>여 행 일 정</th><th>식 사</th></tr>';
 
     var offset = 0;
+    var lastIdx = (state.days || []).length - 1;
     var body = (state.days || []).map(function (d, i) {
       var span = Math.max(1, parseInt(d.span, 10) || 1);
       var start = offset;
       offset += span;
 
-      var dateCell;
-      if (!s) {
-        dateCell = '<b>' + (start + 1) + '일차</b>';
-      } else if (span > 1) {
-        dateCell = '<b>체류일</b><small>' + esc(mdw(addDays(s, start)) + ' ~ ' + mdw(addDays(s, start + span - 1))) + '</small>';
+      var dateCell, tdOpen;
+      if (i === lastIdx) {
+        /* 마지막 날 — 출발일(위) · 도착일(아래) 두 줄, 둘 다 클릭해 고친다. N일차는 그 아래 */
+        dateCell = '<span class="d-date"' + CE + ' data-edit="day" data-i="' + i + '" data-k="depDate"' + phAttr('출발일') + '>' + esc(lastDateValue('depDate')) + '</span>' +
+          '<span class="d-date"' + CE + ' data-edit="day" data-i="' + i + '" data-k="arrDate"' + phAttr('도착일') + '>' + esc(lastDateValue('arrDate')) + '</span>' +
+          '<small class="jump" data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">' + (start + 1) + '일차</small>';
+        tdOpen = '<td class="d-day d-day--last">';
       } else {
-        dateCell = '<b>' + esc(mdw(addDays(s, start))) + '</b><small>' + (start + 1) + '일차</small>';
+        if (!s) {
+          dateCell = '<b>' + (start + 1) + '일차</b>';
+        } else if (span > 1) {
+          dateCell = '<b>체류일</b><small>' + esc(mdw(addDays(s, start)) + ' ~ ' + mdw(addDays(s, start + span - 1))) + '</small>';
+        } else {
+          dateCell = '<b>' + esc(mdw(addDays(s, start))) + '</b><small>' + (start + 1) + '일차</small>';
+        }
+        tdOpen = '<td class="d-day jump" data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">';
       }
 
       var golfTxt = String(d.golf || '').trim();
       var h = '<tr>' +
-        '<td class="d-day jump" data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">' + dateCell + '</td>' +
+        tdOpen + dateCell + '</td>' +
         '<td class="d-reg"' + CE + ' data-edit="day" data-i="' + i + '" data-k="region"' + phAttr('지역') + '>' + br(d.region) + '</td>' +
         '<td class="d-time"' + CE + ' data-edit="day" data-i="' + i + '" data-k="time"' + phAttr('00:00') + '>' + br(d.time) + '</td>' +
         '<td class="d-sch">';
@@ -743,14 +806,19 @@
   }
 
   var ONE_LINE = { title: 1, notice: 1, date: 1, attn: 1, from: 1, team: 1, pax: 1 };
+  /* 한 줄로만 쓰는 칸 (마지막 날 출발일·도착일 두 줄도 한 줄씩) */
+  function oneLineTarget(t) {
+    return (t.type === 'field' && ONE_LINE[t.k]) || t.type === 'flt' || t.type === 'line' ||
+      (t.type === 'bucket' && t.k === 'amount') ||
+      (t.type === 'day' && (t.k === 'depDate' || t.k === 'arrDate'));
+  }
 
   function readText(t) {
     var raw = '';
     try { raw = t.el.innerText; } catch (e) { raw = ''; }
     if (raw == null) raw = t.el.textContent || '';
     raw = String(raw).replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n');
-    var oneLine = (t.type === 'field' && ONE_LINE[t.k]) || t.type === 'flt' || t.type === 'line' ||
-      (t.type === 'bucket' && t.k === 'amount');
+    var oneLine = oneLineTarget(t);
     if (oneLine) return raw.replace(/\n+/g, ' ').replace(/^\s+|\s+$/g, '');
     return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
   }
@@ -797,6 +865,8 @@
     if (t.type === 'day') {
       if (!state.days[t.i]) state.days[t.i] = blankDay();
       state.days[t.i][t.k] = text;
+      if (t.k === 'depDate') state.days[t.i].depManual = true;
+      else if (t.k === 'arrDate') state.days[t.i].arrManual = true;
       return;
     }
     if (t.type === 'bucket') {
@@ -851,6 +921,7 @@
       return;
     }
     if (t.type === 'day') {
+      if (t.k === 'depDate' || t.k === 'arrDate') { t.el.textContent = lastDateValue(t.k); return; }
       var d2 = state.days[t.i] || blankDay();
       t.el.innerHTML = (t.k === 'schedule') ? schHTML(d2[t.k]) : br(d2[t.k] || '');
       return;
@@ -872,6 +943,7 @@
       /* 시간이 다쳐졌으면(19:30) 1일차·마지막 날 시간 칸도 바로 따라오게 */
       var one = String((state.flt[t.leg] || {})[t.k] || '').trim();
       if (!one || /^\d{1,2}:\d{2}$/.test(one)) { if (syncDayTimes()) repaintDayTimes(); }
+      if (syncDayDates()) repaintDayDates();
     }
     paintCalculated();
     scheduleSave();
@@ -887,7 +959,10 @@
       paintCalculated();
       /* 항공 시간을 고쳤으면 1일차·마지막 날 시간 칸을 출발·도착 줄에 다시 붙인다
          (표를 통째로 다시 그리면 Tab 으로 넘어온 다음 칸의 초점이 날아가므로 시간 칸만 다시 칠한다) */
-      if (t.type === 'flt' && syncDayTimes()) repaintDayTimes();
+      if (t.type === 'flt') {
+        if (syncDayTimes()) repaintDayTimes();
+        if (syncDayDates()) repaintDayDates();
+      }
       /* 골프장·티업 줄을 다 지우면 그 줄은 표에서 빠진다 */
       if (t.type === 'day' && t.k === 'golf' && !String((state.days[t.i] || {}).golf || '').trim()) renderSheet();
       /* 비고가 비면 인쇄·이미지에서 빠지도록 표시만 바꾼다 */
@@ -908,7 +983,7 @@
     if (text == null) return;
     e.preventDefault();
     text = String(text).replace(/\r\n?/g, '\n');
-    if ((t.type === 'field' && ONE_LINE[t.k]) || t.type === 'flt' || t.type === 'line' || (t.type === 'bucket' && t.k === 'amount')) {
+    if (oneLineTarget(t)) {
       text = text.replace(/\n+/g, ' ');
     }
     try { document.execCommand('insertText', false, text); } catch (err) { }
@@ -918,7 +993,7 @@
     var t = editTarget(e.target);
     if (!t) return;
     if (e.key === 'Escape') { e.target.blur(); return; }
-    var oneLine = (t.type === 'field' && ONE_LINE[t.k]) || t.type === 'flt' || t.type === 'line' || (t.type === 'bucket' && t.k === 'amount');
+    var oneLine = oneLineTarget(t);
     if (e.key === 'Enter' && oneLine) { e.preventDefault(); e.target.blur(); }
   }
 
@@ -927,6 +1002,7 @@
     if (chip) {
       e.preventDefault();
       state.flt.out.next = !state.flt.out.next;
+      syncDayDates();
       save();
       renderSheet();
       toast(state.flt.out.next ? 'OUT 도착을 다음 날(+1일)로 표시합니다.' : '+1일 표시를 껐습니다.', 'ok');
@@ -1086,6 +1162,10 @@
     reflowDays(dayCount());
     autoDues(state.start);
     syncDayTimes();
+    /* 기간이 바뀌면 마지막 날 출발일·도착일도 새 날짜로 다시 계산한다 (손으로 고친 값은 풀고) */
+    var lastD = (state.days || [])[(state.days || []).length - 1];
+    if (lastD) { delete lastD.depManual; delete lastD.arrManual; }
+    syncDayDates();
     save();
     closePop();
     renderSheet();
@@ -1156,6 +1236,7 @@
     state = normalizeTpl(fresh);
     autoDues(state.start);
     syncDayTimes();
+    syncDayDates();
     /* 템플릿을 새로 고르면 새 인보이스로 본다 — 저장해 둔 인보이스와의 연결을 끊고 제목도 새로 추천 */
     if (savedCurId) { savedCurId = null; savedCurTitle = ''; }
     savedTitleDirty = false;
@@ -1170,6 +1251,7 @@
     state = undoState;
     undoState = null;
     tplKey = state.tpl || 'dynasty_inv';
+    syncDayDates();
     save();
     renderSheet();
     toast('방금 전 인보이스로 되돌렸습니다.', 'ok');
@@ -1685,6 +1767,7 @@
     savedTitleDirty = true;
     closePop();
     syncDayTimes();
+    syncDayDates();
     renderSheet();
     save();
     savedSnapNow();
@@ -1939,13 +2022,19 @@
     L.push('[확정 일정표]');
     var s = startDate();
     var offset = 0;
-    state.days.forEach(function (dd) {
+    state.days.forEach(function (dd, di) {
       var span = Math.max(1, parseInt(dd.span, 10) || 1);
       var head;
       if (!s) head = (offset + 1) + '일차';
       else if (span > 1) head = '체류일 ' + mdw(addDays(s, offset)) + ' ~ ' + mdw(addDays(s, offset + span - 1));
       else head = mdw(addDays(s, offset));
       offset += span;
+      /* 마지막 날은 출발일과 도착일이 다르면 「출발일 → 도착일」로 적는다 */
+      if (s && di === state.days.length - 1 && span === 1) {
+        var dv = lastDateValue('depDate'), av = lastDateValue('arrDate');
+        if (dv && av && dv !== av) head = dv + ' → ' + av;
+        else if (av) head = av;
+      }
       if ((dd.region || '').trim()) head += ' · ' + dd.region.split('\n').join(' / ');
       if ((dd.time || '').trim()) head += ' · ' + dd.time.split('\n').filter(Boolean).join(' / ');
       if (state.golfMode && (dd.golf || '').trim()) head += ' · ' + dd.golf.split('\n').join(' / ');
@@ -2019,6 +2108,7 @@
     /* 처음 여는 인보이스는 입금기한도 오늘·출발일 기준으로 바로 채워 둔다 */
     if (!saved) autoDues(state.start);
     syncDayTimes();
+    syncDayDates();
     bindActions();
     bindTpl();
     bindSheet();
