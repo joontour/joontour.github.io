@@ -22,6 +22,98 @@
   function br(s) { return esc(s).replace(/\r?\n/g, '<br>'); }
   function phAttr(ph) { return ph ? ' data-ph="' + esc(ph) + '"' : ''; }
 
+  /* ---------------- 항공 노선 · 시간 정리 (itinerary.html 과 같은 규칙) ----------------
+     · 노선 : ICN-BKK 처럼 영문·숫자·하이픈만, 대문자로
+     · IN 노선을 완성해 넣으면 OUT 은 반대 노선(BKK-ICN)으로 자동으로 채운다 (수동 수정 가능)
+     · 시간 : 숫자만 처도 19:30 처럼 콜론이 자동으로 붙는다 */
+  function planeRoute(v) {
+    return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
+  }
+  function routeParts(v) {
+    var m = /^([A-Z]{3})-([A-Z]{3})$/.exec(planeRoute(v));
+    return m ? { from: m[1], to: m[2] } : null;
+  }
+  /* IN 노선이 「AAA-BBB」로 완성되면 OUT 을 「BBB-AAA」으로 뒤집어 넣는다.
+     OUT 을 직접 고쳐 둔 경우에도 IN 을 다시 고치기 전에는 건드리지 않는다. */
+  function flipOutRoute() {
+    var p = routeParts(state.flt.in && state.flt.in.route);
+    if (!p) return false;
+    var want = p.to + '-' + p.from;
+    var out = state.flt.out || (state.flt.out = {});
+    if (planeRoute(out.route) === want) return false;
+    out.route = want;
+    var el = $('sheet').querySelector('[data-edit="flt"][data-leg="out"][data-k="route"]');
+    if (el && document.activeElement !== el) el.textContent = want;
+    return true;
+  }
+
+  /* 치는 중 — 193 → 19:3, 1930 → 19:30 */
+  function fmtTimeTyping(v) {
+    var raw = String(v == null ? '' : v).replace(/[^\d:]/g, '');
+    if (!raw) return '';
+    if (raw.indexOf(':') > -1) {
+      var p = raw.split(':');
+      return (p[0] || '').slice(0, 2) + ':' + (p[1] || '').slice(0, 2);
+    }
+    var d = raw.replace(/\D/g, '').slice(0, 4);
+    if (d.length <= 2) return d;
+    return d.slice(0, 2) + ':' + d.slice(2);
+  }
+  /* 칸을 벗어날 때 — 9:30 → 09:30, 19:3 → 19:03, 930 → 09:30 */
+  function fmtTime(v) {
+    var raw = String(v == null ? '' : v).replace(/[^\d:]/g, '');
+    if (!raw) return '';
+    var d = raw.replace(/\D/g, '');
+    if (raw.indexOf(':') > -1) {
+      var p = raw.split(':');
+      var h = p[0] || '', m = p[1] || '';
+      /* 930 처럼 세 자리로 친 시간이 93:0 으로 보이면 09:30 으로 읽는다 */
+      if (h.length === 2 && m.length >= 1 && Number(h) > 23 && d.length === 3) return '0' + d.charAt(0) + ':' + d.slice(1);
+      if (h.length === 1) h = '0' + h;
+      if (m.length === 1) m = '0' + m;
+      return h + ':' + m;
+    }
+    if (d.length === 3) return '0' + d.charAt(0) + ':' + d.slice(1);
+    if (d.length === 4) return d.slice(0, 2) + ':' + d.slice(2);
+    return d;
+  }
+  /* 시간 칸을 치는 동안 콜론을 자동으로 끼워 넣는다 — 커서는 친 숫자 자리에 그대로 */
+  function paintFltTime(t) {
+    var L = state.flt[t.leg] || {};
+    var winsel = window.getSelection ? window.getSelection() : null;
+    var digitsBefore = 0;
+    if (winsel && winsel.rangeCount && t.el.contains(winsel.anchorNode)) {
+      try {
+        var r = document.createRange();
+        r.selectNodeContents(t.el);
+        r.setEnd(winsel.anchorNode, winsel.anchorOffset);
+        digitsBefore = (r.toString().match(/\d/g) || []).length;
+      } catch (e) { digitsBefore = 0; }
+    }
+    var before = String(L[t.k] == null ? '' : L[t.k]);
+    var shown = fmtTimeTyping(before);
+    L[t.k] = shown;
+    /* 화면과 값이 다르면(예: 다섯 자를 넘게 치거나 콜론이 빠졌으면) 칸을 다시 쓴다 */
+    if (t.el.textContent === shown) return;
+    t.el.textContent = shown;
+    if (!winsel) return;
+    try {
+      var node = t.el.firstChild;
+      if (!node) return;
+      var pos = 0, seen = 0;
+      while (pos < node.length && seen < digitsBefore) {
+        if (/\d/.test(node.nodeValue.charAt(pos))) seen++;
+        pos++;
+      }
+      var rng = document.createRange();
+      rng.setStart(node, pos);
+      rng.collapse(true);
+      winsel.removeAllRanges();
+      winsel.addRange(rng);
+    } catch (e) { /* 커서 위치는 못 잡아도 글자는 남긴다 */ }
+  }
+
+
   function num(v) {
     var s = String(v == null ? '' : v).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
     return s ? parseFloat(s[0]) : 0;
@@ -362,17 +454,20 @@
     return '<span' + CE + ' data-edit="flt" data-leg="' + leg + '" data-k="' + k + '"' + phAttr(ph) + '>' + html + '</span>';
   }
 
+  /* 제목 · DATE/ATTN/FROM — ※ 안내 줄은 제목 아래에 두되 바로 아래 표에 바짝 붙인다
+     (대표님 2026-12-17: "맨 위 제목 있고 그다음 당구장 표시가 좀 더 밑으로 내려와서 표에 가깝게") */
   function headHTML() {
     var d = parseDate(state.date);
     var dateTxt = d ? ymd(d) : esc(state.date || '');
     var h = '<div class="inv-head"><div class="inv-head__l">';
     h += '<h1 class="inv-title"><i>▶</i>' + ed('title', esc(state.title), '상품명 — 클릭해 입력') + '</h1>';
-    h += '<p class="inv-notice">' + ed('notice', esc(state.notice), '* 안내문 — 클릭해 입력') + '</p>';
     h += '</div><table class="inv-meta"><tbody>';
     h += '<tr><th>DATE</th><td>' + ed('date', dateTxt, 'YYYY-MM-DD') + '</td></tr>';
     h += '<tr><th>ATTN</th><td>' + ed('attn', esc(state.attn), '거래처 담당자님') + '</td></tr>';
     h += '<tr><th>FROM</th><td>' + ed('from', esc(state.from), '㈜준투어 신상훈 팀장') + '</td></tr>';
-    return h + '</tbody></table></div>';
+    h += '</tbody></table></div>';
+    h += '<p class="inv-notice">' + ed('notice', esc(state.notice), '* 안내문 — 클릭해 입력') + '</p>';
+    return h;
   }
 
   function flightHTML() {
@@ -384,11 +479,11 @@
       }
       return '<tr>' +
         '<td class="tbi__k">' + (k === 'in' ? 'IN' : 'OUT') + '</td>' +
-        '<td class="tbi__r">' + eda(k, 'route', esc(L.route), 'ICN-BKK') + '</td>' +
+        '<td class="tbi__r">' + eda(k, 'route', esc(planeRoute(L.route)), 'ICN-BKK') + '</td>' +
         '<td class="tbi__n">' + eda(k, 'no', esc(L.no), '편명') + '</td>' +
-        '<td class="tbi__t">' + eda(k, 'dep', esc(L.dep), '00:00') +
+        '<td class="tbi__t">' + eda(k, 'dep', esc(fmtTime(L.dep)), '00:00') +
         '<em class="flt-arrow' + ((L.dep || L.arr) ? '' : ' is-empty') + '">→</em>' +
-        eda(k, 'arr', esc(L.arr), '00:00') + next + '</td>' +
+        eda(k, 'arr', esc(fmtTime(L.arr)), '00:00') + next + '</td>' +
         '</tr>';
     }
     return '<table class="tbi"><tbody>' + leg('in', lg.in) + leg('out', lg.out) + '</tbody></table>';
@@ -465,6 +560,10 @@
     var dp = idx.dep >= 0 ? idx.dep : 0;
     var ap = idx.arr >= 0 ? idx.arr : dp + 1;
     if (ap <= dp) ap = dp + 1;
+    /* 골프장·티업 줄이 일정 맨 위에 한 줄 더 있으면 그만큼 시간도 내려준다 */
+    var g = (state.golfMode && String(day.golf || '').trim()) ? String(day.golf).replace(/\s+$/, '').split('\n').length : 0;
+    dp += g;
+    ap += g;
     var n = (a ? ap : dp) + 1, out = [];
     for (var i = 0; i < n; i++) out.push('');
     out[dp] = d;
@@ -472,7 +571,19 @@
     return out.join('\n');
   }
 
-  /* 시간 칸이 바뀌었으면 true — 바뀐 것이 있을 때만 다시 그린다 */
+  /* 일정표 1일차·마지막 날의 「시간」 칸만 다시 칠한다 (커서·초점을 살린다) */
+  function repaintDayTimes() {
+    var ds = state.days || [];
+    if (!ds.length) return;
+    var idx = [0];
+    if (ds.length > 1) idx.push(ds.length - 1);
+    idx.forEach(function (i) {
+      var cell = $('sheet').querySelector('[data-edit="day"][data-i="' + i + '"][data-k="time"]');
+      if (cell && cell !== document.activeElement) cell.innerHTML = br((ds[i] || {}).time || '');
+    });
+  }
+
+  /* 항공 시간 칸이 바뀌었으면 true — 바뀐 것이 있을 때만 다시 그린다 */
   function syncDayTimes() {
     var ds = state.days || [];
     if (!ds.length) return false;
@@ -495,7 +606,34 @@
   }
 
   /* 확정 일정표 — 세 템플릿 모두 같은 5열 (일자 | 지역 | 시간 | 여행일정 | 식사)
-     방콕 골프의 골프장·티업시간은 여행일정 칸 맨 위에 진한 초록 한 줄로 들어간다. */
+     방콕 골프의 골프장·티업시간은 여행일정 칸 맨 위에 진한 초록 한 줄로 들어간다.
+     일정 줄 중 골프장 라운드 줄도 세 템플릿 모두 진한 초록으로 표시한다 (대표님 2026-12-17). */
+  function isGolfLine(line) {
+    var t = String(line || '');
+    if (!t.trim()) return false;
+    if (/\*\*[^*]+\*\*/.test(t)) return false;          /* **텍스트** 로 직접 강조한 줄은 따로 처리 */
+    if (/라운드/.test(t) && /(CC|골프|그린피|홀)/i.test(t)) return true;
+    if (/\d+\s*홀/.test(t)) return true;
+    if (/CC/i.test(t) && /(라운드|홀)/.test(t)) return true;
+    return false;
+  }
+  /* 일정 줄 — 골프장 라운드 줄(골프장명·티업)은 진한 초록 굵게. **텍스트** 는 그 부분만 초록 */
+  function schHTML(text) {
+    return String(text == null ? '' : text).split(/\r?\n/).map(function (line) {
+      if (!line.trim()) return '';
+      if (/\*\*[^*]+\*\*/.test(line)) {
+        var out = '', last = 0, m, re = /\*\*([^*]+)\*\*/g;
+        while ((m = re.exec(line))) {
+          out += esc(line.slice(last, m.index));
+          out += '<span class="d-golf">' + esc(m[1]) + '</span>';
+          last = re.lastIndex;
+        }
+        return out + esc(line.slice(last));
+      }
+      return isGolfLine(line) ? '<span class="d-golf">' + esc(line) + '</span>' : esc(line);
+    }).join('<br>');
+  }
+
   function dayHTML() {
     var golf = !!state.golfMode;
     var s = startDate();
@@ -526,7 +664,7 @@
       if (golf && golfTxt) {
         h += '<span class="d-gline"' + CE + ' data-edit="day" data-i="' + i + '" data-k="golf"' + phAttr('골프장\n티업 00:00') + '>' + br(d.golf) + '</span>';
       }
-      h += '<span class="d-stext"' + CE + ' data-edit="day" data-i="' + i + '" data-k="schedule"' + phAttr('여행일정 — 클릭해 입력') + '>' + br(d.schedule) + '</span>' +
+      h += '<span class="d-stext"' + CE + ' data-edit="day" data-i="' + i + '" data-k="schedule"' + phAttr('여행일정 — 클릭해 입력') + '>' + schHTML(d.schedule) + '</span>' +
         '</td>' +
         '<td class="d-meal"' + CE + ' data-edit="day" data-i="' + i + '" data-k="meals"' + phAttr('조:\n중:\n석:') + '>' + br(d.meals) + '</td>' +
         '</tr>';
@@ -628,7 +766,12 @@
     if (t.type === 'flt') {
       var L = state.flt[t.leg];
       if (!L) return;
-      if (t.k === 'route') L.route = String(text).toUpperCase().replace(/[^A-Z-]/g, '');
+      if (t.k === 'route') {
+        var wasRoute = planeRoute(L.route);
+        L.route = planeRoute(text);
+        /* IN 노선을 완성하면 OUT 을 반대 노선으로 (예: ICN-BKK → BKK-ICN) */
+        if (t.leg === 'in' && L.route !== wasRoute) flipOutRoute();
+      }
       else if (t.k === 'no') L.no = String(text).toUpperCase().replace(/\s+/g, '');
       else if (t.k === 'dep' || t.k === 'arr') L[t.k] = String(text).replace(/[^\d:]/g, '').slice(0, 5);
       return;
@@ -687,6 +830,13 @@
     }
     if (t.type === 'flt') {
       var L = state.flt[t.leg] || {};
+      if (t.k === 'dep' || t.k === 'arr') {
+        /* 시간은 칸을 벗어날 때 19:30 로 다듬어 둔다 */
+        L[t.k] = fmtTime(L[t.k]);
+        t.el.textContent = L[t.k] || '';
+        return;
+      }
+      if (t.k === 'route') L.route = planeRoute(L.route);
       t.el.textContent = L[t.k] || '';
       return;
     }
@@ -700,7 +850,7 @@
     }
     if (t.type === 'day') {
       var d2 = state.days[t.i] || blankDay();
-      t.el.innerHTML = br(d2[t.k] || '');
+      t.el.innerHTML = (t.k === 'schedule') ? schHTML(d2[t.k]) : br(d2[t.k] || '');
       return;
     }
     if (t.type === 'bucket') {
@@ -714,6 +864,13 @@
     var t = editTarget(e.target);
     if (!t || busy) return;
     applyText(t, readText(t));
+    /* 항공 시간 칸 — 숫자만 처도 19:30 처럼 콜론이 바로 보이게 */
+    if (t.type === 'flt' && (t.k === 'dep' || t.k === 'arr')) {
+      paintFltTime(t);
+      /* 시간이 다쳐졌으면(19:30) 1일차·마지막 날 시간 칸도 바로 따라오게 */
+      var one = String((state.flt[t.leg] || {})[t.k] || '').trim();
+      if (!one || /^\d{1,2}:\d{2}$/.test(one)) { if (syncDayTimes()) repaintDayTimes(); }
+    }
     paintCalculated();
     scheduleSave();
   }
@@ -726,8 +883,9 @@
       if (!document.body.contains(el)) return;
       repaintCell(t);
       paintCalculated();
-      /* 항공 시간을 고쳤으면 1일차·마지막 날 시간 칸을 출발·도착 줄에 다시 붙인다 */
-      if (t.type === 'flt' && syncDayTimes()) renderSheet();
+      /* 항공 시간을 고쳤으면 1일차·마지막 날 시간 칸을 출발·도착 줄에 다시 붙인다
+         (표를 통째로 다시 그리면 Tab 으로 넘어온 다음 칸의 초점이 날아가므로 시간 칸만 다시 칠한다) */
+      if (t.type === 'flt' && syncDayTimes()) repaintDayTimes();
       /* 골프장·티업 줄을 다 지우면 그 줄은 표에서 빠진다 */
       if (t.type === 'day' && t.k === 'golf' && !String((state.days[t.i] || {}).golf || '').trim()) renderSheet();
       /* 비고가 비면 인쇄·이미지에서 빠지도록 표시만 바꾼다 */
@@ -782,6 +940,34 @@
       }
       el = el.parentNode;
     }
+  }
+
+  /* ---------------------------------------------------------------- Tab·키보드로 들어온 칸은 내용을 통째로 선택
+     · 19:30 이 있는 칸에 Tab 으로 들어가 1930 을 치면 그대로 덮어써진다 (itinerary.html 과 같은 손맛)
+     · 마우스로 누른 칸은 누른 자리에 커서를 그대로 두어 그 자리만 고칠 수 있다 */
+  var KB_SELECT = '#sheet [data-edit="flt"]';
+  var kbFocusPending = false;
+
+  function bindSelectOnTab() {
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') kbFocusPending = true;
+    }, true);
+    ['mousedown', 'touchstart', 'pointerdown'].forEach(function (ev) {
+      document.addEventListener(ev, function () { kbFocusPending = false; }, true);
+    });
+    document.addEventListener('focus', function (e) {
+      if (!kbFocusPending) return;
+      var el = e.target;
+      if (!el || !el.matches || !el.matches(KB_SELECT)) return;
+      kbFocusPending = false;
+      try {
+        var s = window.getSelection();
+        var r = document.createRange();
+        r.selectNodeContents(el);
+        s.removeAllRanges();
+        s.addRange(r);
+      } catch (err) { /* 무시 */ }
+    }, true);
   }
 
   function bindSheet() {
@@ -1712,8 +1898,8 @@
     if ((state.team || '').trim()) L.push('팀 명 : ' + state.team.trim() + (state.pax ? ' / ' + state.pax + '명' : ''));
     L.push('일 정 : ' + rangeText() + ' / ' + periodText());
     var i = state.flt.in, o = state.flt.out;
-    var a = ['IN', i.route, i.no, (i.dep || '') + (i.arr ? ' → ' + i.arr : '')].filter(Boolean).join(' ');
-    var b = ['OUT', o.route, o.no, (o.dep || '') + (o.arr ? ' → ' + o.arr : '')].filter(Boolean).join(' ') + (o.next ? ' (+1일)' : '');
+    var a = ['IN', planeRoute(i.route), i.no, (fmtTime(i.dep) || '') + (i.arr ? ' → ' + fmtTime(i.arr) : '')].filter(Boolean).join(' ');
+    var b = ['OUT', planeRoute(o.route), o.no, (fmtTime(o.dep) || '') + (o.arr ? ' → ' + fmtTime(o.arr) : '')].filter(Boolean).join(' ') + (o.next ? ' (+1일)' : '');
     L.push('항공 : ' + a + ' / ' + b);
     if ((state.includes || '').trim()) { L.push(''); L.push('[포함사항]'); L.push(state.includes.trim()); }
     if ((state.excludes || '').trim()) { L.push(''); L.push('[불포함 · 현지지불]'); L.push(state.excludes.trim()); }
@@ -1818,6 +2004,7 @@
     bindActions();
     bindTpl();
     bindSheet();
+    bindSelectOnTab();
     bindPop();
     renderSheet();
     initSaved();
