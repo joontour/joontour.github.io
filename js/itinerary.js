@@ -1589,7 +1589,7 @@
   }
 
   function sheetHTML() {
-    var h = '<img class="sheet__lh" src="assets/img/letterhead-navy.png" alt="JOON TOUR">';
+    var h = '<img class="sheet__lh" src="assets/img/letterhead-navy.png?v=20261217a" alt="JOON TOUR">';
     h += '<div class="sheet__pad">';
     var title = (state.title || '').trim();
     var notice = (state.notice || '').trim();

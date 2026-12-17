@@ -756,12 +756,12 @@
   function footHTML() {
     return '<div class="inv-foot">' +
       '<div class="inv-foot__row"><span><b>법인명</b> : ㈜준투어</span><span><b>사업자등록번호</b> : 264-88-00432</span><span><b>업태</b> : 서비스업 · <b>종목</b> : 여행사</span></div>' +
-      '<div class="inv-foot__row"><span><b>주소</b> : 경기도 수원시 영통구 매영로 85, 성일코아 208호(매탄동)</span><span><b>담당자</b> : 신상훈 031-215-1872 / 010-2997-0618 / s695374@nate.com</span></div>' +
+      '<div class="inv-foot__row"><span><b>주소</b> : 경기도 수원시 영통구 매영로 85, 성일코아 208호(매탄동)</span><span><b>담당자</b> : 신상훈 031-215-1872 / 010-2997-0618 / s695374@naver.com</span></div>' +
       '</div>';
   }
 
   function sheetHTML() {
-    return '<img class="sheet__lh" src="assets/img/letterhead-navy.png" alt="JOON TOUR">' +
+    return '<img class="sheet__lh" src="assets/img/letterhead-navy.png?v=20261217a" alt="JOON TOUR">' +
       '<div class="sheet__pad">' + headHTML() + summaryHTML() + moneyHTML() + dayHTML() + infoHTML() + footHTML() + '</div>';
   }
 
@@ -2050,7 +2050,7 @@
     L.push('');
     L.push('법인명 : ㈜준투어 | 사업자등록번호 : 264-88-00432');
     L.push('주소 : 경기도 수원시 영통구 매영로 85, 성일코아 208호(매탄동) | 업태 : 서비스업 · 종목 : 여행사');
-    L.push('담당자 : 신상훈 031-215-1872 / 010-2997-0618 / s695374@nate.com');
+    L.push('담당자 : 신상훈 031-215-1872 / 010-2997-0618 / s695374@naver.com');
     return L.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
