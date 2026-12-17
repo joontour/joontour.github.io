@@ -970,20 +970,20 @@ table.xcgrid td.cname input.cellin { color: #1b4ea0; font-weight: 700; }
 
 /* 진행중 — 기본 흰색 */
 tr.c-row--open > td { background: #fff; }
-tr.c-row--open > th.xgutter { background: #f6f7f6; border-left-color: #b9ad96; }
+tr.c-row--open > th.xgutter { background: #f6f7f6; }
 tr.c-row--open:hover > td { background: #f8fbf9; }
 tr.c-row--open:hover > th.xgutter { background: #eff4f1; }
 
 /* 2차안내 — 옅은 하늘색 */
 tr.c-row--second > td { background: #ecf6fe; }
-tr.c-row--second > th.xgutter { background: #dceefa; border-left-color: #4f8fc0; }
+tr.c-row--second > th.xgutter { background: #dceefa; }
 tr.c-row--second:hover > td { background: #e2f2fd; }
 tr.c-row--second:hover > th.xgutter { background: #d3e9f8; }
 tr.c-row--second > td:focus-within { background: #ecf6fe !important; }
 
 /* 확정 — 옅은 노란색 */
 tr.c-row--confirmed > td { background: #fff9db; }
-tr.c-row--confirmed > th.xgutter { background: #fdf1b4; border-left-color: #c9a227; }
+tr.c-row--confirmed > th.xgutter { background: #fdf1b4; }
 tr.c-row--confirmed:hover > td { background: #fff5c4; }
 tr.c-row--confirmed:hover > th.xgutter { background: #f9ea9f; }
 tr.c-row--confirmed > td:focus-within { background: #fff9db !important; }
@@ -996,7 +996,7 @@ tr.c-row--closed > th.xgutter {
   border-bottom-color: rgba(255, 255, 255, .16);
   border-right-color: rgba(255, 255, 255, .16);
 }
-tr.c-row--closed > th.xgutter { background-color: #0a0f18 !important; color: #9aa6b5; border-left-color: #f08a70; }
+tr.c-row--closed > th.xgutter { background-color: #0a0f18 !important; color: #9aa6b5; }
 tr.c-row--closed .cellin { color: #f2f5f8; }
 tr.c-row--closed .cellin::placeholder { color: #7b8794; }
 tr.c-row--closed td.cname input.cellin { color: #9fc4f0; }
@@ -1009,7 +1009,13 @@ tr.c-row--closed > td:focus-within {
 }
 tr.c-row--closed > td:focus-within .cellin { color: #ffffff; }
 
-tr.c-row--linked > th.xgutter { border-left-color: #1b4d3e; }
+/* 왼쪽 상태 색 띠 (표 기본 규칙보다 우선) */
+table.xcgrid tbody tr.c-row--open > th.xgutter { border-left-color: #b9ad96; }
+table.xcgrid tbody tr.c-row--second > th.xgutter { border-left-color: #4f8fc0; }
+table.xcgrid tbody tr.c-row--confirmed > th.xgutter { border-left-color: #c9a227; }
+table.xcgrid tbody tr.c-row--closed > th.xgutter { border-left-color: #f08a70; }
+
+table.xcgrid tbody tr.c-row--linked > th.xgutter { border-left-color: #1b4d3e; }
 tr.c-row--linked > th.xgutter .rownum::after {
   content: '↪'; font-size: 9px; color: #2f7355; margin-left: 2px; vertical-align: 1px;
 }
