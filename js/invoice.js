@@ -170,7 +170,7 @@
   var TPL_DYNASTY = {
     tpl: 'dynasty_inv',
     title: '태국 다이너스티CC+실버우즈골프리조트',
-    notice: '* 환율에 따라 여행요금은 변동 될 수 있습니다.',
+    notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재)',
     /* DATE — 템플릿을 새로 열 때는 오늘 날짜가 들어간다(loadTpl). 저장한 인보이스는 저장 당시 값 그대로 */
     date: TODAY,
     attn: '하나로투어 김흥중 대표님',
@@ -247,7 +247,7 @@
   var TPL_THANARAT = {
     tpl: 'thanarat_inv',
     title: '태국 프란부리(후아힌) 타나랏CC 골프 인보이스',
-    notice: '※ 환율에 따라 여행요금은 변동 될 수 있습니다.',
+    notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재)',
     date: TODAY,
     attn: '○○○ 여행사 ○○○ 담당자님',
     from: '㈜준투어 신상훈 팀장',
@@ -454,19 +454,21 @@
     return '<span' + CE + ' data-edit="flt" data-leg="' + leg + '" data-k="' + k + '"' + phAttr(ph) + '>' + html + '</span>';
   }
 
-  /* 제목 · DATE/ATTN/FROM — ※ 안내 줄은 제목 아래에 두되 바로 아래 표에 바짝 붙인다
-     (대표님 2026-12-17: "맨 위 제목 있고 그다음 당구장 표시가 좀 더 밑으로 내려와서 표에 가깝게") */
+  /* 제목 · ※ 안내 줄 · DATE/ATTN/FROM
+     왼쪽엔 제목과 빨간 ※ 안내 줄, 오른쪽엔 DATE/ATTN/FROM 을 ※ 줄과 같은 높이에 두고 표 바로 위에 붙인다
+     (대표님 2026-12-17: "제목 글씨는 조금 더 크게, 제목과 빨간 줄 사이는 좁게,
+      DATE/ATTN/FROM 은 오른쪽 위에서 내려 ※ 안내 줄 옆·표 바로 위에 맞춰 주세요") */
   function headHTML() {
     var d = parseDate(state.date);
     var dateTxt = d ? ymd(d) : esc(state.date || '');
     var h = '<div class="inv-head"><div class="inv-head__l">';
     h += '<h1 class="inv-title"><i>▶</i>' + ed('title', esc(state.title), '상품명 — 클릭해 입력') + '</h1>';
+    h += '<p class="inv-notice">' + ed('notice', esc(state.notice), '※ 안내문 — 클릭해 입력') + '</p>';
     h += '</div><table class="inv-meta"><tbody>';
     h += '<tr><th>DATE</th><td>' + ed('date', dateTxt, 'YYYY-MM-DD') + '</td></tr>';
     h += '<tr><th>ATTN</th><td>' + ed('attn', esc(state.attn), '거래처 담당자님') + '</td></tr>';
     h += '<tr><th>FROM</th><td>' + ed('from', esc(state.from), '㈜준투어 신상훈 팀장') + '</td></tr>';
     h += '</tbody></table></div>';
-    h += '<p class="inv-notice">' + ed('notice', esc(state.notice), '* 안내문 — 클릭해 입력') + '</p>';
     return h;
   }
 

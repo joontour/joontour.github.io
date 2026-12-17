@@ -205,14 +205,14 @@ h1,h2,p{margin:0}
 .sheet__lh{display:block;width:100%;height:auto}
 .sheet__pad{padding:15px 26px 0}
 
-/* 제목 · DATE/ATTN/FROM */
-.inv-head{display:flex;align-items:flex-start;gap:16px;margin-bottom:0}
+/* 제목 · ※ 안내 줄 · DATE/ATTN/FROM — 오른쪽 날짜 줄은 아래로 내려 ※ 안내 줄과 같은 높이에서 표 바로 위에 붙는다 */
+.inv-head{display:flex;align-items:flex-end;gap:14px;margin-bottom:0}
 .inv-head__l{flex:1 1 auto;min-width:0}
-.inv-title{margin:0;font-size:17px;font-weight:700;color:#16233a;letter-spacing:-.02em;line-height:1.35}
-.inv-title i{font-style:normal;color:var(--accent);margin-right:5px;font-size:12.5px;vertical-align:2px}
-/* ※ 안내 줄 — 제목 아래에 두되 바로 아래 요약표에 바짝 붙인다 (대표님 2026-12-17) */
-.inv-notice{margin:0 0 3px;font-size:11.8px;color:#c0392b;font-weight:500;line-height:1.5}
-.inv-meta{flex:0 0 auto;border-collapse:collapse;margin-top:2px}
+.inv-title{margin:0;font-size:19px;font-weight:700;color:#16233a;letter-spacing:-.025em;line-height:1.15}
+.inv-title i{font-style:normal;color:var(--accent);margin-right:5px;font-size:13px;vertical-align:2px}
+/* ※ 안내 줄 — 제목에 바짝 붙여 아래 요약표 바로 위에 (대표님 2026-12-17) */
+.inv-notice{margin:0;font-size:11.6px;color:#c0392b;font-weight:500;line-height:1.35;letter-spacing:-.012em}
+.inv-meta{flex:0 0 auto;border-collapse:collapse;margin:0}
 .inv-meta th{
   text-align:right;padding:1px 9px 1px 0;font-size:10.5px;font-weight:700;letter-spacing:.06em;
   color:#6b7787;white-space:nowrap;vertical-align:top;
@@ -233,13 +233,13 @@ h1,h2,p{margin:0}
 .tb--sum th,.tb--info th{width:104px;word-break:keep-all}
 .tb--sum td{padding:6px 10px}
 
-/* 항공스케줄 칸 — 시간 칸(출발 → 도착)은 서로 바짝 붙게 */
-.tbi{width:100%;border-collapse:collapse;table-layout:auto}
-.tbi td{border:0;padding:0 6px 0 0;font-size:12.2px;vertical-align:top;color:#33465c;line-height:1.55}
-.tbi .tbi__k{width:30px;font-weight:700;color:var(--green);font-size:11px;letter-spacing:.04em;white-space:nowrap;padding-right:4px}
-.tbi .tbi__r{white-space:nowrap;letter-spacing:.02em;font-weight:600;color:#16233a;padding-right:7px}
-.tbi .tbi__n{white-space:nowrap;font-weight:600;padding-right:7px}
-.tbi .tbi__t{white-space:nowrap;color:#16233a;font-weight:600;padding-right:6px}
+/* 항공스케줄 칸 — 표 폭을 글자에 맞춰(100% 로 늘리지 않음) IN·노선·편명·시간을 바짝 붙인다 */
+.tbi{width:auto;max-width:100%;border-collapse:collapse;table-layout:auto;margin:0}
+.tbi td{border:0;padding:0 5px 0 0;font-size:12.2px;vertical-align:top;color:#33465c;line-height:1.55}
+.tbi .tbi__k{width:24px;font-weight:700;color:var(--green);font-size:11px;letter-spacing:.04em;white-space:nowrap;padding-right:5px}
+.tbi .tbi__r{white-space:nowrap;letter-spacing:.02em;font-weight:600;color:#16233a;padding-right:6px}
+.tbi .tbi__n{white-space:nowrap;font-weight:600;padding-right:6px}
+.tbi .tbi__t{white-space:nowrap;color:#16233a;font-weight:600;padding-right:0}
 .tbi .tbi__t em{font-style:normal;color:#9aa5b0;font-weight:500;margin:0 1px}
 html.capturing .tbi .flt-arrow.is-empty{display:none!important}
 @media print{.tbi .flt-arrow.is-empty{display:none!important}}
@@ -457,7 +457,7 @@ html.capturing .pop{display:none!important}
   /* A4 한 장에 담기게 인쇄용으로만 살짝 좁힌다 */
   .sheet__pad{padding:6px 16px 0}
   .sheet{font-size:11.3px;line-height:1.38}
-  .inv-title{font-size:15px}
+  .inv-title{font-size:16px}
   .inv-notice{font-size:10.6px}
   .inv-meta td{font-size:10.8px}
   .tb th,.tb td{padding:2px 7px}
