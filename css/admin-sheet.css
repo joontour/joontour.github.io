@@ -935,18 +935,21 @@ table.xcgrid tbody td { height: 34px; }
 table.xcgrid tbody th.xgutter { border-left: 3px solid transparent; }
 table.xcgrid td.ctr, table.xcgrid td.xnum.ctr .cellin { text-align: center; }
 
-/* 상태 — 셀을 꽉 채우는 입력칸. 값은 진행중 · 완료 · 보류(X) (부분 입력도 알아서 맞춤) */
+/* 상태 — 셀을 꽉 채우는 입력칸. 값은 진행중 · 2차안내 · 확정 · 종료 (부분 입력도 알아서 맞춤) */
 .csel {
   width: 100%; height: 32px; border: 0; outline: none; background: transparent;
   font: inherit; font-size: 12.5px; font-weight: 700; color: #55645c;
   padding: 0; text-overflow: ellipsis;
 }
-.csel[data-st="진행중"] { color: #8a6f3f; }
-.csel[data-st="완료"] { color: #2f7355; }
-.csel[data-st="보류(X)"] { color: #a6402f; }
-td.cstatus { background: #f4efe4; }
-tr.c-row--done td.cstatus { background: #e9f4ee; }
-tr.c-row--hold td.cstatus { background: #f2ece9; }
+.csel[data-st="진행중"] { color: #4f5d55; }
+.csel[data-st="2차안내"] { color: #236a9e; }
+.csel[data-st="확정"] { color: #8a6400; }
+.csel[data-st="종료"] { color: #f2f5f8; }
+td.cstatus { background: #fff; }
+tr.c-row--open > td.cstatus { background: #fff; }
+tr.c-row--second > td.cstatus { background: #d8ecfb; }
+tr.c-row--confirmed > td.cstatus { background: #ffefb0; }
+tr.c-row--closed > td.cstatus { background-color: #0a0f18 !important; }
 
 /* 내용 열 — 여러 줄 */
 table.xcgrid td.cctext { white-space: normal; vertical-align: middle; padding: 1px 7px; }
@@ -961,19 +964,56 @@ table.xcgrid td.ccontent::after { content: none; }
 /* 이름은 예약 표의 대표자처럼 파랗게 */
 table.xcgrid td.cname input.cellin { color: #1b4ea0; font-weight: 700; }
 
-/* 행 색 — 완료는 옅은 초록, 보류(X)는 회색 */
-tr.c-row--done > td { background: #f6faf7; }
-tr.c-row--done > th.xgutter { background: #eef5f0; border-left-color: #57a37f; }
-tr.c-row--hold > td { background: #f8f8f6; }
-tr.c-row--hold > th.xgutter { background: #f1f1ef; border-left-color: #a6402f; }
-tr.c-row--hold > td input.cellin,
-tr.c-row--hold > td textarea.cellin,
-tr.c-row--hold > td.cname input.cellin { color: #8d948f; }
-tr.c-row--open > th.xgutter { border-left-color: #b9ad96; }
+/* 행 색 — 대표님 지정 4색:
+   진행중 = 색 없음(기본 흰색) · 2차안내 = 옅은 하늘색 · 확정 = 옅은 노란색 ·
+   종료 = 예약관리 '취소' 행과 같은 어두운 톤(#111827 + 흰 글씨) */
+
+/* 진행중 — 기본 흰색 */
+tr.c-row--open > td { background: #fff; }
+tr.c-row--open > th.xgutter { background: #f6f7f6; border-left-color: #b9ad96; }
+tr.c-row--open:hover > td { background: #f8fbf9; }
+tr.c-row--open:hover > th.xgutter { background: #eff4f1; }
+
+/* 2차안내 — 옅은 하늘색 */
+tr.c-row--second > td { background: #ecf6fe; }
+tr.c-row--second > th.xgutter { background: #dceefa; border-left-color: #4f8fc0; }
+tr.c-row--second:hover > td { background: #e2f2fd; }
+tr.c-row--second:hover > th.xgutter { background: #d3e9f8; }
+tr.c-row--second > td:focus-within { background: #ecf6fe !important; }
+
+/* 확정 — 옅은 노란색 */
+tr.c-row--confirmed > td { background: #fff9db; }
+tr.c-row--confirmed > th.xgutter { background: #fdf1b4; border-left-color: #c9a227; }
+tr.c-row--confirmed:hover > td { background: #fff5c4; }
+tr.c-row--confirmed:hover > th.xgutter { background: #f9ea9f; }
+tr.c-row--confirmed > td:focus-within { background: #fff9db !important; }
+
+/* 종료 — 예약관리 취소 행과 같은 어두운 채우기 + 흰 글씨 */
+tr.c-row--closed > td,
+tr.c-row--closed > th.xgutter {
+  background-color: #111827 !important;
+  color: #f2f5f8;
+  border-bottom-color: rgba(255, 255, 255, .16);
+  border-right-color: rgba(255, 255, 255, .16);
+}
+tr.c-row--closed > th.xgutter { background-color: #0a0f18 !important; color: #9aa6b5; border-left-color: #f08a70; }
+tr.c-row--closed .cellin { color: #f2f5f8; }
+tr.c-row--closed .cellin::placeholder { color: #7b8794; }
+tr.c-row--closed td.cname input.cellin { color: #9fc4f0; }
+tr.c-row--closed .csel[data-st="종료"] { color: #f2f5f8; }
+tr.c-row--closed:hover > td { background-color: #1c2534 !important; }
+tr.c-row--closed:hover > th.xgutter { background-color: #111a26 !important; }
+tr.c-row--closed > td:focus-within {
+  background-color: #111827 !important;
+  box-shadow: inset 0 0 0 2px #9fc4f0;
+}
+tr.c-row--closed > td:focus-within .cellin { color: #ffffff; }
+
 tr.c-row--linked > th.xgutter { border-left-color: #1b4d3e; }
 tr.c-row--linked > th.xgutter .rownum::after {
   content: '↪'; font-size: 9px; color: #2f7355; margin-left: 2px; vertical-align: 1px;
 }
+tr.c-row--closed.c-row--linked > th.xgutter .rownum::after { color: #8fd3b0; }
 
 /* 하단 합계 줄 */
 .xconsult tfoot .xfoot th, .xconsult tfoot .xfoot td {

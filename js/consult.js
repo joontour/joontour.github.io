@@ -48,6 +48,67 @@
   function won(v) { return num(v).toLocaleString('ko-KR'); }
   function pad(n) { return String(n).padStart(2, '0'); }
 
+  /* 한국 전화번호 모양으로 하이픈 넣기 — 숫자만 넣어도 010-1234-5678 · 02-123-4567 ·
+     031-123-4567 · 070-1234-5678 · 1588-1234 · +82 10-1234-5678.
+     문자·*·# 등 전화번호가 아닌 값은 그대로 둔다(데이터를 바꾸지 않는다). */
+  function fmtPhone(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s) return '';
+    if (!/^[0-9()\-\s.+]+$/.test(s)) return s;
+    let d = digits(s);
+    if (!d) return s;
+    let intl = false;
+    if (/^\+?82/.test(s.replace(/\s+/g, ''))) {
+      const rest = d.slice(2);
+      if (rest.length >= 8) {
+        d = rest.charAt(0) === '0' ? rest : '0' + rest;
+        intl = true;
+      }
+    }
+    /* 대표번호 1588-1234 · 1644-1234 */
+    if (/^1[5-9]\d{2}/.test(d)) {
+      if (d.length <= 4) return d;
+      const p4 = d.slice(0, 4), r4 = d.slice(4);
+      return r4.length <= 4 ? p4 + '-' + r4 : p4 + '-' + r4.slice(0, 4) + '-' + r4.slice(4);
+    }
+    /* 휴대전화 010-1234-5678 · 011-123-4567(10자리) */
+    if (/^01\d/.test(d)) {
+      if (d.length <= 3) return d;
+      const p = d.slice(0, 3), r = d.slice(3);
+      if (p === '010') {
+        if (r.length <= 4) return p + '-' + r;
+        return p + '-' + r.slice(0, 4) + '-' + r.slice(4);
+      }
+      if (d.length <= 6) return p + '-' + r;
+      if (d.length <= 10) return p + '-' + r.slice(0, 3) + '-' + r.slice(3);
+      return p + '-' + r.slice(0, 4) + '-' + r.slice(4);
+    }
+    /* 서울 02-123-4567 · 02-1234-5678 */
+    if (/^02/.test(d)) {
+      if (d.length <= 2) return d;
+      const r = d.slice(2);
+      if (r.length <= 3) return '02-' + r;
+      if (d.length <= 9) return '02-' + r.slice(0, 3) + '-' + r.slice(3);
+      return '02-' + r.slice(0, 4) + '-' + r.slice(4, 8) + (r.length > 8 ? '-' + r.slice(8) : '');
+    }
+    /* 인터넷전화 0505-1234-5678 */
+    if (/^050\d/.test(d)) {
+      if (d.length <= 4) return d;
+      const r = d.slice(4);
+      if (r.length <= 4) return d.slice(0, 4) + '-' + r;
+      return d.slice(0, 4) + '-' + r.slice(0, 4) + (r.length > 4 ? '-' + r.slice(4) : '');
+    }
+    /* 지역번호 031-123-4567 · 031-1234-5678 · 070-1234-5678 · 060/080 */
+    if (/^0[3-9]\d/.test(d)) {
+      if (d.length <= 3) return d;
+      const p = d.slice(0, 3), r = d.slice(3);
+      if (r.length <= 3) return p + '-' + r;
+      if (r.length <= 7) return p + '-' + r.slice(0, 3) + '-' + r.slice(3);
+      return p + '-' + r.slice(0, 4) + (r.length > 4 ? '-' + r.slice(4) : '');
+    }
+    return intl ? d : s;
+  }
+
   function todayKST() {
     // en-CA → YYYY-MM-DD
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -246,7 +307,7 @@
      ▶ 행 메뉴 → 예약 표로 넘기기 · 행 삭제
      ▶ 표가 DB에 없으면(consultations.sql 미적용) 안내만 띄우고 나머지 탭은 그대로
      ============================================================= */
-  const C_STATUSES = ['진행중', '완료', '보류(X)'];
+  const C_STATUSES = ['진행중', '2차안내', '확정', '종료'];
   const C_COLS = ['status', 'inquired_at', 'name', 'contact', 'region', 'content', 'depart_date', 'memo', 'pax'];
   const C_MISSING = '상담 일지 표(public.consultations)가 DB에 아직 없습니다. supabase/consultations.sql 을 Supabase SQL Editor에서 한 번 실행해 주세요.';
 
@@ -267,27 +328,33 @@
     return parseDateInput(raw);
   }
 
-  /* 손으로 적은 상태 → 정해진 세 값 (못 알아보면 null) */
+  /* 손으로 적은 상태 → 정해진 네 값 (못 알아보면 null)
+     진행/중 → 진행중 · 2/2차/안내 → 2차안내 · 확/완 → 확정 · 종/보류/x/X → 종료
+     DB에 남아 있는 예전 값(완료 → 확정, 보류(X) → 종료)도 여기서 새 이름으로 읽는다. */
   function cNormStatus(v) {
     const t = String(v == null ? '' : v).trim();
     if (!t) return '진행중';
     if (C_STATUSES.indexOf(t) >= 0) return t;
-    if (/보류|^x$|^X$/.test(t)) return '보류(X)';
-    if (/완/.test(t)) return '완료';
-    if (/진행|상담|^중$/.test(t)) return '진행중';
+    if (t === '완료') return '확정';
+    if (t === '보류(X)' || t === '보류') return '종료';
+    if (/^(2|2차|이차|안내)/.test(t)) return '2차안내';
+    if (/^(확|완)/.test(t)) return '확정';
+    if (/^(종|보류)/.test(t) || /^x$/i.test(t)) return '종료';
+    if (/^(진행|진|상담)/.test(t) || t === '중') return '진행중';
     return null;
   }
 
   function cStatusCls(st) {
-    if (st === '완료') return 'c-row--done';
-    if (st === '보류(X)') return 'c-row--hold';
+    if (st === '확정') return 'c-row--confirmed';
+    if (st === '2차안내') return 'c-row--second';
+    if (st === '종료') return 'c-row--closed';
     return 'c-row--open';
   }
 
   function normalizeConsult(r) {
     return {
       id: r.id,
-      status: C_STATUSES.indexOf(r.status) >= 0 ? r.status : '진행중',
+      status: cNormStatus(r.status) || '진행중',
       inquired_at: r.inquired_at || null,
       name: r.name || '',
       contact: r.contact || '',
@@ -539,12 +606,13 @@
     const el = $('#cStat');
     if (!el) return;
     const all = state.crows;
-    const act = all.filter(function (r) { return r.status === '진행중'; }).length;
-    const done = all.filter(function (r) { return r.status === '완료'; }).length;
-    const hold = all.filter(function (r) { return r.status === '보류(X)'; }).length;
+    const cnt = {};
+    C_STATUSES.forEach(function (s) { cnt[s] = 0; });
+    all.forEach(function (r) { if (cnt[r.status] != null) cnt[r.status] += 1; });
     const linked = all.filter(function (r) { return !!r.booking_id; }).length;
     let pax = 0; (rows || []).forEach(function (r) { pax += Number(r.pax) || 0; });
-    el.innerHTML = '상담 <b>' + all.length.toLocaleString('ko-KR') + '</b>건 · 진행중 <b>' + act + '</b> · 완료 <b>' + done + '</b> · 보류 <b>' + hold + '</b>' +
+    el.innerHTML = '상담 <b>' + all.length.toLocaleString('ko-KR') + '</b>건 · ' +
+      C_STATUSES.map(function (s) { return s + ' <b>' + cnt[s] + '</b>'; }).join(' · ') +
       (linked ? ' · 예약 전환 <b>' + linked + '</b>' : '') +
       '<span class="xcstat__spacer"></span>' +
       '이 페이지 <b>' + (rows || []).length + '</b>건 · 인원 <b>' + pax + '</b>명' +
@@ -632,7 +700,7 @@
     } else if (col === 'status') {
       const v = cNormStatus(el.value);
       if (!v) {
-        toast('상태는 진행중 · 완료 · 보류(X) 중에서 골라 주세요', true);
+        toast('상태는 진행중 · 2차안내 · 확정 · 종료 중에서 골라 주세요', true);
         el.value = row.status;
         return;
       }
@@ -644,14 +712,14 @@
       tr.className = cStatusCls(v) + (row.booking_id ? ' c-row--linked' : '');
     } else {
       const v = String(el.value || '').trim();
-      next = v;
+      next = col === 'contact' ? fmtPhone(v) : v;
       if (col === 'content') {
         el.value = v;
         if (next !== prev) { patch.content = v; row.content = v; }
         cAutoSize(el);
       } else {
-        el.value = v;
-        if (next !== prev) { patch[col] = v; row[col] = v; }
+        el.value = next;
+        if (next !== prev) { patch[col] = next; row[col] = next; }
       }
     }
     el.dataset.prev = next;
@@ -833,11 +901,10 @@
       return { pax: v };
     }
     if (col === 'status') {
-      if (/보류|X$/i.test(text)) return { status: '보류(X)' };
-      if (/완료|^완$|done/i.test(text)) return { status: '완료' };
-      if (/진행|상담|^중$/.test(text)) return { status: '진행중' };
-      return null;
+      const st = cNormStatus(text);
+      return st ? { status: st } : null;
     }
+    if (col === 'contact') { const p = {}; p.contact = fmtPhone(text); return p; }
     const p = {}; p[col] = text; return p;
   }
 
@@ -943,6 +1010,31 @@
       if (col === 'pax') {
         const d = digits(el.value);
         if (el.value !== d) el.value = d;
+      }
+      if (col === 'contact') {
+        /* 숫자만 쳐도 010-1234-5678 처럼 하이픈이 들어간다 — 커서는 보던 자리의 숫자 뒤에 그대로 */
+        const raw = el.value;
+        const f = fmtPhone(raw);
+        if (f !== raw) {
+          let pos = null;
+          try { pos = el.selectionStart; } catch (err) {}
+          const before = pos == null ? null : digits(raw.slice(0, pos)).length;
+          el.value = f;
+          if (before != null) {
+            let idx = 0;
+            if (before > 0) {
+              let cnt = 0; idx = f.length;
+              for (let i = 0; i < f.length; i += 1) {
+                const ch = f.charAt(i);
+                if (ch >= '0' && ch <= '9') {
+                  cnt += 1;
+                  if (cnt === before) { idx = i + 1; break; }
+                }
+              }
+            }
+            try { el.setSelectionRange(idx, idx); } catch (err) {}
+          }
+        }
       }
       if (el.tagName === 'TEXTAREA') cAutoSize(el);
     });
