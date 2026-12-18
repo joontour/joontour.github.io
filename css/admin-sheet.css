@@ -930,7 +930,7 @@ tfoot .xfoot.xfoot--monthend td { border-top-width: 1px; border-top-color: #ccd2
 }
 .xconsult .xsheet { border: none; border-radius: 0; box-shadow: none; background: transparent; }
 .xconsult .xsheet__scroll { max-height: calc(100vh - 322px); }
-table.xcgrid { min-width: 1584px; }
+table.xcgrid { min-width: 1504px; }
 table.xcgrid tbody td { height: 34px; }
 table.xcgrid tbody th.xgutter { border-left: 3px solid transparent; }
 table.xcgrid td.ctr, table.xcgrid td.xnum.ctr .cellin { text-align: center; }
