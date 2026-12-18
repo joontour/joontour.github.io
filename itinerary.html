@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261216b">
+<link rel="stylesheet" href="css/itinerary.css?v=20261218b">
 </head>
 <body class="it-body">
 
@@ -64,6 +64,11 @@
       <!-- 2) 템플릿 (나라별 탭) -->
       <section class="card" aria-labelledby="hPreset">
         <h2 class="card__h" id="hPreset">템플릿 불러오기</h2>
+        <!-- 비교 견적 — 체크하고 다른 골프장을 누르면 고객·날짜·항공은 그대로, 내용만 갈아 끼운다 -->
+        <label class="keepbase" id="keepBaseBox" title="체크하고 다른 골프장을 누르면 고객·인원·출발일·박수·항공은 그대로 두고 내용만 바꿉니다">
+          <input type="checkbox" id="fKeepBase">
+          <span class="keepbase__tx"><b>현재 고객·날짜·항공 유지</b><small>비교 견적 · 골프장만 바꿔 끼우기</small></span>
+        </label>
         <div class="ptabs" id="presetTabs" role="group" aria-label="나라별 템플릿 고르기">
           <button class="ptab is-on" type="button" aria-pressed="true" data-country="all">전체</button>
           <button class="ptab" type="button" aria-pressed="false" data-country="thailand">태국</button>
@@ -445,6 +450,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261218a"></script>
+<script src="js/itinerary.js?v=20261218b"></script>
 </body>
 </html>

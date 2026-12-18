@@ -2767,7 +2767,47 @@
     asHideNotice();
   }
 
+  /* ----------------------------------------------------------------
+     비교 견적 — 「현재 고객·날짜·항공 유지」
+     · 체크하고 다른 골프장을 누르면 고객·인원·출발일·박수·항공은 그대로 두고,
+       그 상품의 내용(제목·안내문·포함·불포함·특징·미팅·호텔·일정표)만 갈아 끼운다.
+     · 박수는 보존한 값을 그대로 두고 fitDays() 로 다시 맞춰,
+       체류일 묶음이 늘어나거나 줄어도 마지막 두 날(레이트 체크아웃·귀국일)은 지킨다.
+     ---------------------------------------------------------------- */
+  var KEEP_KEYS = ['recipient', 'sender', 'pax', 'start', 'nights', 'redeye', 'noFlight'];
+
+  function keepBaseOn() {
+    var cb = $('fKeepBase');
+    return !!(cb && cb.checked);
+  }
+
+  function presetWithKeepBase(k) {
+    var keep = {};
+    KEEP_KEYS.forEach(function (f) {
+      keep[f] = (state[f] === undefined) ? undefined : clone(state[f]);
+    });
+    keep.fltIn = clone(state.fltIn || {});
+    keep.fltOut = clone(state.fltOut || {});
+    var next = clone(PRESETS[k]);
+    KEEP_KEYS.forEach(function (f) {
+      if (keep[f] !== undefined && keep[f] !== null) next[f] = keep[f];
+    });
+    /* 항공은 통째로 보존 — 템플릿의 노선·편명·시간이 다시 돌아오지 않게 */
+    next.fltIn = keep.fltIn;
+    next.fltOut = keep.fltOut;
+    return next;
+  }
+
   function bindPresets() {
+    /* 토글 — 한 번 체크하면 다른 템플릿을 눌러도 그대로 남아 연속 비교가 된다 */
+    var kb = $('fKeepBase');
+    if (kb) kb.addEventListener('change', function () {
+      var box = $('keepBaseBox');
+      if (box) box.classList.toggle('is-on', kb.checked);
+      toast(kb.checked
+        ? '이제 다른 골프장을 눌러도 고객·날짜·항공은 그대로 둡니다.'
+        : '템플릿을 누르면 그 상품의 기본 고객·날짜로 새로 엽니다.', 'ok');
+    });
     Array.prototype.forEach.call(document.querySelectorAll('#presetTabs .ptab'), function (t) {
       t.addEventListener('click', function () { presetFilter(t.getAttribute('data-country')); });
     });
@@ -2776,10 +2816,12 @@
         var k = b.getAttribute('data-preset');
         closePop();
         if (k === 'blank') { startBlank(); toast('빈 일정표로 새로 시작합니다.', 'ok'); return; }
-        state = clone(PRESETS[k]);
+        /* 고객·날짜·항공 유지 — 빈 일정표에는 적용하지 않는다 */
+        var keep = keepBaseOn() && !!PRESETS[k];
+        state = keep ? presetWithKeepBase(k) : clone(PRESETS[k]);
         openSet = { 0: true };
         if (state.days.length) openSet[0] = true;
-        /* 템플릿을 불러오면 새 일정표로 시작 (저장본과의 연결 끊기) */
+        /* 템플릿을 불러오면 새 일정표로 시작 (저장본과의 연결 끊기 — 비교 견적이 원본을 덮지 않게) */
         savedCurId = null;
         savedCurTitle = '';
         savedTitleDirty = false;
@@ -2788,7 +2830,10 @@
         savedSyncUI();
         savedRenderList();
         asHideNotice();
-        toast('「' + (PRESET_NAMES[k] || k) + '」 템플릿을 불러왔습니다.', 'ok');
+        var nm = PRESET_NAMES[k] || k;
+        toast(keep
+          ? '「' + nm + '」으로 바꿨습니다 (고객·날짜·항공 유지)'
+          : '「' + nm + '」 템플릿을 불러왔습니다.', 'ok');
       });
     });
   }
