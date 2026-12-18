@@ -374,6 +374,83 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition:none !important}
 }
+
+/* ---------- 📇 명함첩 ---------- */
+.app-shell.is-cards{max-width:1240px}
+@media (min-width:900px){
+  .app-shell.is-cards .hq-head,
+  .app-shell.is-cards .tabs,
+  .app-shell.is-cards .foot{max-width:560px;margin-left:auto;margin-right:auto}
+}
+.tabs--5 #tab-cards{grid-column:1 / -1}
+@media (min-width:430px){
+  .tabs.tabs--5{grid-template-columns:repeat(5,1fr)}
+  .tabs.tabs--5 .tab{flex-direction:column;gap:4px;padding:11px 2px;font-size:11.5px}
+  .tabs.tabs--5 .tab__ico{font-size:17px}
+  .tabs.tabs--5 #tab-cards{grid-column:auto}
+}
+.cards-tool{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.cards-tool__row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cbtn{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:8px 11px;border-radius:10px;
+  border:1px solid var(--line-strong);background:var(--card-2);font-size:12.5px;font-weight:600;color:var(--text-2);
+  cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s
+}
+.cbtn:hover{background:rgba(255,255,255,.11)}
+.cbtn:active{transform:scale(.985)}
+.cbtn[disabled]{opacity:.6;cursor:default}
+.cbtn--gold{color:#1b2534;font-weight:700;border-color:transparent;background:linear-gradient(150deg,#f0d698,#d4af6a 62%,#c39c58);box-shadow:0 5px 14px rgba(0,0,0,.22)}
+.cbtn.is-on{background:rgba(212,175,106,.22);border-color:rgba(212,175,106,.7);color:var(--gold-soft)}
+.ccnt{font-size:12px;color:var(--text-3);white-space:nowrap}
+.ccnt b{color:var(--gold-soft);font-weight:700}
+.csave{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text-3);white-space:nowrap}
+.csave i{width:6px;height:6px;border-radius:50%;background:var(--mint);display:block}
+.csave.is-saving i{background:var(--gold);animation:pulse 1.2s infinite}
+.csave.is-error i{background:var(--rose)}
+.csave.is-error{color:#f6c3b8}
+.csearch{flex:1 1 200px;min-width:160px;position:relative}
+.csearch input{
+  width:100%;padding:9px 12px;border-radius:10px;font-size:13px;color:var(--text);
+  background:rgba(15,22,33,.55);border:1px solid var(--line-strong);appearance:none;font-family:inherit
+}
+.csearch input::placeholder{color:#6f7f95}
+.csearch input:focus{outline:none;border-color:rgba(212,175,106,.6);box-shadow:0 0 0 3px rgba(212,175,106,.12)}
+.cgate{padding:28px 14px;text-align:center;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);margin-bottom:12px}
+.cgate[hidden],.csheet[hidden]{display:none!important}
+.cgate__ico{font-size:24px;display:block;margin-bottom:6px}
+.cgate__title{margin:0;font-size:15px;font-weight:700;color:var(--text)}
+.cgate__desc{margin:6px 0 14px;font-size:12.5px;color:var(--text-3);line-height:1.6}
+.cgate .cbtn{margin:0 auto}
+.csheet{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:rgba(10,16,26,.38);box-shadow:0 12px 30px rgba(8,12,20,.28)}
+.cscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cgrid{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;table-layout:fixed;font-size:12.5px;color:var(--text-2)}
+.cgrid th,.cgrid td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;vertical-align:middle}
+.cgrid th:last-child,.cgrid td:last-child{border-right:0}
+.cgrid thead th{background:#1f2b3d;color:var(--text-3);font-size:11px;font-weight:700;letter-spacing:.02em;text-align:left;padding:9px 8px;white-space:nowrap}
+.cgrid thead th.cstar-h{text-align:center;color:var(--gold-soft);font-size:13px}
+.cgrid tbody tr:last-child td{border-bottom:0}
+.cgrid tbody tr.is-star td{background:rgba(212,175,106,.05)}
+.cgrid tbody tr:hover td{background:rgba(255,255,255,.03)}
+.cgrid tbody tr.is-star:hover td{background:rgba(212,175,106,.09)}
+.cin{
+  display:block;width:100%;min-height:36px;padding:8px;border:0;border-radius:0;background:transparent;
+  color:var(--text-2);font:inherit;font-size:12.5px;line-height:1.45;outline:none;appearance:none
+}
+.cin:focus{background:rgba(212,175,106,.10);box-shadow:inset 0 0 0 2px rgba(212,175,106,.6);color:#fff;border-radius:6px}
+textarea.cin{resize:none;overflow:hidden;min-height:36px;white-space:pre-wrap}
+.cstar-td,.cdel-td{text-align:center}
+.cstar,.cdel{display:block;width:100%;min-height:36px;border:0;background:transparent;cursor:pointer;font-family:inherit;line-height:1;transition:transform .1s,color .15s}
+.cstar{font-size:17px;color:#51617a}
+.cstar:hover{transform:scale(1.15);color:var(--gold-soft)}
+.cstar.is-on{color:var(--gold-soft);text-shadow:0 0 10px rgba(240,214,152,.5)}
+.cdel{font-size:12px;color:#7f8fa6}
+.cdel:hover{color:var(--rose)}
+.cempty{text-align:center;padding:32px 12px!important;color:var(--text-3);font-size:12.5px;line-height:1.6}
+.cempty b{color:var(--gold-soft)}
+.cempty--err{color:#f6c3b8}
+.cfoot td{padding:9px 10px;font-size:11.5px;color:var(--text-3);background:rgba(255,255,255,.03);border-bottom:0!important;white-space:nowrap}
+.cnote{margin:10px 2px 0;font-size:11.5px;color:var(--text-3);line-height:1.6}
+.cnote kbd{font-family:inherit;font-size:11px;padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.08);border:1px solid var(--line-strong);color:var(--text-2)}
 </style>
 </head>
 <body>
@@ -400,7 +477,7 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
   </header>
 
   <!-- ================= 탭 ================= -->
-  <nav class="tabs" role="tablist" aria-label="비서실 메뉴">
+  <nav class="tabs tabs--5" role="tablist" aria-label="비서실 메뉴">
     <button class="tab" role="tab" id="tab-hq" aria-controls="panel-hq" aria-selected="true" data-tab="hq">
       <span class="tab__ico" aria-hidden="true">🏢</span>지휘실
     </button>
@@ -412,6 +489,9 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
     </button>
     <button class="tab" role="tab" id="tab-links" aria-controls="panel-links" aria-selected="false" data-tab="links">
       <span class="tab__ico" aria-hidden="true">🔗</span>바로가기
+    </button>
+    <button class="tab" role="tab" id="tab-cards" aria-controls="panel-cards" aria-selected="false" data-tab="cards">
+      <span class="tab__ico" aria-hidden="true">📇</span>명함첩
     </button>
   </nav>
 
@@ -985,6 +1065,73 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
       </div>
 
     </section>
+
+    <!-- ================= 📇 명함첩 ================= -->
+    <section class="panel" id="panel-cards" role="tabpanel" aria-labelledby="tab-cards" hidden>
+
+      <div class="cgate" id="cardGate" hidden>
+        <span class="cgate__ico" aria-hidden="true">📇</span>
+        <h2 class="cgate__title" id="cardGateTitle">🔒 관리자 로그인 후 볼 수 있어요</h2>
+        <p class="cgate__desc" id="cardGateDesc">명함첩은 관리자 계정으로만 열립니다. 준투어 탭에서 로그인하면 명함이 바로 불러와져요.</p>
+        <button class="cbtn cbtn--gold" id="cardGateBtn" type="button">관리자 로그인하러 가기</button>
+      </div>
+
+      <div id="cardSheet">
+        <div class="card card--flat cards-tool" id="cardTool">
+          <div class="cards-tool__row">
+            <button class="cbtn cbtn--gold" id="cardAddBtn" type="button">＋ 명함 추가</button>
+            <span class="ccnt" id="cardCount">전체 <b>0</b>건</span>
+            <span class="csave" id="cardSave"><i></i><span id="cardSaveText">저장됨</span></span>
+          </div>
+          <div class="cards-tool__row">
+            <div class="csearch">
+              <input id="cardSearch" type="search" placeholder="이름 · 직급 · 회사명 · 번호 · 이메일 · 주소 · 비고 검색" aria-label="명함 검색">
+            </div>
+            <button class="cbtn" id="cardStarOnly" type="button" aria-pressed="false" title="★ 즐겨찾기한 명함만 봅니다">★ 즐겨찾기만</button>
+            <button class="cbtn" id="cardExport" type="button" title="지금 검색·필터에 걸린 명함 전체를 엑셀(CSV)로 내려받습니다">📥 엑셀 저장</button>
+          </div>
+        </div>
+
+        <div class="csheet">
+          <div class="cscroll" id="cardScroll">
+            <table class="cgrid" id="cardGrid" aria-label="명함첩">
+              <colgroup>
+                <col style="width:40px">
+                <col style="width:84px">
+                <col style="width:80px">
+                <col style="width:124px">
+                <col style="width:114px">
+                <col style="width:118px">
+                <col style="width:180px">
+                <col style="width:220px">
+                <col style="width:210px">
+                <col style="width:36px">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th class="cstar-h" title="즐겨찾기">★</th>
+                  <th>이름</th>
+                  <th>직급</th>
+                  <th>회사명</th>
+                  <th>핸드폰 번호</th>
+                  <th>회사 전화번호</th>
+                  <th>이메일</th>
+                  <th>회사 주소</th>
+                  <th>비고</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="cardRows">
+                <tr><td colspan="10" class="cempty">명함첩을 불러오는 중…</td></tr>
+              </tbody>
+              <tfoot id="cardFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+        <p class="cnote">★ 를 누르면 즐겨찾기 — 즐겨찾기 우선, 같은 안에서는 이름 가나다순으로 정렬됩니다. 셀을 눌러 고치면 바로 저장되고 전화번호는 숫자만 쳐도 하이픈이 들어갑니다. <kbd>Enter</kbd> 아래 칸 · <kbd>Tab</kbd> 옆 칸 · <kbd>Esc</kbd> 입력 취소 · 비고는 <kbd>Shift</kbd>·<kbd>Alt</kbd>+<kbd>Enter</kbd> 줄바꿈.</p>
+      </div>
+
+    </section>
   </main>
 
   <p class="foot">
@@ -1062,7 +1209,7 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
   }
 
   /* ---------------- 탭 ---------------- */
-  var TABS = ['hq', 'tour', 'shorts', 'links'];
+  var TABS = ['hq', 'tour', 'shorts', 'links', 'cards'];
   function setTab(name) {
     if (TABS.indexOf(name) < 0) name = 'hq';
     TABS.forEach(function (t) {
@@ -1072,10 +1219,13 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
       panel.classList.toggle('is-on', on);
       if (on) panel.removeAttribute('hidden'); else panel.setAttribute('hidden', '');
     });
+    var shell = $('.app-shell');
+    if (shell) shell.classList.toggle('is-cards', name === 'cards');
     if (history.replaceState) {
       history.replaceState(null, '', name === 'hq' ? location.pathname + location.search : '#' + name);
     }
     if (name === 'tour') { bootstrapAuth(); }
+    if (window.hqCards) { if (name === 'cards') window.hqCards.show(); else window.hqCards.hide(); }
   }
   $$('.tab').forEach(function (btn) {
     btn.addEventListener('click', function () { setTab(btn.getAttribute('data-tab')); });
@@ -1296,5 +1446,6 @@ button.text-link{background:none;border:0;padding:0;font-family:inherit;line-hei
 })();
 </script>
 <script src="js/visits-stats.js?v=20261213b"></script>
+<script src="js/hq-cards.js?v=20261218a"></script>
 </body>
 </html>
