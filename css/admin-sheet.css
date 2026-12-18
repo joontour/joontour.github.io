@@ -1150,3 +1150,83 @@ table.xmgrid td.mregion input.cellin { color: #2f6b52; font-weight: 600; }
   .xmemo .xsheet__scroll { max-height: none; }
   table.xmgrid { min-width: 980px; }
 }
+
+/* =============================================================
+   현지송금 (remit.html · public.remittances)
+   -------------------------------------------------------------
+   상담관리·메모장과 같은 엑셀형 표. 탭 3종(다이너스티·방콕·
+   후아힌 타나랏)마다 같은 12칸 표를 쓰고 데이터만 나눈다.
+   여행요금(인원×박수×단가)·합계·송금비용은 화면이 계산한다.
+   맨 아래 tfoot — 합계 총액 · 공제 항목(입력) · 송금비용(노란 칸)
+   ============================================================= */
+.xremit {
+  background: #fff; border: 1px solid #d9dedb; border-top: none;
+  border-radius: 0 0 9px 9px; box-shadow: 0 8px 24px rgba(40, 55, 47, .07);
+  overflow: hidden;
+}
+.xremit .xrate {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 6px 9px; background: #fbfcfa; border-bottom: 1px solid var(--line-soft);
+}
+.xrate__cap { font-size: 11.5px; color: #55705f; font-weight: 700; white-space: nowrap; }
+.xrate__cap small { font-weight: 400; color: #97a39d; margin-left: 4px; }
+.xrate__chip {
+  width: 156px; max-width: 100%; border: 1px solid #d6d3bd; border-radius: 999px;
+  background: #fffdf0; padding: 3px 11px; font: inherit; font-size: 11.5px;
+  color: #5c4b12; outline: none; text-overflow: ellipsis;
+}
+.xrate__chip:focus { border-color: var(--green); background: #fff; }
+.xremit .xsheet { border: none; border-radius: 0; box-shadow: none; background: transparent; }
+.xremit .xsheet__scroll { max-height: calc(100vh - 316px); }
+table.xrgrid { min-width: 1220px; }
+table.xrgrid tbody td { height: 34px; }
+table.xrgrid thead .xcols th .fx-note {
+  font-size: 9.5px; font-weight: 500; color: #97a39d; margin-left: 4px;
+  border: 1px solid #d5dbd7; border-radius: 3px; padding: 0 3px;
+}
+table.xrgrid td.xctr, table.xrgrid td.xctr .cellin { text-align: center; }
+table.xrgrid td.xleader input.cellin { color: #1b4ea0; font-weight: 700; }
+table.xrgrid td.xdate input.cellin { text-align: center; color: #33413a; }
+table.xrgrid td.xnum input.cellin { text-align: right; }
+table.xrgrid td.xcalc.xc-money { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 하단 정산 요약 (tfoot) */
+.xremit tfoot td { height: 32px; }
+.xremit tfoot td.rsum__label {
+  text-align: right; font-weight: 700; color: #2f3d36; background: #fff;
+  border-top: 2px solid #c9d1cc;
+}
+.xremit tfoot td.rsum__val {
+  text-align: right; font-weight: 800; font-size: 13.5px; color: #1f2c25;
+  background: #fff; font-variant-numeric: tabular-nums; border-top: 2px solid #c9d1cc;
+}
+.xremit tfoot td.rsum__pad { background: #fff; border-top: 2px solid #c9d1cc; }
+.xremit tfoot .rded td { background: #fff; }
+.xremit tfoot .rded__pad { background: #fff; }
+.xremit tfoot td.rded__label { text-align: right; padding: 0 7px; }
+.xremit tfoot td.rded__label input.cellin { text-align: right; font-weight: 600; color: #2f3d36; }
+.xremit tfoot td.rded__amt { text-align: right; font-variant-numeric: tabular-nums; }
+.xremit tfoot td.rded__amt input.cellin { text-align: right; color: #2f3d36; }
+.xremit tfoot td.rded__act { text-align: left; padding-left: 2px; }
+.xremit tfoot td.radd__cell { text-align: left; padding-left: 7px; }
+.rdadd__btn {
+  border: 1px dashed #b3c4ba; background: #fff; border-radius: 6px;
+  padding: 3px 9px; font: inherit; font-size: 11.5px; color: #33614d; white-space: nowrap;
+}
+.rdadd__btn:hover { background: #f0f7f3; border-color: #7ba48f; }
+.xremit tfoot tr.rremit td.rremit__label,
+.xremit tfoot tr.rremit td.rremit__val {
+  background: #fff500; color: #dc2626; font-weight: 800;
+  border-top: 2px solid #d9cf00; border-bottom: none;
+}
+.xremit tfoot tr.rremit td.rremit__label { text-align: right; font-size: 13px; }
+.xremit tfoot tr.rremit td.rremit__val {
+  text-align: right; font-size: 14.5px; font-variant-numeric: tabular-nums;
+}
+.xremit tfoot tr.rremit td.rremit__pad { background: #fff; border-bottom: none; }
+
+@media (max-width: 760px) {
+  .xremit .xsheet__scroll { max-height: none; }
+  table.xrgrid { min-width: 1180px; }
+  .xrate__chip { width: 140px; }
+}
