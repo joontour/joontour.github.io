@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261216r">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261218e">
 <style>
   /* 메모장 — 상담관리보다 부품이 적어 표가 더 길게 보인다 */
   .xmemo .xsheet__scroll { max-height: calc(100vh - 250px); }
@@ -181,6 +181,7 @@
         <input id="mSearchInput" type="search" placeholder="메모 날짜 · 상품 · 내용 · 관련 사람 · 비고 검색" aria-label="메모 검색어">
       </div>
       <button class="xbtn" id="mExportBtn" type="button" title="지금 검색·필터에 걸린 메모 전체를 엑셀(CSV)로 내려받습니다">📥 엑셀 저장</button>
+      <button class="xbtn xbtn--card" id="mCardBtn" type="button" title="준투어 명함(앞·뒤) 이미지를 클립보드에 복사합니다. 카카오톡 대화창에서 Ctrl+V 하세요">📇 명함 복사</button>
     </section>
 
     <section class="xmemo" id="memoPanel" aria-label="메모장">
@@ -194,7 +195,7 @@
               <col>
               <col style="width:124px">
               <col style="width:260px">
-              <col style="width:40px">
+              <col style="width:108px">
             </colgroup>
             <thead>
               <tr class="xletters">
@@ -226,6 +227,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/memo.js?v=20261216e"></script>
+<script src="js/memo.js?v=20261218a"></script>
 </body>
 </html>

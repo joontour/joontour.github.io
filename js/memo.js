@@ -120,6 +120,82 @@
     toastTimer = setTimeout(function () { el.classList.remove('is-on'); }, 3200);
   }
 
+  /* ---------------- 클립보드 복사 (메모 내용 · 명함 이미지) ---------------- */
+  function fallbackCopyText(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.left = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    let ok = false;
+    try { ta.select(); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    try { document.body.removeChild(ta); } catch (e) {}
+    return ok;
+  }
+  function copyPlainText(text) {
+    return new Promise(function (resolve) {
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(
+          function () { resolve(true); },
+          function () { resolve(fallbackCopyText(text)); }
+        );
+        return;
+      }
+      resolve(fallbackCopyText(text));
+    });
+  }
+
+  /* 📇 명함 이미지 — assets/img/namecard-share.png 를 미리 받아 두고 클릭 때 클립보드에 넣는다 */
+  const NAMECARD_SRC = 'assets/img/namecard-share.png';
+  let namecardPromise = null;
+  function loadNamecardBlob() {
+    if (!namecardPromise) {
+      namecardPromise = fetch(NAMECARD_SRC, { cache: 'force-cache' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.blob();
+        })
+        .then(function (b) { return new Blob([b], { type: 'image/png' }); })
+        .catch(function (err) { namecardPromise = null; throw err; });
+    }
+    return namecardPromise;
+  }
+  function warmNamecard() {
+    try { loadNamecardBlob().catch(function () {}); } catch (e) {}
+  }
+  async function copyNamecardImage() {
+    const btn = $('#mCardBtn');
+    if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) {
+      toast('이 브라우저는 이미지 복사를 지원하지 않습니다. 명함 이미지를 사진으로 저장해 보내 주세요.', true);
+      return;
+    }
+    if (btn && btn.disabled) return;
+    busy(btn, true, '복사 중…');
+    try {
+      const blob = await loadNamecardBlob();
+      const item = new ClipboardItem({ 'image/png': blob });
+      await navigator.clipboard.write([item]);
+      toast('명함 이미지를 복사했습니다. 카카오톡에 Ctrl+V 하세요.');
+    } catch (err) {
+      toast('명함 이미지를 복사하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', true);
+    } finally {
+      busy(btn, false);
+    }
+  }
+  function copyRowContent(id) {
+    const row = mFind(id);
+    if (!row) return;
+    const text = String(row.content == null ? '' : row.content).trim();
+    if (!text) { toast('이 행에는 복사할 내용이 없습니다', true); return; }
+    copyPlainText(text).then(function (ok) {
+      if (ok) toast('메모 내용을 복사했습니다. 카카오톡에 Ctrl+V 하세요.');
+      else toast('복사가 막혔습니다. 브라우저 주소창이 https인지 확인해 주세요.', true);
+    });
+  }
+
   /* ---------------- 화면 전환 ---------------- */
   function setView(name) {
     $('#viewLogin').hidden = name !== 'login';
@@ -219,6 +295,7 @@
       return;
     }
     setView('app');
+    warmNamecard();
     await loadMemos();
   }
 
@@ -385,7 +462,8 @@
       '<td class="mctext" data-ci="2"><textarea class="cellin" data-c="content" rows="1" spellcheck="false" aria-label="내용">' + esc(r.content) + '</textarea></td>' +
       mInput('person', r.person, { ci: 3, td: 'mname', maxlength: 120, label: '관련 사람' }) +
       '<td class="mctext mntext" data-ci="4"><textarea class="cellin" data-c="note" rows="1" spellcheck="false" aria-label="비고">' + esc(r.note) + '</textarea></td>' +
-      '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-mmenu="' + esc(r.id) + '" aria-label="메모 행 메뉴">⋯</button></td>' +
+      '<td class="xact"><button class="xcopybtn" type="button" tabindex="-1" data-mcopy="' + esc(r.id) + '" title="이 행의 내용을 복사합니다 · 카카오톡에 Ctrl+V">📋 복사</button>' +
+      '<button class="xact__btn" type="button" tabindex="-1" data-mmenu="' + esc(r.id) + '" aria-label="메모 행 메뉴">⋯</button></td>' +
       '</tr>';
   }
 
@@ -900,6 +978,12 @@
     });
 
     tbody.addEventListener('click', function (e) {
+      const copyBtn = e.target.closest('[data-mcopy]');
+      if (copyBtn) {
+        e.stopPropagation();
+        copyRowContent(copyBtn.getAttribute('data-mcopy'));
+        return;
+      }
       const btn = e.target.closest('[data-mmenu]');
       if (!btn) return;
       e.stopPropagation();
@@ -922,6 +1006,9 @@
 
     const expBtn = $('#mExportBtn');
     if (expBtn) expBtn.addEventListener('click', exportMemos);
+
+    const cardBtn = $('#mCardBtn');
+    if (cardBtn) cardBtn.addEventListener('click', copyNamecardImage);
 
     const menu = $('#mMenu');
     if (menu) {

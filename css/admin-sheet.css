@@ -1116,6 +1116,18 @@ tr.c-row--closed > td.capproach { background-color: #111827; color: #f2f5f8; }
 .xcnt { font-size: 11.5px; color: #4a5d52; padding: 0 2px; white-space: nowrap; }
 .xcnt b { color: #1b4d3e; font-weight: 700; font-variant-numeric: tabular-nums; }
 #mSearchWrap input { width: 216px; }
+/* 📇 명함 복사 — 툴바에서 눈에 띄는 버튼 */
+.xbtn--card { border-color: #c4d6cd; background: #eef5f1; color: #1b4d3e; font-weight: 600; }
+.xbtn--card:hover { background: #e3efe8; border-color: #9dbcb0; }
+/* 📋 복사 — 메모 행 오른쪽(⋯ 옆) 버튼 */
+.xmemo td.xact { white-space: nowrap; }
+.xcopybtn {
+  border: 1px solid #cfd6d2; background: #fff; color: #33413a;
+  font: inherit; font-size: 11px; line-height: 1; padding: 4px 7px; border-radius: 5px;
+  white-space: nowrap; vertical-align: middle; margin-right: 1px;
+}
+.xcopybtn:hover { border-color: #9dbcb0; color: #1b4d3e; background: #eef5f1; }
+tr:hover .xcopybtn { border-color: #a9b6b0; }
 .xmemo {
   background: #fff; border: 1px solid #d9dedb; border-top: none;
   border-radius: 0 0 9px 9px; box-shadow: 0 8px 24px rgba(40, 55, 47, .07);
