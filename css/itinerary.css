@@ -197,6 +197,8 @@ h1,h2,p{margin:0}
   border:1px solid var(--line);background:#fbfcfb;border-radius:9px;padding:9px 8px;text-align:left;line-height:1.35;
 }
 .preset:hover{border-color:var(--green-mid);background:#f3f8f5}
+.preset.is-on{border-color:var(--green);background:#e8f2ec;box-shadow:inset 0 0 0 1px var(--green)}
+.preset.is-on b{color:var(--green-deep)}
 .preset b{display:block;font-size:12px;font-weight:700;color:var(--green-deep);letter-spacing:-.02em}
 .preset span{display:block;font-size:10px;color:var(--ink-soft);margin-top:2px}
 .presets__empty{
@@ -265,6 +267,10 @@ h1,h2,p{margin:0}
 .tbtn:hover{background:#eef4f0;border-color:var(--green-mid);color:var(--green)}
 .tbtn.is-on{background:var(--green);border-color:var(--green-deep);color:#fff}
 .tbtn.is-on:hover{background:var(--green-deep);color:#fff}
+/* 기본 템플릿 저장 — 지금 고친 내용을 현재 템플릿에 덮어쓰기 */
+.tbtn--save{background:#eaf4ee;border-color:var(--green-mid);color:var(--green);font-weight:700}
+.tbtn--save:hover{background:var(--green);border-color:var(--green-deep);color:#fff}
+.tbtn--save:disabled{opacity:.6;cursor:default}
 @media (max-width:767px){.it-prev__hint{display:none}}
 .it-scroll{
   background:#dfe4e2;border:1px solid var(--line);border-radius:0 0 10px 10px;

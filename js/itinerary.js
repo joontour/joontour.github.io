@@ -2370,6 +2370,8 @@
       var i = rows.length > 1 ? rows[1].from : (rows[0] ? rows[0].from : 0);
       openRowPop(i, rp);
     });
+    var ps = $('btnPresetSave');
+    if (ps) ps.addEventListener('click', function () { presetSave(); });
     var box = $('popRowBody');
     if (box) box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-row-act]');
@@ -2832,6 +2834,30 @@
   };
   var COUNTRY_NAMES = { all: '전체', thailand: '태국', chiangmai: '치앙마이', japan: '일본', china: '중국', malaysia: '말레이시아' };
 
+  /* 지금 고쳐 쓰고 있는 기본 템플릿 키 — 왼쪽 템플릿 버튼을 누르면 기록하고 「💾 기본 템플릿 저장」이 이 키로 덮어쓴다 */
+  var activePresetKey = null;
+
+  function isPresetKey(k) { return !!(k && k !== 'blank' && PRESETS[k] && PRESET_NAMES[k]); }
+
+  /* 왼쪽 템플릿 목록에서 지금 수정 중인 템플릿을 표시하고 저장 버튼 설명을 맞춘다 */
+  function presetMarkActive() {
+    Array.prototype.forEach.call(document.querySelectorAll('#presetList [data-preset]'), function (b) {
+      b.classList.toggle('is-on', !!activePresetKey && b.getAttribute('data-preset') === activePresetKey);
+    });
+    var btn = $('btnPresetSave');
+    if (btn) {
+      var nm = activePresetKey && PRESET_NAMES[activePresetKey];
+      btn.title = nm
+        ? '지금 내용을 「' + nm + '」 기본 템플릿에 덮어씁니다'
+        : '먼저 왼쪽에서 기본 템플릿을 불러온 뒤 저장할 수 있습니다';
+    }
+  }
+
+  function setActivePreset(k) {
+    activePresetKey = isPresetKey(k) ? k : null;
+    presetMarkActive();
+  }
+
   /* 나라 탭 — 고른 나라의 템플릿만 보여 준다. 「빈 일정표」는 탭과 상관없이 늘 아래에 */
   function presetFilter(country) {
     var c = COUNTRY_NAMES[country] ? country : 'all';
@@ -2858,6 +2884,7 @@
   /* 빈 일정표로 새로 시작 — 템플릿 「＋ 빈 일정표」와 복구 안내의 「새로 시작」이 함께 쓴다 */
   function startBlank() {
     state = blankState();
+    setActivePreset(null);
     openSet = { 0: true };
     savedCurId = null;
     savedCurTitle = '';
@@ -2922,6 +2949,7 @@
         /* 고객·날짜·항공 유지 — 빈 일정표에는 적용하지 않는다 */
         var keep = keepBaseOn() && !!PRESETS[k];
         state = keep ? presetWithKeepBase(k) : clone(PRESETS[k]);
+        setActivePreset(k);
         openSet = { 0: true };
         if (state.days.length) openSet[0] = true;
         /* 템플릿을 불러오면 새 일정표로 시작 (저장본과의 연결 끊기 — 비교 견적이 원본을 덮지 않게) */
@@ -2961,6 +2989,7 @@
       savedId: savedCurId || null,
       savedTitle: savedCurTitle || '',
       savedTitleDirty: !!savedTitleDirty,
+      presetKey: activePresetKey || '',
       titleBox: box ? box.value : '',
       state: state
     };
@@ -3061,6 +3090,7 @@
         savedId: o.savedId || null,
         savedTitle: typeof o.savedTitle === 'string' ? o.savedTitle : '',
         savedTitleDirty: !!o.savedTitleDirty,
+        presetKey: typeof o.presetKey === 'string' ? o.presetKey : '',
         titleBox: typeof o.titleBox === 'string' ? o.titleBox : ''
       };
     } catch (e) { return null; }
@@ -3705,6 +3735,7 @@
     var s = normalizeState(res.data.data);
     if (!s) { toast('저장된 내용을 읽지 못했습니다.', true); return; }
     state = s;
+    setActivePreset(null);
     openSet = { 0: true };
     savedCurId = res.data.id;
     savedCurTitle = res.data.title;
@@ -3737,6 +3768,93 @@
     toast('삭제했습니다.', 'ok');
   }
 
+  /* ================================================================
+     기본 템플릿 저장 — public.itinerary_presets
+     · 14개 기본 템플릿(PRESETS) 중 하나를 불러와 고친 뒤, 그 템플릿 자체를 덮어쓴다.
+     · SELECT 는 anon·authenticated 모두 허용 → 페이지를 열 때마다 저장본을 PRESETS 위에 얹는다
+     · INSERT/UPDATE/DELETE 는 public.is_admin() 만
+     ================================================================ */
+  var presetSaving = false;
+  var presetFreshDefault = false;   /* 이 기기로 처음 열어 코드 기본값(다이너스티)으로 시작했는지 */
+  var presetFreshSnap = '';         /* 그 직후 화면 내용 — 사용자가 손대지 않았을 때만 DB 기본 템플릿으로 맞춘다 */
+
+  /* DB에 저장된 기본 템플릿 한 줄을 PRESETS[key] 위에 덮어쓴다 */
+  function presetApplyRow(row) {
+    var k = row && row.preset_key;
+    if (!isPresetKey(k)) return false;
+    var st = normalizeState(clone(row.state));
+    if (!st) return false;
+    upgradeBooking(st);
+    PRESETS[k] = st;
+    return true;
+  }
+
+  async function presetRemoteLoad() {
+    if (!sb) return false;
+    try {
+      var res = await sb.from('itinerary_presets').select('preset_key,state,updated_at');
+      if (res.error || !res.data) return false;
+      res.data.forEach(presetApplyRow);
+      /* 새 기기로 처음 열었고 아직 손대지 않았으면, 방금 덮어쓴 기본 다이너스티로 화면을 맞춘다 */
+      if (presetFreshDefault && JSON.stringify(state) === presetFreshSnap) {
+        state = clone(PRESETS.dynasty);
+        renderAll();
+        save();
+        savedSnapNow();
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async function presetSave() {
+    var k = activePresetKey;
+    if (!isPresetKey(k)) {
+      toast('먼저 왼쪽에서 기본 템플릿을 불러온 뒤 저장해 주세요.', 'warn');
+      return;
+    }
+    if (!sb || !sbAdmin) {
+      toast('기본 템플릿을 저장하려면 관리자로 로그인해 주세요.', 'warn');
+      var gate = $('savedGate');
+      if (gate && !gate.hidden) {
+        savedMsg('기본 템플릿을 저장하려면 관리자로 로그인해 주세요.');
+        var card = $('savedCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        var em = $('savedEmail');
+        if (em) em.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (presetSaving) return;
+    var nm = PRESET_NAMES[k];
+    if (!confirm('「' + nm + '」 기본 템플릿을 현재 내용으로 덮어쓸까요?\n저장하면 앞으로 이 템플릿을 불러올 때 지금 내용이 나옵니다.')) return;
+
+    presetSaving = true;
+    var btn = $('btnPresetSave');
+    var label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+
+    var snap = clone(state);
+    var res;
+    try {
+      res = await sb.from('itinerary_presets')
+        .upsert({ preset_key: k, state: snap }, { onConflict: 'preset_key' })
+        .select('preset_key,updated_at')
+        .single();
+    } catch (e) { res = { error: e }; }
+
+    presetSaving = false;
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+
+    if (!res || res.error) {
+      toast('기본 템플릿을 저장하지 못했습니다. ' + ((res && res.error && res.error.message) || ''), 'warn');
+      return;
+    }
+    /* 이 화면에서도 바로 다음에 이 템플릿을 다시 불러올 때 저장본이 나오게 */
+    var st = normalizeState(clone(snap));
+    if (st) { upgradeBooking(st); PRESETS[k] = st; }
+    toast('「' + nm + '」 기본 템플릿을 저장했습니다.', 'ok');
+  }
+
   function initSaved() {
     if (!window.supabase || !window.supabase.createClient) {
       savedShowGate('데이터 연결 모듈을 불러오지 못했습니다. 새로고침해 주세요.');
@@ -3745,6 +3863,9 @@
     sb = window.supabase.createClient(SB_URL, SB_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
+
+    /* 기본 템플릿 최신 저장본을 불러온다 (로그인과 상관없이 읽기 가능) */
+    presetRemoteLoad();
 
     $('savedLoginForm').addEventListener('submit', savedLogin);
     $('savedLogout').addEventListener('click', savedLogout);
@@ -4246,7 +4367,18 @@
 
     /* 임시 저장본이 있으면 먼저 그것을 되살린다 (저장본 연결까지 함께) */
     var back = loadAutosave();
-    state = (back && back.state) || load() || clone(PRESETS.dynasty);
+    if (back && back.state) {
+      state = back.state;
+    } else {
+      var kept = load();
+      if (kept) {
+        state = kept;
+      } else {
+        state = clone(PRESETS.dynasty);
+        presetFreshDefault = true;
+      }
+    }
+    presetFreshSnap = JSON.stringify(state);
     openSet = { 0: true };
     if (back) {
       savedCurId = back.savedId || null;
@@ -4254,6 +4386,7 @@
       savedTitleDirty = !!back.savedTitleDirty;
       if (back.titleBox) $('savedTitle').value = back.titleBox;
       else if (savedCurTitle) $('savedTitle').value = savedCurTitle;
+      activePresetKey = isPresetKey(back.presetKey) ? back.presetKey : null;
     }
 
     bindText();
@@ -4277,6 +4410,7 @@
     });
 
     renderAll();
+    presetMarkActive();
     savedSnapNow();
     initSaved();
     initFxCalc();
