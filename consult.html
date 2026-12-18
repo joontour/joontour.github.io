@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261217b">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261218a">
 <style>
   /* 상담관리 독립 페이지 — 예약관리보다 위쪽 부품이 적어서 표가 더 길게 보인다 */
   .xconsult .xsheet__scroll { max-height: calc(100vh - 266px); }
@@ -177,7 +177,7 @@
       <span class="xsave" id="saveState"><i></i><span id="saveStateText">저장됨</span></span>
       <div class="xsearch" id="cSearchWrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="cSearchInput" type="search" placeholder="이름 · 연락처(뒷자리 4자리) · 지역 · 내용 검색" aria-label="상담 검색어">
+        <input id="cSearchInput" type="search" placeholder="이름 · 연락처(뒷자리 4자리) · 지역 · 내용 · 어프로치 검색" aria-label="상담 검색어">
       </div>
       <button class="xbtn" id="cExportBtn" type="button" title="지금 상태 탭·검색에 걸린 상담 전체를 엑셀(CSV)로 내려받습니다">📥 엑셀 저장</button>
     </section>
@@ -189,20 +189,20 @@
             <colgroup>
               <col style="width:38px">
               <col style="width:92px">
-              <col style="width:96px">
+              <col style="width:80px">
               <col style="width:112px">
               <col style="width:132px">
               <col style="width:112px">
               <col style="width:372px">
-              <col style="width:100px">
+              <col style="width:200px">
               <col style="width:186px">
-              <col style="width:58px">
+              <col style="width:220px">
               <col style="width:40px">
             </colgroup>
             <thead>
               <tr class="xletters">
                 <th class="xgutter"></th>
-                <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th><th>I</th><th></th>
+                <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th class="capproach">G</th><th>H</th><th>I</th><th></th>
               </tr>
               <tr class="xcols">
                 <th class="xgutter">#</th>
@@ -212,9 +212,9 @@
                 <th>연락처</th>
                 <th>나라/지역</th>
                 <th class="ccontent">내용 <span class="fx-note">Shift·Alt+Enter 줄바꿈</span></th>
-                <th>희망출발일</th>
+                <th class="capproach">어프로치 <span class="fx-note">줄바꿈</span></th>
                 <th>메모·체류기간</th>
-                <th class="ctr">인원</th>
+                <th>비고 <span class="fx-note">줄바꿈</span></th>
                 <th></th>
               </tr>
             </thead>
@@ -234,6 +234,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/consult.js?v=20261217a"></script>
+<script src="js/consult.js?v=20261218a"></script>
 </body>
 </html>

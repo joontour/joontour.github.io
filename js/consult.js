@@ -308,7 +308,7 @@
      ▶ 표가 DB에 없으면(consultations.sql 미적용) 안내만 띄우고 나머지 탭은 그대로
      ============================================================= */
   const C_STATUSES = ['진행중', '2차안내', '확정', '종료'];
-  const C_COLS = ['status', 'inquired_at', 'name', 'contact', 'region', 'content', 'depart_date', 'memo', 'pax'];
+  const C_COLS = ['status', 'inquired_at', 'name', 'contact', 'region', 'content', 'approach', 'memo', 'remarks'];
   const C_MISSING = '상담 일지 표(public.consultations)가 DB에 아직 없습니다. supabase/consultations.sql 을 Supabase SQL Editor에서 한 번 실행해 주세요.';
 
   /* 엑셀 시리얼 날짜 40399 → 2010-08-09 (엑셀 기준일 1899-12-30) */
@@ -360,12 +360,26 @@
       contact: r.contact || '',
       region: r.region || '',
       content: r.content || '',
+      approach: r.approach == null ? null : String(r.approach),
       depart_date: r.depart_date || null,
       memo: r.memo || '',
+      remarks: r.remarks == null ? null : String(r.remarks),
       pax: r.pax == null ? null : Number(r.pax),
       booking_id: r.booking_id || null,
       created_at: r.created_at || ''
     };
+  }
+
+  /* 어프로치(7열)·비고(9열) 표시값 — 새 컬럼(approach·remarks)에 값이 없으면
+     옛 컬럼(depart_date·pax)의 값을 그대로 보여 준다(기존 데이터 보존).
+     빈 문자열('')은 사용자가 칸을 비운 것이라 옛 값으로 되돌아가지 않는다. */
+  function cApproachValue(r) {
+    if (r.approach != null) return String(r.approach);
+    return r.depart_date ? fmtCellDate(r.depart_date) : '';
+  }
+  function cRemarksValue(r) {
+    if (r.remarks != null) return String(r.remarks);
+    return r.pax ? String(r.pax) : '';
   }
 
   /* 최신순 — 엑셀 맨 아래(가장 나중에 적은 상담)가 1페이지 맨 위.
@@ -390,7 +404,7 @@
      숫자만 친 검색어(01063310830 · 63310830 · 0830)는 하이픈을 빼고 연락처·이름과 비교한다. */
   function cHay(r) {
     if (r._v !== state.cHayVer) {
-      r._hay = [r.name, r.contact, r.region, r.content, r.memo, r.status].join(' ').toLowerCase();
+      r._hay = [r.name, r.contact, r.region, r.content, cApproachValue(r), r.memo, cRemarksValue(r), r.status].join(' ').toLowerCase();
       r._num = digits(r.contact) + ' ' + digits(r.name);
       r._v = state.cHayVer;
     }
@@ -563,9 +577,9 @@
       cInput('contact', r.contact, { ci: 3, maxlength: 60, label: '연락처' }) +
       cInput('region', r.region, { ci: 4, td: 'xregion', maxlength: 120, label: '나라/지역' }) +
       '<td class="cctext" data-ci="5"><textarea class="cellin" data-c="content" rows="1" spellcheck="false" aria-label="내용">' + esc(r.content) + '</textarea></td>' +
-      cInput('depart_date', fmtCellDate(r.depart_date), { ci: 6, td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '희망출발일', title: fmtLongDate(r.depart_date) }) +
+      '<td class="cctext capproach" data-ci="6"><textarea class="cellin" data-c="approach" rows="1" spellcheck="false" aria-label="어프로치" maxlength="2000">' + esc(cApproachValue(r)) + '</textarea></td>' +
       cInput('memo', r.memo, { ci: 7, maxlength: 500, label: '메모·체류기간' }) +
-      cInput('pax', r.pax ? String(r.pax) : '', { ci: 8, td: 'xnum ctr', inputmode: 'numeric', maxlength: 3, label: '인원' }) +
+      '<td class="cctext cremarks" data-ci="8"><textarea class="cellin" data-c="remarks" rows="1" spellcheck="false" aria-label="비고" maxlength="2000">' + esc(cRemarksValue(r)) + '</textarea></td>' +
       '<td class="xact"><button class="xact__btn" type="button" tabindex="-1" data-cmenu="' + esc(r.id) + '" aria-label="상담 행 메뉴">⋯</button></td>' +
       '</tr>';
   }
@@ -590,15 +604,12 @@
     const tf = $('#cFoot');
     if (!tf) return;
     if (!rows || !rows.length) { tf.innerHTML = ''; return; }
-    let pax = 0;
-    rows.forEach(function (r) { pax += Number(r.pax) || 0; });
     const label = total > rows.length
       ? '이 페이지 ' + rows.length + '건 · 전체 ' + total.toLocaleString('ko-KR') + '건'
       : rows.length + '건';
     tf.innerHTML = '<tr class="xfoot">' +
       '<th class="xgutter" title="지금 표시된 상담 건수">합계</th>' +
-      '<td class="xfoot__rows" colspan="8">' + label + '</td>' +
-      '<td class="xnum" style="text-align:right">' + pax + '</td>' +
+      '<td class="xfoot__rows" colspan="9">' + label + '</td>' +
       '<td class="xact"></td></tr>';
   }
 
@@ -610,14 +621,18 @@
     C_STATUSES.forEach(function (s) { cnt[s] = 0; });
     all.forEach(function (r) { if (cnt[r.status] != null) cnt[r.status] += 1; });
     const linked = all.filter(function (r) { return !!r.booking_id; }).length;
-    let pax = 0; (rows || []).forEach(function (r) { pax += Number(r.pax) || 0; });
+    let approachN = 0, remarkN = 0;
+    (rows || []).forEach(function (r) {
+      if (String(cApproachValue(r)).trim()) approachN += 1;
+      if (String(cRemarksValue(r)).trim()) remarkN += 1;
+    });
     el.innerHTML = '상담 <b>' + all.length.toLocaleString('ko-KR') + '</b>건 · ' +
       C_STATUSES.map(function (s) { return s + ' <b>' + cnt[s] + '</b>'; }).join(' · ') +
       (linked ? ' · 예약 전환 <b>' + linked + '</b>' : '') +
       '<span class="xcstat__spacer"></span>' +
-      '이 페이지 <b>' + (rows || []).length + '</b>건 · 인원 <b>' + pax + '</b>명' +
+      '이 페이지 <b>' + (rows || []).length + '</b>건 · 어프로치 <b>' + approachN + '</b>건 · 비고 <b>' + remarkN + '</b>건' +
       '<span class="xcstat__spacer"></span>' +
-      '<span class="xcstat__hint"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Shift</kbd>·<kbd>Alt</kbd>+<kbd>Enter</kbd> 내용 줄바꿈 · <kbd>Esc</kbd> 입력 취소</span>';
+      '<span class="xcstat__hint"><kbd>Tab</kbd> 옆 칸 · <kbd>Enter</kbd> 아래 칸 · <kbd>Shift</kbd>·<kbd>Alt</kbd>+<kbd>Enter</kbd> 내용·어프로치·비고 줄바꿈 · <kbd>Esc</kbd> 입력 취소</span>';
   }
 
   /* 내용 칸 높이를 글자 수에 맞춘다 */
@@ -664,8 +679,9 @@
   }
 
   function cFieldValue(row, col) {
-    if (col === 'inquired_at' || col === 'depart_date') return row[col] || '';
-    if (col === 'pax') return row.pax ? String(row.pax) : '';
+    if (col === 'inquired_at') return row[col] || '';
+    if (col === 'approach') return cApproachValue(row);
+    if (col === 'remarks') return cRemarksValue(row);
     return row[col] == null ? '' : String(row[col]);
   }
 
@@ -680,7 +696,7 @@
     const patch = {};
     let next = '';
 
-    if (col === 'inquired_at' || col === 'depart_date') {
+    if (col === 'inquired_at') {
       const iso = parseDateFlexible(el.value);
       if (iso === undefined) {
         toast('날짜를 알아보지 못했습니다 · 예) 261208 / 2026-12-08 / 40399', true);
@@ -690,13 +706,6 @@
       next = iso || '';
       el.value = fmtCellDate(iso);
       if (next !== prev) { patch[col] = iso || null; row[col] = iso || null; }
-    } else if (col === 'pax') {
-      const d = digits(el.value);
-      let v = d ? Number(d) : null;
-      if (v != null && v > 500) { v = 500; toast('인원은 500명까지 넣을 수 있습니다', true); }
-      next = v == null ? '' : String(v);
-      el.value = next;
-      if (next !== prev) { patch.pax = v; row.pax = v; }
     } else if (col === 'status') {
       const v = cNormStatus(el.value);
       if (!v) {
@@ -713,14 +722,9 @@
     } else {
       const v = String(el.value || '').trim();
       next = col === 'contact' ? fmtPhone(v) : v;
-      if (col === 'content') {
-        el.value = v;
-        if (next !== prev) { patch.content = v; row.content = v; }
-        cAutoSize(el);
-      } else {
-        el.value = next;
-        if (next !== prev) { patch[col] = next; row[col] = next; }
-      }
+      el.value = next;
+      if (next !== prev) { patch[col] = next; row[col] = next; }
+      if (el.tagName === 'TEXTAREA') cAutoSize(el);
     }
     el.dataset.prev = next;
 
@@ -835,7 +839,9 @@
     if (!window.confirm(ask)) return;
     const memoParts = [];
     if (row.content) memoParts.push(row.content);
+    if (row.approach) memoParts.push(row.approach);
     if (row.memo) memoParts.push(row.memo);
+    if (row.remarks) memoParts.push(row.remarks);
     const memo = ('[상담] ' + memoParts.join('\n')).slice(0, 4000);
     const payload = {
       customer_name: row.name || '미입력',
@@ -890,15 +896,10 @@
   /* ---------------- 상담 붙여넣기 (Ctrl+V) ---------------- */
   function cPasteValue(col, raw) {
     const text = String(raw == null ? '' : raw).trim();
-    if (col === 'inquired_at' || col === 'depart_date') {
+    if (col === 'inquired_at') {
       const iso = parseDateFlexible(text);
       if (iso === undefined) return null;
       const p = {}; p[col] = iso || null; return p;
-    }
-    if (col === 'pax') {
-      const d = digits(text);
-      const v = d ? Math.min(500, Number(d)) : null;
-      return { pax: v };
     }
     if (col === 'status') {
       const st = cNormStatus(text);
@@ -1007,10 +1008,6 @@
       const el = e.target;
       if (!el.classList || !el.classList.contains('cellin')) return;
       const col = el.dataset.c;
-      if (col === 'pax') {
-        const d = digits(el.value);
-        if (el.value !== d) el.value = d;
-      }
       if (col === 'contact') {
         /* 숫자만 쳐도 010-1234-5678 처럼 하이픈이 들어간다 — 커서는 보던 자리의 숫자 뒤에 그대로 */
         const raw = el.value;
@@ -1054,6 +1051,8 @@
       if (!text) return;
       const probe = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
       if (probe.indexOf('\t') < 0 && probe.indexOf('\n') < 0) return;
+      /* 내용·어프로치·비고(여러 줄 칸)에 탭 없이 여러 줄을 붙이면 칸 안 줄바꿈으로 둔다 */
+      if (el.tagName === 'TEXTAREA' && probe.indexOf('\t') < 0) return;
       e.preventDefault();
       cPasteBlock(el, text);
     });
@@ -1095,9 +1094,8 @@
         const row = tr && tr.dataset.cid ? cFind(tr.dataset.cid) : null;
         if (row) {
           const col = el.dataset.c;
-          if (col === 'inquired_at' || col === 'depart_date') el.value = fmtCellDate(row[col]);
-          else if (col === 'pax') el.value = row.pax ? String(row.pax) : '';
-          else el.value = row[col] == null ? '' : String(row[col]);
+          if (col === 'inquired_at') el.value = fmtCellDate(row[col]);
+          else el.value = cFieldValue(row, col);
           el.dataset.prev = cFieldValue(row, col);
           if (isArea) cAutoSize(el);
         }
@@ -1318,7 +1316,7 @@
     if (!state.cLoaded) { toast('상담 일지를 아직 불러오지 못했습니다', true); return; }
     const rows = cFiltered();
     if (!rows.length) { toast('내려받을 상담이 없습니다', true); return; }
-    const header = ['상태', '문의날짜', '이름', '연락처', '나라/지역', '내용', '희망출발일', '메모·체류기간', '인원'];
+    const header = ['상태', '문의날짜', '이름', '연락처', '나라/지역', '내용', '어프로치', '메모·체류기간', '비고'];
     const body = rows.map(function (r) {
       return [
         r.status,
@@ -1327,9 +1325,9 @@
         csvText(r.contact),
         r.region,
         r.content,
-        r.depart_date || '',
+        cApproachValue(r),
         r.memo,
-        r.pax == null ? '' : String(r.pax)
+        cRemarksValue(r)
       ];
     });
     downloadCsv('준투어_상담관리_' + todayKST().replace(/-/g, '') + '.csv', header, body);
