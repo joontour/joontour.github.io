@@ -56,7 +56,9 @@
     adding: false,
     dedAdding: false,
     menuId: null,
-    dirtySort: false
+    dirtySort: false,
+    sel: new Set(),   /* 체크한 행 id — 비어 있으면 전체를 대상으로 본다 */
+    dsel: new Set()   /* 체크한 공제 항목 id */
   };
 
   /* ---------------- 공통 유틸 ---------------- */
@@ -377,6 +379,8 @@
     state.error = '';
     state.rows = (rr.data || []).map(normalizeRow);
     state.deds = (rd && !rd.error) ? (rd.data || []).map(normalizeDed) : [];
+    state.sel.clear();
+    state.dsel.clear();
 
     state.settings = {};
     R_TABS.forEach(function (t) { settingsFor(t.key); });
@@ -443,6 +447,10 @@
         '</td></tr>';
       return;
     }
+    /* 삭제·탭 전환으로 사라진 id 는 선택에서 빼 둔다 */
+    const live = {};
+    rows.forEach(function (r) { live[r.id] = 1; });
+    Array.from(state.sel).forEach(function (id) { if (!live[id]) state.sel.delete(id); });
     let html = '', n = 0;
     rows.forEach(function (r) { n += 1; html += rRowHtml(r, n); });
     tbody.innerHTML = html;
@@ -464,8 +472,11 @@
 
   function rRowHtml(r, n) {
     const tv = travelShow(r), tt = totalShow(r);
-    return '<tr data-rid="' + esc(r.id) + '">' +
-      '<th class="xgutter"><span class="rownum">' + n + '</span></th>' +
+    const on = state.sel.has(r.id);
+    return '<tr data-rid="' + esc(r.id) + '"' + (on ? ' class="rsel"' : '') + '>' +
+      '<th class="xgutter"><label class="rchk" title="이 행 선택">' +
+        '<input type="checkbox" class="rchk__in" data-rchk="' + esc(r.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + n + '번 행 선택">' +
+        '<span class="rownum">' + n + '</span></label></th>' +
       rInput('depart_date', fmtCellDate(r.depart_date), { td: 'xdate', inputmode: 'numeric', maxlength: 10, label: '출발일', placeholder: 'YY.MM.DD', title: fmtLongDate(r.depart_date) }) +
       rInput('agency', r.agency, { maxlength: 120, label: '여행사' }) +
       rInput('leader', r.leader, { td: 'xleader', maxlength: 120, label: '대표자' }) +
@@ -487,14 +498,19 @@
     const tf = $('#rFoot');
     if (!tf) return;
     const deds = tabDeds();
+    /* 사라진 공제 id 는 선택에서 뺀다 */
+    const liveD = {};
+    deds.forEach(function (d) { liveD[d.id] = 1; });
+    Array.from(state.dsel).forEach(function (id) { if (!liveD[id]) state.dsel.delete(id); });
     let html = '';
     html += '<tr class="rsum">' +
-      '<td colspan="11" class="rsum__label">합계 총액</td>' +
+      '<td colspan="11" class="rsum__label" id="rGrandLabel">합계 총액</td>' +
       '<td class="rsum__val" id="rGrandTotal">0</td>' +
       '<td colspan="2" class="rsum__pad"></td></tr>';
     deds.forEach(function (d) {
+      const don = state.dsel.has(d.id);
       html += '<tr class="rded" data-did="' + esc(d.id) + '">' +
-        '<td colspan="9" class="rded__pad"></td>' +
+        '<td colspan="9" class="rded__pad"><input type="checkbox" class="rchk__in" data-dchk="' + esc(d.id) + '"' + (don ? ' checked' : '') + ' aria-label="공제 항목 선택" title="이 공제 항목 포함"></td>' +
         '<td colspan="2" class="rded__label"><input class="cellin dedin" data-dc="label" type="text" autocomplete="off" spellcheck="false" maxlength="120" value="' + esc(d.label) + '" placeholder="공제 항목 (예: 브로셔제작)" aria-label="공제 항목"></td>' +
         '<td class="rded__amt"><input class="cellin dedin" data-dc="amount" type="text" inputmode="numeric" autocomplete="off" value="' + (d.amount ? won(d.amount) : '') + '" placeholder="0" aria-label="공제 금액"></td>' +
         '<td colspan="2" class="rded__act"><button type="button" class="xact__btn" tabindex="-1" data-ddel="' + esc(d.id) + '" title="이 공제 항목 삭제" aria-label="공제 항목 삭제">✕</button></td></tr>';
@@ -512,9 +528,30 @@
     updateSummary();
   }
 
+  /* 체크 규칙
+     · 행을 1개라도 체크하면 그 행들만 대상으로 합계 총액을 계산하고,
+       공제도 체크된 공제 항목만 차감한다(공제를 안 체크하면 공제 0).
+     · 아무것도 체크하지 않았으면 전체 행 + 전체 공제.
+     · 행 없이 공제만 체크한 경우에는 전체 행 + 체크된 공제. */
+  function pickedRowIds() {
+    return $$('#rRows tr[data-rid]').filter(function (tr) { return state.sel.has(tr.dataset.rid); })
+      .map(function (tr) { return tr.dataset.rid; });
+  }
+  function selRowTrs() {
+    const trs = $$('#rRows tr[data-rid]');
+    const picked = trs.filter(function (tr) { return state.sel.has(tr.dataset.rid); });
+    return picked.length ? picked : trs;
+  }
+  function selDedTrs() {
+    const trs = $$('#rFoot tr[data-did]');
+    const picked = trs.filter(function (tr) { return state.dsel.has(tr.dataset.did); });
+    const anyRowPicked = pickedRowIds().length > 0;
+    if (!anyRowPicked && !picked.length) return trs;
+    return picked;
+  }
   function domGrandTotal() {
     let s = 0;
-    $$('#rRows tr[data-rid]').forEach(function (tr) {
+    selRowTrs().forEach(function (tr) {
       const td = tr.querySelector('td[data-calc="total"]');
       if (td && td.textContent) s += num(td.textContent);
     });
@@ -522,8 +559,19 @@
   }
   function domDedSum() {
     let s = 0;
-    $$('#rFoot .dedin[data-dc="amount"]').forEach(function (el) { s += num(digits(el.value)); });
+    selDedTrs().forEach(function (tr) {
+      const el = tr.querySelector('.dedin[data-dc="amount"]');
+      if (el) s += num(digits(el.value));
+    });
     return s;
+  }
+  function syncCheckAll() {
+    const el = $('#rCheckAll');
+    if (!el) return;
+    const rows = tabRows();
+    const n = rows.filter(function (r) { return state.sel.has(r.id); }).length;
+    el.checked = rows.length > 0 && n === rows.length;
+    el.indeterminate = n > 0 && n < rows.length;
   }
   function updateSummary() {
     const gt = domGrandTotal();
@@ -531,13 +579,19 @@
     const remit = gt - ds;
     const gEl = $('#rGrandTotal'); if (gEl) gEl.textContent = won(gt);
     const rEl = $('#rRemitVal'); if (rEl) rEl.textContent = won(remit);
+    const picked = pickedRowIds().length;
+    const gLbl = $('#rGrandLabel');
+    if (gLbl) gLbl.textContent = picked ? '선택 ' + picked + '건 합계 총액' : '합계 총액';
+    syncCheckAll();
     updateStat(gt, ds, remit);
   }
   function updateStat(gt, ds, remit) {
     const el = $('#rStat');
     if (!el) return;
     const n = tabRows().length;
+    const picked = pickedRowIds().length;
     el.innerHTML = '현지송금 <b>' + n + '</b>건' +
+      (picked ? ' · 선택 <b>' + picked + '</b>건 기준' : '') +
       ' · 합계 총액 <b>' + won(gt) + '</b>' +
       ' · 공제 <b>' + won(ds) + '</b>' +
       ' · 송금비용 <b style="color:#dc2626">' + won(remit) + '</b>' +
@@ -1118,6 +1172,195 @@
     toast(rows.length.toLocaleString('ko-KR') + '건을 엑셀(CSV)로 내려받았습니다');
   }
 
+  /* =============================================================
+     📋 선택 이미지 복사 / 🖼️ 이미지 저장
+     -------------------------------------------------------------
+     itinerary.js · invoice.js 와 같은 방식(html2canvas 1.4.1 + ClipboardItem).
+     화면과 따로 만든 깨끗한 표(#rCapture)만 찍기 때문에 체크박스·⋯ 메뉴·
+     ✕ 삭제·＋ 공제 추가·Shift+Alt+Enter 힌트 같은 조작 요소는 이미지에
+     나오지 않는다.
+     · 행을 1개라도 체크하면 체크된 행 + 체크된 공제만, 아니면 전체.
+     ============================================================= */
+  let rImgBusy = false;
+
+  function ensureLib() {
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    if (ensureLib.p) return ensureLib.p;
+    ensureLib.p = new Promise(function (res, rej) {
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js';
+      s.onload = function () { window.html2canvas ? res(window.html2canvas) : rej(new Error('lib')); };
+      s.onerror = function () { ensureLib.p = null; rej(new Error('lib')); };
+      document.head.appendChild(s);
+    });
+    return ensureLib.p;
+  }
+  function nextFrame() {
+    return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+  }
+
+  /* 이미지에 담을 행·공제 — 요약 계산과 같은 선택 규칙 */
+  function rImgSelection() {
+    const rows = tabRows();
+    const deds = tabDeds();
+    const pickedRows = rows.filter(function (r) { return state.sel.has(r.id); });
+    const pickedDeds = deds.filter(function (d) { return state.dsel.has(d.id); });
+    const anySel = pickedRows.length > 0 || pickedDeds.length > 0;
+    let outRows, outDeds;
+    if (!anySel) { outRows = rows; outDeds = deds; }
+    else if (pickedRows.length) { outRows = pickedRows; outDeds = pickedDeds; }
+    else { outRows = rows; outDeds = pickedDeds; }
+    return { rows: outRows, deds: outDeds, picked: anySel };
+  }
+
+  function rImgHtml(sel) {
+    const tabName = tabLabelOf(state.tab);
+    const totalN = tabRows().length;
+    const today = todayKST().replace(/-/g, '.');
+    const heads = ['출발일', '여행사', '대표자', '인원', '박수', '단가', '여행요금', '추가싱글룸', '맛사지', '도착일석식', '합계', '비고'];
+    const widths = [84, 106, 90, 44, 44, 82, 92, 84, 74, 82, 100];
+    const cls = ['c', '', '', 'c', 'c', 'r', 'r', 'r', 'r', 'r', 'r', ''];
+    let h = '<div class="rimg">';
+    h += '<div class="rimg__head"><div class="rimg__title">' + esc(tabName) + ' 현지 송금 내역</div>';
+    h += '<div class="rimg__sub">작성일 ' + today + ' · ' + sel.rows.length + '건' +
+      (sel.picked && sel.rows.length < totalN ? ' (전체 ' + totalN + '건 중 선택)' : '') + '</div></div>';
+    h += '<table class="rimg__tbl"><colgroup>' + widths.map(function (w) { return '<col style="width:' + w + 'px">'; }).join('') + '<col></colgroup>';
+    h += '<thead><tr>' + heads.map(function (t, i) { return '<th' + (cls[i] ? ' class="' + cls[i] + '"' : '') + '>' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
+    let grand = 0;
+    sel.rows.forEach(function (r) {
+      const travel = travelOf(r), total = totalOf(r);
+      grand += total;
+      h += '<tr>' +
+        '<td class="c">' + esc(fmtCellDate(r.depart_date)) + '</td>' +
+        '<td>' + esc(r.agency) + '</td>' +
+        '<td class="leader">' + esc(r.leader) + '</td>' +
+        '<td class="c">' + (r.pax ? r.pax : '') + '</td>' +
+        '<td class="c">' + (r.nights ? r.nights : '') + '</td>' +
+        '<td class="r">' + (r.unit_price ? won(r.unit_price) : '') + '</td>' +
+        '<td class="r b">' + (travel ? won(travel) : '') + '</td>' +
+        '<td class="r">' + (r.extra_single ? won(r.extra_single) : '') + '</td>' +
+        '<td class="r">' + (r.massage ? won(r.massage) : '') + '</td>' +
+        '<td class="r">' + (r.dinner ? won(r.dinner) : '') + '</td>' +
+        '<td class="r b">' + (total ? won(total) : '') + '</td>' +
+        '<td class="note">' + esc(r.note) + '</td></tr>';
+    });
+    let dedSum = 0;
+    sel.deds.forEach(function (d) { dedSum += Number(d.amount || 0); });
+    h += '</tbody><tfoot>';
+    h += '<tr class="rimg__sum"><td colspan="10" class="r">합계 총액</td><td class="r b">' + won(grand) + '</td><td></td></tr>';
+    sel.deds.forEach(function (d) {
+      h += '<tr class="rimg__ded"><td colspan="10" class="r"><span class="rimg__tag">공제</span> ' + esc(d.label || '공제 항목') + '</td>' +
+        '<td class="r">' + won(d.amount || 0) + '</td><td></td></tr>';
+    });
+    h += '<tr class="rimg__remit"><td colspan="10" class="r">송금비용</td><td class="r">' + won(grand - dedSum) + '</td><td></td></tr>';
+    h += '</tfoot></table></div>';
+    return h;
+  }
+
+  function rImgName() {
+    const sel = rImgSelection();
+    const n = sel.rows.length;
+    const total = tabRows().length;
+    return '준투어_현지송금_' + tabLabelOf(state.tab).replace(/\s+/g, '') + '_' + stampToday() +
+      (n !== total ? '_' + n + '건' : '') + '.png';
+  }
+
+  function rDownloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      try { document.body.removeChild(a); } catch (e) {}
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
+  function rMakeCanvas() {
+    return ensureLib().then(function () {
+      const sel = rImgSelection();
+      if (!sel.rows.length) { const e = new Error('empty'); e.empty = true; throw e; }
+      const host = $('#rCapture');
+      host.innerHTML = rImgHtml(sel);
+      const fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(function () { }) : Promise.resolve();
+      return Promise.all([fontsReady, nextFrame()]).then(function () {
+        const el = host.firstElementChild;
+        return window.html2canvas(el, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false,
+          width: el.offsetWidth,
+          height: el.offsetHeight,
+          windowWidth: Math.max(document.documentElement.clientWidth, 1400)
+        });
+      }).then(function (canvas) { host.innerHTML = ''; return canvas; }, function (err) { host.innerHTML = ''; throw err; });
+    });
+  }
+
+  function rSavePng() {
+    const name = rImgName();
+    return rMakeCanvas().then(function (canvas) {
+      return new Promise(function (res, rej) {
+        canvas.toBlob(function (blob) {
+          if (!blob) return rej(new Error('blob'));
+          rDownloadBlob(blob, name);
+          res();
+        }, 'image/png');
+      });
+    }).then(function () {
+      toast('현지송금 내역을 PNG 이미지로 저장했습니다');
+    });
+  }
+
+  function rCopyImage() {
+    const name = rImgName();
+    return rMakeCanvas().then(function (canvas) {
+      return new Promise(function (res, rej) {
+        canvas.toBlob(function (blob) {
+          if (!blob) return rej(new Error('blob'));
+          if (!navigator.clipboard || !window.ClipboardItem) {
+            rDownloadBlob(blob, name);
+            return res('fallback');
+          }
+          let item = null;
+          try { item = new ClipboardItem({ 'image/png': blob }); } catch (e) { item = null; }
+          if (!item) { rDownloadBlob(blob, name); return res('fallback'); }
+          navigator.clipboard.write([item]).then(function () { res('ok'); }, function () {
+            rDownloadBlob(blob, name);
+            res('fallback');
+          });
+        }, 'image/png');
+      });
+    }).then(function (result) {
+      if (result === 'ok') {
+        toast('선택한 현지송금 내역 이미지가 복사됐습니다. 카카오톡 대화창에서 Ctrl+V 하세요.');
+      } else {
+        toast('이 브라우저는 이미지 복사를 막습니다. PNG로 내려받았으니 카톡에 사진첨부(또는 끌어다 놓기) 해 주세요.', true);
+      }
+    });
+  }
+
+  function rImgRun(fn) {
+    return function () {
+      if (rImgBusy) return;
+      if (!state.loaded) { toast('현지송금 내역을 아직 불러오지 못했습니다', true); return; }
+      if (!rImgSelection().rows.length) { toast('내보낼 현지송금 내역이 없습니다', true); return; }
+      rImgBusy = true;
+      const btns = ['#rCopyImgBtn', '#rSaveImgBtn', '#rExportBtn'].map(function (s) { return $(s); }).filter(Boolean);
+      btns.forEach(function (b) { b.disabled = true; });
+      const done = function () { rImgBusy = false; btns.forEach(function (b) { b.disabled = false; }); };
+      Promise.resolve().then(fn).then(done, function (err) {
+        done();
+        if (err && err.message === 'lib') toast('이미지 캡처 도구를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.', true);
+        else toast('이미지를 만드는 데 실패했습니다. 잠시 뒤 다시 눌러 주세요.', true);
+      });
+    };
+  }
+
   /* ---------------- 이벤트 ---------------- */
   function bindRemit() {
     const tbody = $('#rRows');
@@ -1134,9 +1377,37 @@
         closeRMenu();
         state.tab = key;
         state.dirtySort = false;
+        state.sel.clear();
+        state.dsel.clear();
         renderAll();
       });
     }
+
+    /* 체크박스 — 전체 선택/해제 · 행 · 공제 */
+    const chkAll = $('#rCheckAll');
+    if (chkAll) {
+      chkAll.addEventListener('change', function () {
+        const rows = tabRows();
+        const deds = tabDeds();
+        if (chkAll.checked) {
+          rows.forEach(function (r) { state.sel.add(r.id); });
+          deds.forEach(function (d) { state.dsel.add(d.id); });
+        } else {
+          state.sel.clear();
+          state.dsel.clear();
+        }
+        renderRows();
+        renderFoot();
+      });
+    }
+    tbody.addEventListener('change', function (e) {
+      const el = e.target;
+      if (!el || !el.dataset || !el.dataset.rchk) return;
+      if (el.checked) state.sel.add(el.dataset.rchk); else state.sel.delete(el.dataset.rchk);
+      const tr = el.closest('tr');
+      if (tr) tr.classList.toggle('rsel', el.checked);
+      updateSummary();
+    });
 
     tbody.addEventListener('focusin', function (e) {
       const el = e.target;
@@ -1289,6 +1560,12 @@
           el.blur();
         }
       });
+      foot.addEventListener('change', function (e) {
+        const el = e.target;
+        if (!el || !el.dataset || !el.dataset.dchk) return;
+        if (el.checked) state.dsel.add(el.dataset.dchk); else state.dsel.delete(el.dataset.dchk);
+        updateSummary();
+      });
       foot.addEventListener('click', function (e) {
         const del = e.target.closest('[data-ddel]');
         if (del) {
@@ -1323,6 +1600,11 @@
 
     const expBtn = $('#rExportBtn');
     if (expBtn) expBtn.addEventListener('click', exportRemit);
+
+    const copyImgBtn = $('#rCopyImgBtn');
+    if (copyImgBtn) copyImgBtn.addEventListener('click', rImgRun(rCopyImage));
+    const saveImgBtn = $('#rSaveImgBtn');
+    if (saveImgBtn) saveImgBtn.addEventListener('click', rImgRun(rSavePng));
 
     const menu = $('#rMenu');
     if (menu) {

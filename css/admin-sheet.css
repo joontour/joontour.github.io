@@ -1225,8 +1225,84 @@ table.xrgrid td.xcalc.xc-money { text-align: right; font-variant-numeric: tabula
 }
 .xremit tfoot tr.rremit td.rremit__pad { background: #fff; border-bottom: none; }
 
+/* 체크박스 선택 — 행 거터에 체크박스 + 행 번호, 공제 줄 왼쪽에도 체크박스 */
+table.xrgrid col.xc-chk { width: 56px; }
+table.xrgrid thead .xcols th.xgutter {
+  width: 56px; padding: 0; text-align: center; vertical-align: middle;
+}
+table.xrgrid thead .xcols th.xgutter .rchk__in { display: inline-block; vertical-align: middle; }
+table.xrgrid tbody th.xgutter { width: 56px; padding: 0 7px; }
+.xrgrid .rchk {
+  display: flex; align-items: center; gap: 5px; height: 100%; min-height: 33px;
+  cursor: pointer; user-select: none;
+}
+.rchk__in {
+  width: 14px; height: 14px; margin: 0; padding: 0; flex: 0 0 auto;
+  accent-color: var(--green); cursor: pointer;
+}
+table.xrgrid tbody th.xgutter .rownum { flex: 1; text-align: right; }
+table.xrgrid tfoot td.rded__pad { padding: 0 7px; text-align: left; }
+
+/* 체크한 행 강조 */
+table.xrgrid tbody tr.rsel > td:not(.xpax--direct):not(.xpax--agency):not(.xpax--air) { background: #eef7f2; }
+table.xrgrid tbody tr.rsel:hover > td:not(.xpax--direct):not(.xpax--agency):not(.xpax--air) { background: #e6f2eb; }
+table.xrgrid tbody tr.rsel > th.xgutter { background: #e1f0e8; color: var(--green); }
+table.xrgrid tbody tr.rsel:hover > th.xgutter { background: #d7ebe1; color: var(--green); }
+
+/* =============================================================
+   현지송금 선택 이미지 (📋 복사 / 🖼️ 저장)
+   화면 밖 #rCapture 안에만 그리는 깨끗한 표 — 체크박스·⋯·✕·
+   ＋ 공제 추가·힌트 같은 조작 요소가 섞이지 않는다.
+   ============================================================= */
+.rcap {
+  position: absolute; left: -10000px; top: 0; width: 1260px;
+  pointer-events: none; z-index: -1;
+}
+.rimg {
+  width: 1260px; box-sizing: border-box; padding: 30px 32px 32px;
+  background: #ffffff; color: #1f2c25;
+  font-family: 'Noto Sans KR', -apple-system, 'Malgun Gothic', sans-serif;
+  font-size: 13px; line-height: 1.45; letter-spacing: -0.01em;
+}
+.rimg__head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+  padding-bottom: 12px; border-bottom: 2px solid #14382d; margin-bottom: 14px;
+}
+.rimg__title { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: #14382d; }
+.rimg__sub { font-size: 12px; color: #6f7a74; white-space: nowrap; }
+.rimg__tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rimg__tbl th, .rimg__tbl td {
+  border: 1px solid #c9d1cc; padding: 7px 8px; vertical-align: middle;
+  word-break: break-word;
+}
+.rimg__tbl thead th {
+  background: #1b4d3e; color: #f7f3ec; font-size: 12px; font-weight: 700;
+  text-align: center; white-space: nowrap; letter-spacing: -0.03em;
+}
+.rimg__tbl td.c { text-align: center; white-space: nowrap; }
+.rimg__tbl td.r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rimg__tbl th.r { text-align: right; }
+.rimg__tbl th.c { text-align: center; }
+.rimg__tbl td.b { font-weight: 700; }
+.rimg__tbl td.leader { color: #1b4ea0; font-weight: 700; }
+.rimg__tbl td.note { white-space: pre-wrap; color: #3d4b45; font-size: 12px; }
+.rimg__tbl tbody tr:nth-child(even) td { background: #f8faf9; }
+.rimg__tbl tfoot td { background: #fff; font-weight: 700; }
+.rimg__tbl tfoot tr.rimg__sum td { border-top: 2px solid #8fa39a; }
+.rimg__tbl tfoot tr.rimg__ded td { font-weight: 600; color: #3d4b45; border-top: 1px dashed #cfd6d1; }
+.rimg__tag {
+  display: inline-block; font-size: 10.5px; font-weight: 700; color: #7a5f22;
+  background: #f6f1e4; border: 1px solid #e3d6b4; border-radius: 3px;
+  padding: 0 4px; margin-right: 3px; vertical-align: 1px;
+}
+.rimg__tbl tfoot tr.rimg__remit td {
+  background: #fff500; color: #dc2626; font-weight: 800; font-size: 16px;
+  border-top: 2px solid #d9cf00;
+}
+.rimg__tbl tfoot tr.rimg__remit td.r { font-size: 17px; }
+
 @media (max-width: 760px) {
   .xremit .xsheet__scroll { max-height: none; }
-  table.xrgrid { min-width: 1180px; }
+  table.xrgrid { min-width: 1200px; }
   .xrate__chip { width: 140px; }
 }

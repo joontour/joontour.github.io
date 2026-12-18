@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/admin.css?v=20261207a">
-<link rel="stylesheet" href="css/admin-sheet.css?v=20261218c">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261218d">
 </head>
 <body>
 
@@ -172,6 +172,8 @@
       <span class="xtool__spacer"></span>
       <span class="xsave" id="saveState"><i></i><span id="saveStateText">저장됨</span></span>
       <button class="xbtn" id="rExportBtn" type="button" title="지금 탭의 현지송금 내역 전체를 엑셀(CSV)로 내려받습니다">📥 엑셀 저장</button>
+      <button class="xbtn" id="rCopyImgBtn" type="button" title="체크한 행(없으면 전체)을 표 이미지로 만들어 카카오톡 대화창에 Ctrl+V로 붙여넣습니다">📋 선택 이미지 복사</button>
+      <button class="xbtn" id="rSaveImgBtn" type="button" title="체크한 행(없으면 전체)을 PNG 이미지로 내려받습니다">🖼️ 이미지 저장</button>
     </section>
 
     <section class="xremit" id="remitPanel" aria-label="현지 송금 내역">
@@ -186,7 +188,7 @@
         <div class="xsheet__scroll" id="remitScroll">
           <table class="xgrid xrgrid" id="rGrid">
             <colgroup>
-              <col style="width:38px">
+              <col style="width:56px">
               <col style="width:86px">
               <col style="width:104px">
               <col style="width:92px">
@@ -207,7 +209,7 @@
                 <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th><th>I</th><th>J</th><th>K</th><th>L</th><th></th>
               </tr>
               <tr class="xcols">
-                <th class="xgutter">#</th>
+                <th class="xgutter xgutter--chk"><input type="checkbox" class="rchk__in" id="rCheckAll" aria-label="전체 선택 또는 해제" title="전체 선택 / 해제"></th>
                 <th>출발일</th>
                 <th>여행사</th>
                 <th>대표자</th>
@@ -235,9 +237,12 @@
 
 <div class="xmenu" id="rMenu" hidden></div>
 
+<!-- 선택 이미지 복사·저장용 오프스크린 캡처 영역 (화면에 보이지 않음) -->
+<div id="rCapture" class="rcap" aria-hidden="true"></div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/vendor/supabase.js"></script>
-<script src="js/remit.js?v=20261218a"></script>
+<script src="js/remit.js?v=20261218b"></script>
 </body>
 </html>
