@@ -732,6 +732,17 @@
     state.cHayVer += 1;
     cQueuePatch(row.id, patch);
     if (col === 'status' && state.cstat !== 'all' && state.cstat !== row.status) renderConsult();
+    else cRefreshStat();
+  }
+
+  /* 셀을 고친 뒤 하단 요약(상태별 건수·어프로치·비고 건수)만 다시 계산한다 —
+     표 전체를 다시 그리지 않아 입력 중인 칸의 포커스를 잃지 않는다 */
+  function cRefreshStat() {
+    const rows = cFiltered();
+    const pages = cPageCount(rows.length);
+    const page = Math.min(Math.max(1, state.cpage), pages);
+    const start = (page - 1) * C_PAGE;
+    renderConsultStat(rows.slice(start, start + C_PAGE), rows.length, start);
   }
 
   /* ---------------- 상담 셀 이동 ---------------- */
