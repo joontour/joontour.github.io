@@ -127,6 +127,75 @@
       ]
     },
 
+    /* 태국 NCR 골프리조트 4박 6일 — 항공권 고객 직접 구매 (항공스케줄 숨김)
+       원본: [이진성]261004 4박 6일 HWP — «킬리안» 표기를 «NCR»로 정리해 넣음 (2026-12-18) */
+    ncr: {
+      country: 'thailand',
+      title: '태국 NCR 골프리조트',
+      notice: '※ 항공권 고객님 직접 구매입니다.',
+      recipient: '이○○ 고객님',
+      sender: '',
+      pax: 2,
+      price: '1인 29만원 / 현금기준',
+      start: '2026-10-04',
+      nights: 4,
+      redeye: true,
+      noFlight: true,
+      fltIn: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
+      fltOut: { airline: '제주항공', route: '', dep: '', arr: '', no: '', next: false },
+      includes: [
+        '· NCR 골프리조트 2인1실',
+        '· 1인 36홀 그린피 + 카트 (2인 1카트)',
+        '· 식사 — 조·중·석식 (리조트식)',
+        '· 2부 라운드 시 노캐디 플레이 가능'
+      ].join('\n'),
+      excludes: [
+        '· 미팅센딩비용 — [왕복] 공항-호텔 이동교통비 $50 / 1인 (4인 이상 동일 이동 기준, 2인 이동 시 1인 $100)',
+        '· 1인 18홀 [2인 1캐디 기준] 캐디피 200바트 · 캐디팁 200바트',
+        '· 2부 노캐디 라운드 시 1인 코스관리비 100바트'
+      ].join('\n'),
+      booking: BOOKING_SIRARCHA,
+      features: '',
+      meeting: '방콕 공항 B출구 나와 환영객 장소에서 [고객님 성함] 피켓을 찾으세요. (공항 도우미 미팅)',
+      hotel: 'NCR 골프리조트 (태국 나콘파톰 · 방콕 공항에서 약 1시간 30분)',
+      footnote: '',
+      days: [
+        {
+          region: '인천\n방콕\n나콘파톰', time: '', group: false,
+          schedule: ['인천 출발',
+            '방콕 도착 / NCR골프리조트 이동 (이동거리 약 1시간 30분)',
+            '리조트 도착 후 휴식 | RESORT : NCR골프리조트'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '나콘파톰', time: '전 일', group: false,
+          schedule: ['리조트 조식 후',
+            'NCR 36홀 라운드',
+            '석식 자유시간 | RESORT : NCR골프리조트'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트', '석: 리조트'].join('\n')
+        },
+        {
+          region: '나콘파톰', time: '전 일', group: true,
+          schedule: ['리조트 조식 후',
+            'NCR 36홀 라운드',
+            '석식 자유시간 | RESORT : NCR골프리조트'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트', '석: 리조트'].join('\n')
+        },
+        { region: '나콘파톰', time: '전 일', group: true, schedule: '', meals: '' },
+        {
+          region: '나콘파톰\n방콕', time: '전 일', group: false,
+          schedule: ['리조트 조식 후',
+            'NCR 36홀 라운드',
+            '석식 후 공항 이동'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트', '석: 리조트'].join('\n')
+        },
+        {
+          region: '방콕\n인천', time: '', group: false,
+          schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
+        }
+      ]
+    },
+
     /* 일본 기타큐슈(벳부) 3박 4일 — 당일 귀국
        원본: [이현직]261210 기타큐슈 진에어 석석 뱃부 3박4일 HWP */
     kkj: {
@@ -2644,6 +2713,7 @@
 
   var PRESET_NAMES = {
     dynasty: '태국 · 다이너스티',
+    ncr: '태국 · NCR',
     sirarcha: '태국 · 시라차 4색',
     bangkok_market: '태국 · 방콕 골프마켓',
     thanarat: '태국 · 후아힌 타나랏',
