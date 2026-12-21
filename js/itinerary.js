@@ -48,11 +48,43 @@
     '농협 031-215-18722-08 ㈜준투어'
   ].join('\n');
 
+  /* ----------------------------------------------------------------
+     안내문 날짜 — 제목 아래 빨간 「※ … 기준」은 템플릿을 불러올 때마다 오늘 날짜로
+     · 기본 템플릿(PRESETS): notice 문자열에 todayMd() 로 오늘 날짜를 넣는다
+     · DB 기본 템플릿(itinerary_presets): 저장 당시 날짜 패턴을 적용할 때 오늘로 치환한다
+     · 「내 저장 일정표」(itineraries)에는 쓰지 않는다 — 저장 당시 날짜를 그대로 둔다
+     ---------------------------------------------------------------- */
+  function todayMd(d) {
+    var t = d || new Date();
+    return (t.getMonth() + 1) + '월 ' + t.getDate() + '일';
+  }
+  var NOTICE_DATE_RE = /(?:\d{2,4}년\s*)?\d{1,2}월\s*\d{1,2}일/;
+
+  /* 템플릿 state 의 안내문 날짜를 오늘로 맞춘다 — 템플릿을 불러올 때마다 호출 */
+  function applyTodayNotice(st) {
+    if (!st || typeof st.notice !== 'string') return st;
+    var md = todayMd();
+    var txt = st.notice.trim();
+    if (!txt) {
+      /* 안내문이 비어 있으면 오늘 날짜 기준 기본 안내문 */
+      st.notice = (st.noFlight
+        ? '※ ' + md + ' 기준 일정표이며, 항공권은 별도(고객님 직접 구매)입니다.'
+        : '※ ' + md + ' 기준 실시간 항공요금 적용 일정표입니다.');
+    } else if (NOTICE_DATE_RE.test(txt)) {
+      /* 「12월 7일」·「26년 11월 4일」 같은 날짜 패턴 → 오늘 「M월 D일」 (첫 기준 날짜만) */
+      st.notice = st.notice.replace(NOTICE_DATE_RE, md);
+    } else {
+      /* 날짜가 없으면 맨 앞에 오늘 날짜 기준을 붙인다 */
+      st.notice = '※ ' + md + ' 기준 ' + txt.replace(/^\s*※\s*/, '');
+    }
+    return st;
+  }
+
   var PRESETS = {
     dynasty: {
       country: 'thailand',
       title: '태국 다이너스티 골프리조트',
-      notice: '※ 12월 7일 실시간 항공요금으로 바로 발권 기준입니다. 항공요금은 변경될 수 있습니다.',
+      notice: '※ ' + todayMd() + ' 실시간 항공요금으로 바로 발권 기준입니다. 항공요금은 변경될 수 있습니다.',
       recipient: '김○○ 고객님',
       sender: '',
       pax: 2,
@@ -132,7 +164,7 @@
     ncr: {
       country: 'thailand',
       title: '태국 NCR 골프리조트',
-      notice: '※ 항공권 고객님 직접 구매입니다.',
+      notice: '※ ' + todayMd() + ' 기준 일정표이며, 항공권은 별도(고객님 직접 구매)입니다.',
       recipient: '이○○ 고객님',
       sender: '',
       pax: 2,
@@ -201,7 +233,7 @@
     lobburi_narai: {
       country: 'thailand',
       title: '태국 롭부리13 + 나라이힐 최고가성비  골프 일정표',
-      notice: '※ 항공권은 별도(고객님 직접 구매)입니다. 나라이힐CC 36홀 라운드는 주중 기준입니다.',
+      notice: '※ ' + todayMd() + ' 기준 일정표이며, 항공권은 별도(고객님 직접 구매)입니다. 나라이힐CC 36홀 라운드는 주중 기준입니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -303,7 +335,7 @@
     kkj: {
       country: 'japan',
       title: '일본 뱃부 골프 안내 — 기타큐슈 공항이용',
-      notice: '※ 26년 11월 4일 기준 실시간 항공권 기준입니다.',
+      notice: '※ ' + todayMd() + ' 기준 실시간 항공권 기준입니다.',
       recipient: '이○○ 고객님',
       sender: '',
       pax: 8,
@@ -374,7 +406,7 @@
     sirarcha: {
       country: 'thailand',
       title: '시라차 골프 / 매일 다른 골프장 / 한국인직원',
-      notice: '※ 12월 12일 드리는 견적이며, 항공권은 고객님 직접 구입입니다.',
+      notice: '※ ' + todayMd() + ' 드리는 견적이며, 항공권은 고객님 직접 구입입니다.',
       recipient: '심○○ 고객님',
       sender: '',
       pax: 2,
@@ -447,7 +479,7 @@
     bangkok_market: {
       country: 'thailand',
       title: '방콕 가성비 골프여행 골프마켓',
-      notice: '※ 골프장 순서는 현지 사정에 따라 변동될 수 있습니다.',
+      notice: '※ ' + todayMd() + ' 기준 일정표이며, 항공권은 별도(고객님 직접 구매)입니다. 골프장 순서는 현지 사정에 따라 변동될 수 있습니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -523,7 +555,7 @@
     fuzhou_3color: {
       country: 'china',
       title: '푸저우 골프여행 시산온천호텔 + 3군데 골프장',
-      notice: '※ 하문항공 스케줄 및 현지 사정에 따라 변동될 수 있습니다.',
+      notice: '※ ' + todayMd() + ' 기준 실시간 항공요금 적용 일정표입니다. 하문항공 스케줄 및 현지 사정에 따라 변동될 수 있습니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -601,7 +633,7 @@
     xiamen_3color: {
       country: 'china',
       title: '하문(샤먼) 골프여행 5성급 호텔 + 3군데 골프장',
-      notice: '※ 석식 2회 포함, 5성급 호텔과 상급 골프장 업그레이드 상품입니다.',
+      notice: '※ ' + todayMd() + ' 기준 실시간 항공요금 적용 일정표입니다. 석식 2회 포함, 5성급 호텔과 상급 골프장 업그레이드 상품입니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -679,7 +711,7 @@
     guangzhou_holiday: {
       country: 'china',
       title: '광저우 홀리데이CC + 미림호 글로디아호텔',
-      notice: '※ 11월 28일 기준 실시간 항공요금 적용 일정표입니다. 항공 좌석에 따라 요금이 변경될 수 있습니다.',
+      notice: '※ ' + todayMd() + ' 기준 실시간 항공요금 적용 일정표입니다. 항공 좌석에 따라 요금이 변경될 수 있습니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -755,7 +787,7 @@
     thanarat: {
       country: 'thailand',
       title: '태국 프란부리(후아힌) 타나랏CC 골프 일정표',
-      notice: '※ 해변 바닷바람과 산자락 바람이 시원한 장기체류형 태국 골프여행 상품입니다.',
+      notice: '※ ' + todayMd() + ' 기준 일정표이며, 항공권은 별도(고객님 직접 구매)입니다. 해변 바닷바람과 산자락 바람이 시원한 장기체류형 태국 골프여행 상품입니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -843,7 +875,7 @@
     kota_nexus: {
       country: 'malaysia',
       title: '말레이시아 코타키나발루 넥서스리조트 가남부나이CC',
-      notice: '※ 실시간 항공 좌석 및 환율 변동에 따라 여행요금이 변경될 수 있습니다.',
+      notice: '※ ' + todayMd() + ' 기준 실시간 항공요금 적용 일정표입니다. 실시간 항공 좌석 및 환율 변동에 따라 여행요금이 변경될 수 있습니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 2,
@@ -923,7 +955,7 @@
     ayutthaya: {
       country: 'thailand',
       title: '태국 아유타야 5색 골프 일정표',
-      notice: '※ 항공 제외 일정표입니다. 주말·태국 공휴일 라운드 시 1박당 4만원 추가됩니다.',
+      notice: '※ ' + todayMd() + ' 기준 일정표이며, 항공권은 별도(고객님 직접 구매)입니다. 주말·태국 공휴일 라운드 시 1박당 4만원 추가됩니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -1002,7 +1034,7 @@
     pattaya_value: {
       country: 'thailand',
       title: '태국 파타야 실속 골프 일정표 (에이원뉴윙)',
-      notice: '※ 항공권 별도(고객님 직접 구매) 기준 일정표입니다. 주중·주말에 따라 배정 골프장이 달라질 수 있습니다.',
+      notice: '※ ' + todayMd() + ' 기준 일정표이며, 항공권은 별도(고객님 직접 구매)입니다. 주중·주말에 따라 배정 골프장이 달라질 수 있습니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -1082,7 +1114,7 @@
     pattaya_prestige: {
       country: 'thailand',
       title: '태국 파타야 품격 골프 일정표 (미트비치 5성급)',
-      notice: '※ 실시간 최저가 항공(바로 발권) 기준 일정표입니다. 항공 좌석에 따라 요금이 변동될 수 있습니다.',
+      notice: '※ ' + todayMd() + ' 기준 실시간 항공요금 적용 일정표입니다. 최저가 항공(바로 발권) 기준이며, 항공 좌석에 따라 요금이 변동될 수 있습니다.',
       recipient: '○○○ 고객님',
       sender: '',
       pax: 4,
@@ -2264,6 +2296,25 @@
     if (act === 'merge') {
       var grouped = cur.merged || !!(state.days[cur.from] && state.days[cur.from].group);
       if (grouped) {
+        /* 묶음을 풀기 전에 일정이 비어 있는 자리표시자 날(예: 체류일 묶음 안의 빈 날)은
+           묶음 내용으로 채워 날짜를 하나씩 벌였을 때 빈 칸이 생기지 않게 한다 */
+        var planDay = null;
+        for (var q = cur.from; q <= cur.to; q++) {
+          if (dayHasPlan(state.days[q])) { planDay = state.days[q]; break; }
+        }
+        if (planDay) {
+          for (var q2 = cur.from; q2 <= cur.to; q2++) {
+            var dd = state.days[q2];
+            if (!dd || !dayHasPlan(dd)) {
+              if (dd) {
+                dd.region = planDay.region || '';
+                dd.time = planDay.time || '';
+                dd.schedule = planDay.schedule || '';
+                dd.meals = planDay.meals || '';
+              }
+            }
+          }
+        }
         for (var k = cur.from; k <= cur.to; k++) if (state.days[k]) state.days[k].group = false;
         toast('묶음을 풀었습니다.', 'ok');
       } else {
@@ -2279,7 +2330,11 @@
     if (act === 'addAfter') {
       if (state.nights >= 40) { toast('박수는 40박까지입니다.'); return; }
       var at = Math.min(cur.to + 1, last);
-      state.days.splice(Math.max(1, at), 0, blankDay());
+      /* 바로 앞 행의 지역·시간·일정·식사를 그대로 복사해 빈 칸이 생기지 않게 한다.
+         묶음 행이면 화면에 보이는 묶음 내용(cur.data)을 쓴다 — 묶음 안이면 group: true */
+      var src = dayHasPlan(cur.data) ? cur.data : prevPlanDay(cur.from);
+      var inGroup = !!(cur.merged || (cur.data && cur.data.group));
+      state.days.splice(Math.max(1, at), 0, copyDayFrom(src, inGroup));
       state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
       fitDays();
       applyFlightTimes();
@@ -2487,6 +2542,41 @@
     return Math.max(1, n - 2);
   }
 
+  /* 빈 칸 대신 앞 체류일의 지역·시간·일정·식사를 그대로 복사하기 위한 도우미 */
+  function dayHasPlan(d) {
+    return !!(d && (String(d.schedule || '').trim() || String(d.meals || '').trim()));
+  }
+  function copyDayFrom(src, grouped) {
+    var s = src || blankDay();
+    return {
+      region: s.region || '',
+      time: s.time || '',
+      group: !!grouped,
+      schedule: s.schedule || '',
+      meals: s.meals || ''
+    };
+  }
+  /* 마지막 체류일 묶음(연속 group:true 구간)에서 일정표에 실제로 보이는 내용의 날.
+     묶음 안의 빈 자리표시자 날이 아니라 일정·식사가 있는 날을 뒤에서부터 찾는다. */
+  function lastGroupDay() {
+    var gi = lastGroupIdx();
+    if (gi < 0) return null;
+    var s = gi;
+    while (s > 0 && state.days[s - 1] && state.days[s - 1].group) s--;
+    for (var k = gi; k >= s; k--) {
+      if (dayHasPlan(state.days[k])) return state.days[k];
+    }
+    return state.days[s] || state.days[gi] || null;
+  }
+  /* fromIdx 부터 앞쪽으로 일정·식사가 있는 가장 가까운 날 */
+  function prevPlanDay(fromIdx) {
+    var i = Math.max(0, Math.min(fromIdx, state.days.length - 1));
+    for (var k = i; k >= 0; k--) {
+      if (dayHasPlan(state.days[k])) return state.days[k];
+    }
+    return state.days[i] || null;
+  }
+
   /* 하루를 빼낼 자리 — 체류일 묶음의 가장 뒤쪽 날.
      첫날(0)과 마지막 두 날(귀국 전날·귀국일)은 되도록 건드리지 않는다 */
   function dayCutIndex() {
@@ -2509,18 +2599,28 @@
       var nd = back ? dayNorm(back) : null;
       if (!state.days.length) { state.days.push(nd || blankDay()); continue; }
       var gi = lastGroupIdx();
-      var src = gi >= 0 ? (state.days[gi] || blankDay()) : null;
-      if (!nd) {
-        /* 새 날 — 묶음 안이면 지역·시간을 물려받아 「체류일」 한 줄에 자연스럽게 합쳐진다 */
-        nd = src ? { region: src.region || '', time: src.time || '', group: true, schedule: '', meals: '' }
-                 : blankDay();
-      } else if (src && !String(nd.schedule || '').trim() && !String(nd.meals || '').trim()) {
-        /* 되살린 날이 비어 있으면 묶음 표시·지역·시간만 맞춘다 (적어 둔 내용은 건드리지 않음) */
-        nd.group = true;
-        if (!nd.region) nd.region = src.region || '';
-        if (!nd.time) nd.time = src.time || '';
+      var ins = Math.min(dayInsertIndex(), state.days.length);
+      /* 복사할 원본 — 묶음이 있으면 그 묶음(체류일) 행에 보이는 내용,
+         없으면 끼워 넣을 자리 바로 앞의 체류일(광저우·일본 등) */
+      var src = gi >= 0 ? lastGroupDay() : (ins > 1 ? state.days[ins - 1] : state.days[0]);
+      if (!dayHasPlan(src)) {
+        var near = prevPlanDay(gi >= 0 ? gi : ins - 1);
+        if (near) src = near;
       }
-      state.days.splice(Math.min(dayInsertIndex(), state.days.length), 0, nd);
+      if (!nd) {
+        /* 새 날 — 앞 체류일의 지역·시간·일정·식사를 그대로 물려받아
+           묶음을 풀어도 빈 칸이 나오지 않는다 (묶음 안이면 group: true) */
+        nd = copyDayFrom(src, gi >= 0);
+      } else if (!dayHasPlan(nd)) {
+        /* 되살린 날이 비어 있으면 직전 체류일의 내용을 그대로 채운다 */
+        var cp = copyDayFrom(src, gi >= 0);
+        nd.region = cp.region;
+        nd.time = cp.time;
+        nd.schedule = cp.schedule;
+        nd.meals = cp.meals;
+        nd.group = gi >= 0;
+      }
+      state.days.splice(ins, 0, nd);
     }
     guard = 0;
     /* 줄어든 하루는 체류일 묶음의 뒤쪽 날부터 _spare 에 담아 둔다 (되살릴 수 있게) */
@@ -2949,6 +3049,8 @@
         /* 고객·날짜·항공 유지 — 빈 일정표에는 적용하지 않는다 */
         var keep = keepBaseOn() && !!PRESETS[k];
         state = keep ? presetWithKeepBase(k) : clone(PRESETS[k]);
+        /* 템플릿을 불러올 때마다 제목 밑 안내문 날짜를 오늘로 (고객·날짜 유지 비교 견적도 새 템플릿 안내문 사용) */
+        applyTodayNotice(state);
         setActivePreset(k);
         openSet = { 0: true };
         if (state.days.length) openSet[0] = true;
@@ -3785,7 +3887,8 @@
     var st = normalizeState(clone(row.state));
     if (!st) return false;
     upgradeBooking(st);
-    PRESETS[k] = st;
+    /* DB에 저장된 기본 템플릿의 안내문 날짜도 오늘로 맞춘다 */
+    PRESETS[k] = applyTodayNotice(st);
     return true;
   }
 
@@ -3797,7 +3900,7 @@
       res.data.forEach(presetApplyRow);
       /* 새 기기로 처음 열었고 아직 손대지 않았으면, 방금 덮어쓴 기본 다이너스티로 화면을 맞춘다 */
       if (presetFreshDefault && JSON.stringify(state) === presetFreshSnap) {
-        state = clone(PRESETS.dynasty);
+        state = applyTodayNotice(clone(PRESETS.dynasty));
         renderAll();
         save();
         savedSnapNow();
@@ -3851,7 +3954,7 @@
     }
     /* 이 화면에서도 바로 다음에 이 템플릿을 다시 불러올 때 저장본이 나오게 */
     var st = normalizeState(clone(snap));
-    if (st) { upgradeBooking(st); PRESETS[k] = st; }
+    if (st) { upgradeBooking(st); PRESETS[k] = applyTodayNotice(st); }
     toast('「' + nm + '」 기본 템플릿을 저장했습니다.', 'ok');
   }
 
@@ -4364,6 +4467,8 @@
   function init() {
     fillAirlineSelect($('fInAirline'));
     fillAirlineSelect($('fOutAirline'));
+    /* 안내문 입력칸 힌트도 오늘 날짜 기준으로 (HTML 에 박힌 옛 날짜를 쓰지 않는다) */
+    if ($('fNotice')) $('fNotice').placeholder = '※ ' + todayMd() + ' 기준 실시간 항공요금 적용 일정표입니다.';
 
     /* 임시 저장본이 있으면 먼저 그것을 되살린다 (저장본 연결까지 함께) */
     var back = loadAutosave();
@@ -4374,7 +4479,7 @@
       if (kept) {
         state = kept;
       } else {
-        state = clone(PRESETS.dynasty);
+        state = applyTodayNotice(clone(PRESETS.dynasty));
         presetFreshDefault = true;
       }
     }
