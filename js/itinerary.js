@@ -1532,10 +1532,12 @@
         if (sc !== d.schedule) { d.schedule = sc; changed = true; }
       });
     }
-    if (typeof state.meeting === 'string') {
-      var mt = swapOriginText(state.meeting, oldAp, newAp);
-      if (mt !== state.meeting) { state.meeting = mt; changed = true; }
-    }
+    /* 회의·특징·포함사항·제목 등 다른 글 칸에도 출발 공항 표현이 있으면 함께 바꾼다 */
+    ['title', 'notice', 'includes', 'excludes', 'features', 'booking', 'hotel', 'footnote', 'meeting'].forEach(function (k) {
+      if (typeof state[k] !== 'string') return;
+      var v = swapOriginText(state[k], oldAp, newAp);
+      if (v !== state[k]) { state[k] = v; changed = true; }
+    });
     if (changed) toast('출발지 ' + oldAp.city + ' → ' + newAp.city + ' 자동 변경 (일정·항공 노선 반영)', 'ok');
     return changed;
   }
