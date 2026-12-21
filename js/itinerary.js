@@ -1402,6 +1402,180 @@
   }
 
   /* ----------------------------------------------------------------
+     출발지 연동 — 항공 노선 3레터 코드(ICN ↔ PUS …)나 1일차 지역 첫 줄을 바꾸면
+     일정표 전체의 출발·귀국 도시(1일차 지역·일정, 마지막 날 지역·일정)와 항공 노선이
+     함께 바뀐다. 예: ICN-CAN → PUS-CAN 이면 OUT 은 CAN-PUS, 첫날 「부산 출발」,
+     마지막 날 「부산 도착」 으로 자동 전환.
+     ---------------------------------------------------------------- */
+  var ORIGIN_AIRPORTS = [
+    { code: 'ICN', city: '인천', roots: ['인천'], aliases: ['인천', '인천공항', '인천국제공항'] },
+    { code: 'PUS', city: '부산', roots: ['부산', '김해'], aliases: ['부산', '부산공항', '부산국제공항', '김해', '김해공항', '김해국제공항'] },
+    { code: 'GMP', city: '김포', roots: ['김포'], aliases: ['김포', '김포공항', '김포국제공항'] },
+    { code: 'TAE', city: '대구', roots: ['대구'], aliases: ['대구', '대구공항', '대구국제공항'] },
+    { code: 'CJJ', city: '청주', roots: ['청주'], aliases: ['청주', '청주공항', '청주국제공항'] },
+    { code: 'MWX', city: '무안', roots: ['무안'], aliases: ['무안', '무안공항', '무안국제공항'] },
+    { code: 'CJU', city: '제주', roots: ['제주'], aliases: ['제주', '제주공항', '제주국제공항'] }
+  ];
+
+  function originByCode(code) {
+    var c = String(code || '').toUpperCase();
+    for (var i = 0; i < ORIGIN_AIRPORTS.length; i++) if (ORIGIN_AIRPORTS[i].code === c) return ORIGIN_AIRPORTS[i];
+    return null;
+  }
+  function originByText(text) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, '');
+    if (!s) return null;
+    for (var i = 0; i < ORIGIN_AIRPORTS.length; i++) {
+      var ap = ORIGIN_AIRPORTS[i];
+      if (ap.city === s || ap.aliases.indexOf(s) >= 0) return ap;
+    }
+    return null;
+  }
+  /* 지역 칸은 「인천\n방콕」 줄바꿈과 「인천 / 방콕」 슬래시를 모두 쓴다 */
+  function originFromRegion(v, which) {
+    var parts = String(v == null ? '' : v).split(/(\r?\n|\/)/);
+    var idxs = [];
+    for (var i = 0; i < parts.length; i += 2) if (parts[i] && parts[i].trim()) idxs.push(i);
+    if (!idxs.length) return null;
+    var idx = which === 'last' ? idxs[idxs.length - 1] : idxs[0];
+    return originByText(parts[idx].trim());
+  }
+  /* 노선 IN 은 앞 코드가 출발지, OUT 은 뒤 코드가 귀국(출발지) */
+  function originFromRoute(legName, route) {
+    var p = routeParts(route);
+    if (!p) return null;
+    var a = originByCode(p.from), b = originByCode(p.to);
+    if (legName === 'in') return a || b;
+    return b || a;
+  }
+  function originFromSchedule(schedule) {
+    var lines = String(schedule == null ? '' : schedule).split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var m = /^([가-힣]+)\s*(?:국제공항|공항)?\s*(?:출발|도착)/.exec(stripLeadTime(stripLeadNo(lines[i])).trim());
+      if (!m) continue;
+      var ap = originByText(m[1]);
+      if (ap) return ap;
+    }
+    return null;
+  }
+  /* 지금 일정표의 출발지 — 1일차 지역 첫 줄을 먼저 보고, 없으면 도착 쪽에서 찾는다 */
+  function detectOrigin(st) {
+    if (!st || !st.days || !st.days.length) return null;
+    var a = originFromRegion(st.days[0].region, 'first');
+    if (a) return a;
+    return detectOriginFromArrival(st);
+  }
+  /* 바뀌기 전 출발지 — 마지막 날 지역 끝 줄·도착 줄, 항공 노선의 국내 공항 코드 순 */
+  function detectOriginFromArrival(st) {
+    if (!st) return null;
+    var days = st.days || [], a = null;
+    if (days.length > 1) {
+      var last = days[days.length - 1];
+      a = originFromRegion(last.region, 'last');
+      if (a) return a;
+      a = originFromSchedule(last.schedule);
+      if (a) return a;
+    }
+    a = originFromRoute('in', st.fltIn && st.fltIn.route);
+    if (a) return a;
+    a = originFromRoute('out', st.fltOut && st.fltOut.route);
+    return a;
+  }
+
+  /* 출발도시 이름 치환 — 「인천국제공항」·「인천 공항」·「인천 출발」·「인천 도착」처럼
+     출발지로 쓰인 말만 바꾸고 「제주항공」 같은 다른 낱말은 건드리지 않는다 */
+  function swapOriginText(text, oldAp, newAp) {
+    var s = String(text == null ? '' : text);
+    if (!s || !oldAp || !newAp || oldAp.code === newAp.code) return s;
+    var roots = oldAp.roots.slice().sort(function (a, b) { return b.length - a.length; });
+    var re = new RegExp('(^|[^가-힣])(' + roots.join('|') + ')(?=[ \t]*(?:국제공항|공항|출발|도착)|[^가-힣]|$)', 'g');
+    return s.replace(re, function (m, p1) { return p1 + newAp.city; });
+  }
+  function swapRegionOriginLine(v, which, oldAp, newAp) {
+    var raw = String(v == null ? '' : v);
+    if (!raw) return raw;
+    var parts = raw.split(/(\r?\n|\/)/);
+    var idxs = [];
+    for (var i = 0; i < parts.length; i += 2) if (parts[i] && parts[i].trim()) idxs.push(i);
+    if (!idxs.length) return raw;
+    var idx = which === 'last' ? idxs[idxs.length - 1] : idxs[0];
+    var token = parts[idx].trim();
+    var ap = originByText(token);
+    if (ap && ap.code === oldAp.code) parts[idx] = parts[idx].replace(token, newAp.city);
+    else parts[idx] = swapOriginText(parts[idx], oldAp, newAp);
+    return parts.join('');
+  }
+  function swapRouteCode(route, oldCode, newCode) {
+    var s = String(route == null ? '' : route);
+    if (!s) return s;
+    return s.split('-').map(function (seg) { return seg === oldCode ? newCode : seg; }).join('-');
+  }
+
+  function switchOrigin(oldAp, newAp) {
+    if (!state || !oldAp || !newAp || oldAp.code === newAp.code) return false;
+    var changed = false;
+    ['fltIn', 'fltOut'].forEach(function (k) {
+      var lg = state[k];
+      if (!lg) return;
+      var r = swapRouteCode(lg.route, oldAp.code, newAp.code);
+      if (r !== lg.route) { lg.route = r; changed = true; }
+    });
+    var days = state.days || [];
+    if (days.length) {
+      var first = days[0], last = days[days.length - 1];
+      var r1 = swapRegionOriginLine(first.region, 'first', oldAp, newAp);
+      if (r1 !== first.region) { first.region = r1; changed = true; }
+      var r2 = swapRegionOriginLine(last.region, 'last', oldAp, newAp);
+      if (r2 !== last.region) { last.region = r2; changed = true; }
+      days.forEach(function (d) {
+        var sc = swapOriginText(d.schedule, oldAp, newAp);
+        if (sc !== d.schedule) { d.schedule = sc; changed = true; }
+      });
+    }
+    if (typeof state.meeting === 'string') {
+      var mt = swapOriginText(state.meeting, oldAp, newAp);
+      if (mt !== state.meeting) { state.meeting = mt; changed = true; }
+    }
+    if (changed) toast('출발지 ' + oldAp.city + ' → ' + newAp.city + ' 자동 변경 (일정·항공 노선 반영)', 'ok');
+    return changed;
+  }
+
+  /* 1일차 지역 첫 줄이 알려진 출발 도시로 바뀌었을 때 — 도착 쪽에 남아 있는 이전 도시와 비교 */
+  function maybeSwitchOriginFromRegion() {
+    if (!state || !state.days || !state.days.length) return false;
+    var newAp = originFromRegion(state.days[0].region, 'first');
+    if (!newAp) return false;
+    var oldAp = detectOriginFromArrival(state);
+    if (!oldAp || oldAp.code === newAp.code) return false;
+    return switchOrigin(oldAp, newAp);
+  }
+
+  /* 출발지가 바뀐 뒤 왼쪽 입력칸·오른쪽 미리보기를 함께 맞춘다.
+     sheetMode: 'keep'=미리보기 초점 유지 재그림 / 'full'=전체 재그림 / 'left'=왼쪽 입력 중(미리보기 예약 재그림) */
+  function refreshOriginUI(sheetMode) {
+    if (!state) return;
+    var fi = $('fInRoute');
+    if (fi && document.activeElement !== fi) fi.value = (state.fltIn && state.fltIn.route) || '';
+    var fo = $('fOutRoute');
+    if (fo && document.activeElement !== fo) fo.value = (state.fltOut && state.fltOut.route) || '';
+    (state.days || []).forEach(function (d, i) {
+      ['region', 'schedule'].forEach(function (k) {
+        var ta = document.querySelector('#dayList textarea[data-k="' + k + '"][data-i="' + i + '"]');
+        if (ta && document.activeElement !== ta) ta.value = d[k] || '';
+      });
+      var card = document.querySelector('#dayList .day[data-i="' + i + '"]');
+      if (card) {
+        var snip = card.querySelector('.day__snip');
+        if (snip) snip.textContent = snippetOf(d);
+      }
+    });
+    if (sheetMode === 'keep') rerenderKeepFocus();
+    else if (sheetMode === 'full') renderSheet();
+    else scheduleRender();
+    scheduleSave();
+  }
+
+  /* ----------------------------------------------------------------
      1일차·마지막 날 「출발 / 도착」 줄에 항공 시간 연동
      ---------------------------------------------------------------- */
   /* 「인천 출발」 · 「방콕 도착」 · 「인천 출발 — 개별 수속」 같은 줄만 잡는다.
@@ -1892,6 +2066,7 @@
   }
 
   function applyEditText(t, text) {
+    var originSwitched = false;
     if (t.type === 'field') {
       if (t.key === 'pax') {
         var dg = String(text).replace(/\D/g, '');
@@ -1903,11 +2078,19 @@
       }
     } else if (t.type === 'flt') {
       var lg = legOf(t.leg);
-      if (!lg) return;
+      if (!lg) return false;
       var was = String(lg[t.k] == null ? '' : lg[t.k]);
       if (t.k === 'route') {
+        var oldOrigin = detectOrigin(state);
         lg.route = planeRoute(text);
         if (t.leg === 'in' && lg.route !== was) flipOutRoute();
+        /* 노선이 「AAA-BBB」로 완성되고 국내 공항 코드가 바뀌면 일정표 전체 출발지 전환 */
+        if (lg.route !== was) {
+          var newOrigin = originFromRoute(t.leg, lg.route);
+          if (newOrigin && oldOrigin && oldOrigin.code !== newOrigin.code) {
+            originSwitched = switchOrigin(oldOrigin, newOrigin);
+          }
+        }
       } else if (t.k === 'no') lg.no = planeCode(text);
       else if (t.k === 'dep' || t.k === 'arr') lg[t.k] = String(text).replace(/[^\d:]/g, '').slice(0, 5);
       else lg.airline = String(text).replace(/\s+/g, ' ').trim();
@@ -1919,6 +2102,7 @@
     }
     syncLeftPanel(t);
     scheduleSave();
+    return originSwitched;
   }
 
   /* 미리보기 → 왼쪽 입력칸 동기화 (화면에 보이지 않는 입력칸 — 팝오버를 열 때 값이 맞도록) */
@@ -2015,7 +2199,9 @@
   function onSheetInput(e) {
     var t = editTarget(e.target);
     if (!t || busy) return;
-    applyEditText(t, editText(t));
+    var originSwitched = applyEditText(t, editText(t));
+    /* 노선 코드로 출발지가 바뀌었으면 미리보기 전체를 초점 유지한 채 다시 그린다 */
+    if (originSwitched) refreshOriginUI('keep');
     /* 항공 시간을 다 치면 1일차·마지막 날 「시간」 칸을 바로 맞춘다 */
     if (t.type === 'flt' && (t.k === 'dep' || t.k === 'arr')) {
       var lg = legOf(t.leg) || {};
@@ -2053,6 +2239,12 @@
         save();
         /* 항공 줄이 새로 생기거나 통째로 비었을 때만 표를 다시 그린다 */
         if (has !== shown) rerenderKeepFocus();
+        return;
+      }
+      /* 1일차 지역 첫 줄을 직접 고쳤으면(초점이 빠질 때) 출발지를 일정표 전체에 연동 */
+      if (t.type === 'day' && t.i === 0 && t.k === 'region' && maybeSwitchOriginFromRegion()) {
+        refreshOriginUI('full');
+        save();
         return;
       }
       repaintEditable(t, el);
@@ -2717,9 +2909,17 @@
             if (pos != null) { try { this.setSelectionRange(pos, pos); } catch (e2) { /* 무시 */ } }
           }
         }
+        var oldOrigin = isRoute ? detectOrigin(state) : null;
         state[t[1]][t[2]] = v;
         /* IN 노선이 완성되면 OUT 이 뒤집혀 자동으로 (OUT 은 언제든 직접 고칠 수 있음) */
         if (isRoute && t[1] === 'fltIn') flipOutRoute();
+        /* 노선 코드(ICN ↔ PUS …)가 바뀌면 일정표 전체 출발지·항공 노선도 함께 전환 */
+        if (isRoute) {
+          var newOrigin = originFromRoute(t[1], v);
+          if (newOrigin && oldOrigin && oldOrigin.code !== newOrigin.code && switchOrigin(oldOrigin, newOrigin)) {
+            refreshOriginUI('left');
+          }
+        }
         /* 시간이 다 쳐졌을 때(19:30)만 1일차·마지막 날 줄에 바로 반영 */
         if (isTime) {
           var tv = String(this.value || '').trim();
@@ -2893,6 +3093,8 @@
       var el = e.target, i = +el.getAttribute('data-i'), k = el.getAttribute('data-k');
       if (isNaN(i) || !k || k === 'group') return;
       state.days[i][k] = el.value;
+      /* 1일차 지역 첫 줄을 알려진 출발 도시로 바꾸면 일정표 전체 + 항공 노선 연동 */
+      if (i === 0 && k === 'region' && maybeSwitchOriginFromRegion()) refreshOriginUI('left');
       var card = el.closest('.day');
       if (card) {
         var snip = card.querySelector('.day__snip');
