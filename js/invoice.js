@@ -10,6 +10,9 @@
   var LS = 'joontour_invoice_v1';
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   var CE = ' contenteditable="true" spellcheck="false"';
+  /* 일정표 칸(지역·시간·골프장·여행일정·식사)은 white-space: pre-wrap — CSS 뿐 아니라 인라인으로도 넣어
+     카톡 이미지 복사·JPG/PNG 캔버스(html2canvas)에서도 띄어쓰기(여러 칸·들여쓰기)가 그대로 나오게 */
+  var WSP = ' style="white-space:pre-wrap"';
   var TODAY = '@today';
 
   /* ---------------------------------------------------------------- 유틸 */
@@ -169,7 +172,7 @@
   /* 1) 다이너스티 — 대표님 실제 엑셀 인보이스(261213 하나로투어 김흥중 대표님 3명 4박) 기준 */
   var TPL_DYNASTY = {
     tpl: 'dynasty_inv',
-    title: '태국 다이너스티CC+실버우즈골프리조트',
+    title: '태국 다이너스티CC+실버우즈골프리조트 인보이스',
     notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재)',
     /* DATE — 템플릿을 새로 열 때는 오늘 날짜가 들어간다(loadTpl). 저장한 인보이스는 저장 당시 값 그대로 */
     date: TODAY,
@@ -246,7 +249,7 @@
   /* 2) 후아힌 타나랏CC — 다이너스티 기본 틀에 타나랏 상품 내용을 넣은 확정본 */
   var TPL_THANARAT = {
     tpl: 'thanarat_inv',
-    title: '태국 프란부리(후아힌) 타나랏CC 골프 인보이스',
+    title: '태국 프란부리(후아힌) 타나랏CC 인보이스',
     notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재)',
     date: TODAY,
     attn: '○○○ 여행사 ○○○ 담당자님',
@@ -318,7 +321,7 @@
   /* 3) 방콕 골프 — 골프장 · 티업시간 칸이 따로 있는 유일한 템플릿 */
   var TPL_BANGKOK = {
     tpl: 'bangkok_inv',
-    title: '방콕 실속 가성비 골프 확정서 및 인보이스',
+    title: '방콕 실속 가성비 인보이스',
     notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재) · 골프장 순서는 현지 사정에 따라 변동될 수 있습니다.',
     date: TODAY,
     attn: '골프여행닷컴 ○○○ 담당자님',
@@ -522,7 +525,7 @@
       (isBlank(state.deposit.amount) ? '' : esc(fmt(state.deposit.amount))) + '</td>' +
       '<td class="due" colspan="2"' + CE + ' data-edit="bucket" data-b="deposit" data-k="due"' + phAttr('YYYY-MM-DD까지') + '>' + esc(state.deposit.due) + '</td>' +
       '<td class="note"' + CE + ' data-edit="bucket" data-b="deposit" data-k="note"' + phAttr('취소·환불 규정') + '>' + esc(state.deposit.note) + '</td></tr>';
-    h += '<tr class="bal"><th>잔금</th>' +
+    h += '<tr class="bal"><th>잔 금</th>' +
       '<td class="num amount" id="cellBal" title="TOTAL − 예약금 자동 계산">' + balanceText() + '</td>' +
       '<td class="due" colspan="2"' + CE + ' data-edit="bucket" data-b="balance" data-k="due"' + phAttr('YYYY-MM-DD까지') + '>' + esc(state.balance.due) + '</td>' +
       '<td class="note"' + CE + ' data-edit="bucket" data-b="balance" data-k="account"' + phAttr('계좌') + '>' + esc(state.balance.account) + '</td></tr>';
@@ -622,7 +625,7 @@
   /* 일정 줄 — 골프장 라운드 줄(골프장명·티업)은 진한 초록 굵게. **텍스트** 는 그 부분만 초록 */
   function schHTML(text) {
     return String(text == null ? '' : text).split(/\r?\n/).map(function (line) {
-      if (!line.trim()) return '';
+      if (!line.trim()) return esc(line);   /* 빈 줄·공백만 있는 줄도 지우지 않는다 */
       if (/\*\*[^*]+\*\*/.test(line)) {
         var out = '', last = 0, m, re = /\*\*([^*]+)\*\*/g;
         while ((m = re.exec(line))) {
@@ -723,21 +726,20 @@
       var golfTxt = String(d.golf || '').trim();
       var h = '<tr>' +
         tdOpen + dateCell + '</td>' +
-        '<td class="d-reg"' + CE + ' data-edit="day" data-i="' + i + '" data-k="region"' + phAttr('지역') + '>' + br(d.region) + '</td>' +
-        '<td class="d-time"' + CE + ' data-edit="day" data-i="' + i + '" data-k="time"' + phAttr('00:00') + '>' + br(d.time) + '</td>' +
+        '<td class="d-reg"' + WSP + CE + ' data-edit="day" data-i="' + i + '" data-k="region"' + phAttr('지역') + '>' + br(d.region) + '</td>' +
+        '<td class="d-time"' + WSP + CE + ' data-edit="day" data-i="' + i + '" data-k="time"' + phAttr('00:00') + '>' + br(d.time) + '</td>' +
         '<td class="d-sch">';
       if (golf && golfTxt) {
-        h += '<span class="d-gline"' + CE + ' data-edit="day" data-i="' + i + '" data-k="golf"' + phAttr('골프장\n티업 00:00') + '>' + br(d.golf) + '</span>';
+        h += '<span class="d-gline"' + WSP + CE + ' data-edit="day" data-i="' + i + '" data-k="golf"' + phAttr('골프장\n티업 00:00') + '>' + br(d.golf) + '</span>';
       }
-      h += '<span class="d-stext"' + CE + ' data-edit="day" data-i="' + i + '" data-k="schedule"' + phAttr('여행일정 — 클릭해 입력') + '>' + schHTML(d.schedule) + '</span>' +
+      h += '<span class="d-stext"' + WSP + CE + ' data-edit="day" data-i="' + i + '" data-k="schedule"' + phAttr('여행일정 — 클릭해 입력') + '>' + schHTML(d.schedule) + '</span>' +
         '</td>' +
-        '<td class="d-meal"' + CE + ' data-edit="day" data-i="' + i + '" data-k="meals"' + phAttr('조:\n중:\n석:') + '>' + br(d.meals) + '</td>' +
+        '<td class="d-meal"' + WSP + CE + ' data-edit="day" data-i="' + i + '" data-k="meals"' + phAttr('조:\n중:\n석:') + '>' + br(d.meals) + '</td>' +
         '</tr>';
       return h;
     }).join('');
 
-    return '<div class="sheet__sechead">확 정 일 정 표</div>' +
-      '<table class="tb tb--day"><colgroup>' + cols + '</colgroup>' +
+    return '<table class="tb tb--day"><colgroup>' + cols + '</colgroup>' +
       '<thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
   }
 
@@ -761,7 +763,7 @@
   }
 
   function sheetHTML() {
-    return '<img class="sheet__lh" src="assets/img/letterhead-navy.png?v=20261217a" alt="JOON TOUR">' +
+    return '<img class="sheet__lh" src="assets/img/letterhead-navy-slim.png?v=20261224a" alt="JOON TOUR">' +
       '<div class="sheet__pad">' + headHTML() + summaryHTML() + moneyHTML() + dayHTML() + infoHTML() + footHTML() + '</div>';
   }
 
@@ -820,7 +822,8 @@
     raw = String(raw).replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n');
     var oneLine = oneLineTarget(t);
     if (oneLine) return raw.replace(/\n+/g, ' ').replace(/^\s+|\s+$/g, '');
-    return raw.replace(/[ \t]+$/gm, '').replace(/^\n+/, '').replace(/\n+$/, '');
+    /* 여러 줄 칸 — 줄 끝 공백도 지우지 않고 친 그대로 둔다 (띄어쓰기·들여쓰기 유지) */
+    return raw.replace(/^\n+/, '').replace(/\n+$/, '');
   }
 
   function applyText(t, text) {
@@ -1283,6 +1286,11 @@
   }
 
   /* ---------------------------------------------------------------- 저장 */
+  var LEGACY_TITLE = {
+    '태국 다이너스티CC+실버우즈골프리조트': '태국 다이너스티CC+실버우즈골프리조트 인보이스',
+    '태국 프란부리(후아힌) 타나랏CC 골프 인보이스': '태국 프란부리(후아힌) 타나랏CC 인보이스',
+    '방콕 실속 가성비 골프 확정서 및 인보이스': '방콕 실속 가성비 인보이스'
+  };
   function normalizeTpl(o) {
     var base = clone(TPL_DYNASTY);
     if (!o || typeof o !== 'object') return base;
@@ -1308,6 +1316,8 @@
     });
     out.nights = parseInt(out.nights, 10) || base.nights;
     out.golfMode = !!out.golfMode;
+    /* 예전 기본 제목(…골프 인보이스)은 새 기본 제목(…인보이스)으로 — 직접 고친 제목은 그대로 둔다 */
+    if (LEGACY_TITLE[out.title]) out.title = LEGACY_TITLE[out.title];
     /* 예전에 콜른 없이 적어 둔 시간(1930)도 19:30 으로 — 항공스케줄과 일정표 시간 칸 둘 다 */
     ['in', 'out'].forEach(function (k) {
       var leg = out.flt[k];
@@ -1878,6 +1888,28 @@
     return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
   }
 
+  /* 이미지 캡처(html2canvas)는 칸 안의 여러 칸 공백·들여쓰기를 접어 버린다.
+     캡처하는 동안에만 두 칸 이상의 공백을 같은 너비의 en space(U+2002, 노토 산스 6px = 공백 2칸)로 바꿔
+     미리보기와 똑같은 띄어쓰기로 이미지를 만든다 (캡처가 끝나면 renderSheet()로 되돌림). */
+  function hardenSpaces(sheet) {
+    var cells = sheet.querySelectorAll('.d-reg,.d-time,.d-gline,.d-stext,.d-meal');
+    Array.prototype.forEach.call(cells, function (cell) {
+      var w = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, null), nodes = [], n;
+      while ((n = w.nextNode())) nodes.push(n);
+      nodes.forEach(function (t) {
+        var s = t.nodeValue;
+        if (!s || s.indexOf('  ') < 0) return;
+        var out = s.replace(/ {2,}/g, function (run) {
+          /* 일반 공백 1칸 + en space(6px = 두 칸) — html2canvas 가 이 조합만 그대로 그린다 */
+          var k = Math.max(1, Math.floor(run.length / 2)), e = ' ';
+          for (var i = 0; i < k; i++) e += '\u2002';
+          return e;
+        });
+        if (out !== s) t.nodeValue = out;
+      });
+    });
+  }
+
   function makeCanvas() {
     return ensureLib().then(function () {
       blurActive();
@@ -1887,6 +1919,7 @@
     }).then(function () {
       var el = $('sheet');
       document.documentElement.classList.add('capturing');
+      hardenSpaces(el);
       return nextFrame().then(function () {
         return window.html2canvas(el, {
           scale: 2,
@@ -1899,9 +1932,11 @@
         });
       }).then(function (canvas) {
         document.documentElement.classList.remove('capturing');
+        renderSheet();
         return canvas;
       }, function (err) {
         document.documentElement.classList.remove('capturing');
+        renderSheet();
         throw err;
       });
     });
