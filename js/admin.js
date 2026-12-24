@@ -692,7 +692,8 @@
     const scroll = $('#sheetScroll');
     if (!state.dense || !memoCol || !scroll) {
       grid.style.width = '';
-      if (memoCol) memoCol.style.width = '';
+      /* 전체 보기로 돌아오면 메모 열을 원래 폭(230px)으로 되돌린다 — ''로 비우면 인라인 폭이 사라져 메모 열이 한 글자 폭으로 줄어든다 */
+      if (memoCol) memoCol.style.width = (COL_W.memo || 230) + 'px';
       return;
     }
     if (!COL_W.dense) measureCols();
