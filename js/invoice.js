@@ -222,7 +222,6 @@
   var TPL_DYNASTY = {
     tpl: 'dynasty_inv',
     title: '태국 다이너스티CC+실버우즈골프리조트 인보이스',
-    notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재)',
     /* DATE — 템플릿을 새로 열 때는 오늘 날짜가 들어간다(loadTpl). 저장한 인보이스는 저장 당시 값 그대로 */
     date: TODAY,
     attn: '하나로투어 김흥중 대표님',
@@ -299,7 +298,6 @@
   var TPL_THANARAT = {
     tpl: 'thanarat_inv',
     title: '태국 프란부리(후아힌) 타나랏CC 인보이스',
-    notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재)',
     date: TODAY,
     attn: '○○○ 여행사 ○○○ 담당자님',
     from: '㈜준투어 신상훈 팀장',
@@ -371,7 +369,6 @@
   var TPL_BANGKOK = {
     tpl: 'bangkok_inv',
     title: '방콕 실속 가성비 인보이스',
-    notice: '※ 태국 입국 전 TDAC 신청해 주세요 (주소 하단 기재) · 골프장 순서는 현지 사정에 따라 변동될 수 있습니다.',
     date: TODAY,
     attn: '골프여행닷컴 ○○○ 담당자님',
     from: '㈜준투어 신상훈 팀장',
@@ -521,16 +518,14 @@
     return '<span' + CE + ' data-edit="flt" data-leg="' + leg + '" data-k="' + k + '"' + phAttr(ph) + '>' + html + '</span>';
   }
 
-  /* 제목 · ※ 안내 줄 · DATE/ATTN/FROM
-     왼쪽엔 제목과 빨간 ※ 안내 줄, 오른쪽엔 DATE/ATTN/FROM 을 ※ 줄과 같은 높이에 두고 표 바로 위에 붙인다
-     (대표님 2026-12-17: "제목 글씨는 조금 더 크게, 제목과 빨간 줄 사이는 좁게,
-      DATE/ATTN/FROM 은 오른쪽 위에서 내려 ※ 안내 줄 옆·표 바로 위에 맞춰 주세요") */
+  /* 제목 · DATE/ATTN/FROM
+     왼쪽엔 제목, 오른쪽엔 DATE/ATTN/FROM 을 두고 표 바로 위에 붙인다
+     (대표님 2026-12-24: 제목 위 ※ 안내 줄 삭제 — 노란 제목 박스가 요약표 위에 알맞게 붙는다) */
   function headHTML() {
     var d = parseDate(state.date);
     var dateTxt = d ? ymd(d) : esc(state.date || '');
     var h = '<div class="inv-head"><div class="inv-head__l">';
     h += '<h1 class="inv-title"><i>▶</i>' + ed('title', esc(state.title), '상품명 — 클릭해 입력') + '</h1>';
-    h += '<p class="inv-notice">' + ed('notice', esc(state.notice), '※ 안내문 — 클릭해 입력') + '</p>';
     h += '</div><table class="inv-meta"><tbody>';
     h += '<tr><th>DATE</th><td>' + ed('date', dateTxt, 'YYYY-MM-DD') + '</td></tr>';
     h += '<tr class="inv-meta__attn"><th>ATTN</th><td>' + ed('attn', esc(state.attn), '거래처 담당자님') + '</td></tr>';
@@ -816,7 +811,7 @@
     h += '<tr class="row-memo' + (memoBlank ? ' x-empty' : '') + '"><th>비 고</th>' +
       '<td class="ph-box"' + CE + ' data-edit="field" data-k="memo"' + phAttr('비고 — 비워 두면 인쇄·이미지에서 빠집니다') + '>' + br(state.memo) + '</td></tr>';
     h += '<tr><th>방콕 공항 미팅</th><td class="ph-box"' + CE + ' data-edit="field" data-k="meeting"' + phAttr('입국심사 후 방콕 환영객 장소 B출구 나와 4번 게이트 앞 [실버우즈 - 고객님 성함] 찾아주세요') + '>' + br(state.meeting) + '</td></tr>';
-    h += '<tr><th>현지 책임자<br>호텔 주소<br>출발 72시간 전<br>TDAC 필수작성</th>' +
+    h += '<tr><th>현지 책임자<br>호텔 주소<br><span class="tdac-note">출발 72시간 전<br>TDAC 작성 필수</span></th>' +
       '<td class="ph-box"' + CE + ' data-edit="field" data-k="local"' + phAttr('현지 책임자 / 호텔 주소 / 출발 72시간 전 TDAC') + '>' + br(state.local) + '</td></tr>';
     return h + '</tbody></table>';
   }
@@ -873,7 +868,7 @@
     return null;
   }
 
-  var ONE_LINE = { title: 1, notice: 1, date: 1, attn: 1, from: 1, team: 1, pax: 1 };
+  var ONE_LINE = { title: 1, date: 1, attn: 1, from: 1, team: 1, pax: 1 };
   /* 한 줄로만 쓰는 칸 (마지막 날 출발일·도착일 두 줄도 한 줄씩) */
   function oneLineTarget(t) {
     return (t.type === 'field' && ONE_LINE[t.k]) || t.type === 'flt' || t.type === 'line' ||
@@ -1623,7 +1618,7 @@
   }
 
   function buildSearchText(title) {
-    var hay = [title, attrOf(), state.title, state.attn, state.team, state.notice, tplName(tplKey)];
+    var hay = [title, attrOf(), state.title, state.attn, state.team, tplName(tplKey)];
     hay.push(dateWords(parseDate(state.start)));
     hay.push(dateWords(parseDate(state.date)));
     hay.push(state.meeting, state.local);
@@ -2157,7 +2152,6 @@
     var L = [];
     var d = parseDate(state.date);
     if ((state.title || '').trim()) L.push('▶ ' + state.title.trim());
-    if ((state.notice || '').trim()) L.push(state.notice.trim());
     L.push('');
     if (d) L.push('DATE : ' + ymd(d));
     if ((state.attn || '').trim()) L.push('ATTN : ' + state.attn.trim());
@@ -2212,7 +2206,7 @@
 
     if ((state.memo || '').trim()) { L.push(''); L.push('[비 고]'); L.push(state.memo.trim()); }
     if ((state.meeting || '').trim()) { L.push(''); L.push('[방콕 공항 미팅]'); L.push(state.meeting.trim()); }
-    if ((state.local || '').trim()) { L.push(''); L.push('[현지 책임자 / 호텔 주소 / 출발 72시간 전 TDAC 필수작성]'); L.push(state.local.trim()); }
+    if ((state.local || '').trim()) { L.push(''); L.push('[현지 책임자 / 호텔 주소 / 출발 72시간 전 TDAC 작성 필수]'); L.push(state.local.trim()); }
 
     L.push('');
     L.push('법인명 : ㈜준투어 | 사업자등록번호 : 264-88-00432');

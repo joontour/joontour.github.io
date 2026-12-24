@@ -216,24 +216,23 @@ h1,h2,p{margin:0}
   background:#FEF9C3;-webkit-print-color-adjust:exact;print-color-adjust:exact;
 }
 .inv-title i{font-style:normal;color:var(--accent);margin-right:5px;font-size:13px;vertical-align:2px}
-/* ※ 안내 줄 — 제목에 바짝 붙여 아래 요약표 바로 위에 (대표님 2026-12-17) */
-.inv-notice{margin:0;font-size:11.6px;color:#c0392b;font-weight:500;line-height:1.35;letter-spacing:-.012em}
+/* DATE · ATTN · FROM 3줄 모두 같은 패딩·정렬 — 라벨(th) 오른쪽 끝과 값(td) 왼쪽 선이 세 줄에서 똑같이 맞는다 (대표님 2026-12-24) */
 .inv-meta{flex:0 0 auto;border-collapse:collapse;margin:0}
 .inv-meta th{
-  text-align:right;padding:0 9px 0 0;font-size:10.3px;font-weight:700;letter-spacing:.06em;
+  text-align:right;padding:2px 7px 2px 6px;font-size:10.3px;font-weight:700;letter-spacing:.06em;
   color:#6b7787;white-space:nowrap;vertical-align:middle;line-height:1.32;
 }
 .inv-meta td{
-  padding:0;font-size:11.8px;color:#16233a;font-weight:600;white-space:nowrap;line-height:1.32;
+  padding:2px 6px;font-size:11.8px;color:#16233a;font-weight:600;white-space:nowrap;line-height:1.32;
   border-bottom:1px dotted #d8dee5;min-width:118px;
 }
-/* ATTN(수령인) 줄 옅은 하늘색 강조 — 화면·인쇄 모두 (대표님 2026-12-24) */
+/* ATTN(수령인) 줄만 옅은 하늘색 강조 — 화면·인쇄 모두 (대표님 2026-12-24) */
 .inv-meta tr.inv-meta__attn th,
 .inv-meta tr.inv-meta__attn td{
   background:#E0F2FE;-webkit-print-color-adjust:exact;print-color-adjust:exact;
 }
-.inv-meta tr.inv-meta__attn th{padding:2px 7px 2px 6px;border-radius:4px 0 0 4px}
-.inv-meta tr.inv-meta__attn td{padding:2px 6px;border-radius:0 4px 4px 0}
+.inv-meta tr.inv-meta__attn th{border-radius:4px 0 0 4px}
+.inv-meta tr.inv-meta__attn td{border-radius:0 4px 4px 0}
 
 /* 공통 표 */
 .tb{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -247,8 +246,8 @@ h1,h2,p{margin:0}
 .tb--sum th,.tb--info th{width:96px;word-break:keep-all}
 .tb--sum td{padding:6px 10px}
 /* 팀 명 · 일 정 두 줄은 세로 높이 +20% (화면 31.75→38.15px) — 최하단 안내표의 한 줄짜리 비고·방콕 공항 미팅 행도 같은 높이로 */
-.tb--sum tbody tr:nth-child(-n+2)>th,.tb--sum tbody tr:nth-child(-n+2)>td,
-.tb--info tbody tr:nth-child(-n+2)>th,.tb--info tbody tr:nth-child(-n+2)>td{padding-top:9.2px;padding-bottom:9.2px}
+.tb--sum>tbody>tr:nth-child(-n+2)>th,.tb--sum>tbody>tr:nth-child(-n+2)>td,
+.tb--info>tbody>tr:nth-child(-n+2)>th,.tb--info>tbody>tr:nth-child(-n+2)>td{padding-top:9.2px;padding-bottom:9.2px}
 
 /* 항공스케줄 칸 — 표 폭을 글자에 맞춰(100% 로 늘리지 않음) IN·노선·편명·시간을 바짝 붙인다 */
 .tbi{width:auto;max-width:100%;border-collapse:collapse;table-layout:auto;margin:0}
@@ -350,8 +349,10 @@ html.capturing .sheet .tb--money .bal [contenteditable="true"]{
 /* 하단 고정 블록 */
 .tb--info td{padding:6px 10px}
 .tb--info th{vertical-align:middle;line-height:1.4;letter-spacing:-.02em}
-/* 96px 라벨 칸에서 「TDAC 필수작성」이 한 줄로 들어가도록 좌우 여백만 살짝 줄인다 */
+/* 96px 라벨 칸에서 「TDAC 작성 필수」가 한 줄로 들어가도록 좌우 여백만 살짝 줄인다 */
 .tb--info th{padding-left:6px;padding-right:6px}
+/* 최하단 안내표 라벨의 TDAC 안내 — 빨간 굵은 글씨, 화면·인쇄 모두 */
+.tb--info .tdac-note{color:#c0392b;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tb--info .ph-box{min-height:16px}
 .tb--after{margin-top:8px}
 
@@ -490,12 +491,11 @@ html.capturing .pop{display:none!important}
   .sheet__pad{padding:6px 16px 0}
   .sheet{font-size:11.3px;line-height:1.38}
   .inv-title{font-size:16px}
-  .inv-notice{font-size:10.6px}
   .inv-meta td{font-size:10.8px}
   .tb th,.tb td{padding:2px 7px}
   /* 인쇄에서도 팀 명·일 정·한 줄짜리 비고·방콕 공항 미팅 행 +20% (20.11→24.11px) */
-  .tb--sum tbody tr:nth-child(-n+2)>th,.tb--sum tbody tr:nth-child(-n+2)>td,
-  .tb--info tbody tr:nth-child(-n+2)>th,.tb--info tbody tr:nth-child(-n+2)>td{padding-top:4px;padding-bottom:4px}
+  .tb--sum>tbody>tr:nth-child(-n+2)>th,.tb--sum>tbody>tr:nth-child(-n+2)>td,
+  .tb--info>tbody>tr:nth-child(-n+2)>th,.tb--info>tbody>tr:nth-child(-n+2)>td{padding-top:4px;padding-bottom:4px}
   .tb th{font-size:10.8px}
   .tb td{font-size:11.1px;line-height:1.36}
   .tb--day td,.tb--day .d-sch{font-size:11px;padding:1.2px 6px;line-height:14.5px}
