@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/invoice.css?v=20261224a">
+<link rel="stylesheet" href="css/invoice.css?v=20261224b">
 </head>
 <body class="inv-body">
 
@@ -140,7 +140,7 @@
     <div class="inv-prev">
       <div class="inv-prev__bar">
         <b>미리보기</b>
-        <span class="inv-prev__hint">글자를 클릭해 바로 고칩니다 · <b>단가 × 수량</b>은 금액 자동 · <b>TOTAL · 잔금</b> 자동 합산</span>
+        <span class="inv-prev__hint">글자를 클릭해 바로 고칩니다 · <b>단가 × 인원/수량</b>은 금액 자동 · <b>TOTAL · 잔금</b> 자동 합산</span>
         <span class="inv-prev__tools" role="group" aria-label="인보이스 편집 도구">
           <button class="tbtn" type="button" id="btnAddLine" title="입금가 정산 표에 항목 한 줄 추가">＋ 항목</button>
           <button class="tbtn" type="button" id="btnDelLine" title="입금가 정산 표의 마지막 항목 지우기">− 항목</button>
@@ -182,10 +182,10 @@
       <span>밤비행 귀국 — 도착이 다음 날 (일정 하루 더)</span>
     </label>
     <div class="pop__row2">
-      <button class="btn" type="button" id="btnDueAuto" title="예약금 오늘+3일 · 잔금 출발 D-9 로 입금기한을 다시 씁니다">입금기한 채우기</button>
+      <button class="btn" type="button" id="btnDueAuto" title="예약금 오늘+3일 · 잔금 출발 D-14 로 입금기한을 다시 씁니다">입금기한 채우기</button>
       <button class="btn btn--go" type="button" id="btnPeriodApply">적용</button>
     </div>
-    <p class="tiny tiny--last">적용하면 확정 일정표의 날짜·박수가 다시 계산되고, <b>잔금 입금기한은 출발 D-9</b>로 채워집니다. (일정 내용은 그대로 남고, 날짜만 새로 붙습니다)</p>
+    <p class="tiny tiny--last">적용하면 확정 일정표의 날짜·박수가 다시 계산되고, <b>잔금 입금기한은 출발 D-14</b>로 채워집니다. (일정 내용은 그대로 남고, 날짜만 새로 붙습니다 · 직접 고친 입금일은 그대로 둡니다)</p>
   </div>
 </div>
 
@@ -193,6 +193,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/invoice.js?v=20261224a"></script>
+<script src="js/invoice.js?v=20261224b"></script>
 </body>
 </html>

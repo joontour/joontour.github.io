@@ -126,6 +126,55 @@
     return m ? parseFloat(m[0]) : 0;
   }
   function isBlank(v) { return v === null || v === undefined || String(v).replace(/[\s,]/g, '') === ''; }
+
+  /* ---------------- 비고란 계산식 → 단가 자동 (대표님 지시 2026-12-24) ----------------
+     비고에 「10.5만 × 14박」「13만 × 4박」「300바트 × 45원」「105,000 × 14」「10.5만원 x 14박」
+     처럼 곱셈식을 적으면 계산 결과를 그 줄 '단가'에 넣는다 (금액 = 단가 × 인원/수량, TOTAL·잔금 자동).
+     만/천/백/억 과 원·바트 같은 통화 글자는 숫자 뒤에서 읽고, 곱셈식이 아닌 일반 메모는 null — 기존 단가를 건드리지 않는다. */
+  function parseNoteUnit(note) {
+    var s = String(note == null ? '' : note);
+    if (!s.trim()) return null;
+    var NUM = '\\d[\\d,]*(?:\\.\\d+)?';
+    var CUR = '(?:원|바트|달러|엔|불|유로|동|위안|링깃|페소|THB|USD|JPY|CNY)?';
+    var MAGV = { '억': 100000000, '만': 10000, '천': 1000, '백': 100 };
+    function factorAt(i) {
+      var m = new RegExp('^(' + NUM + ')\\s*(억|만|천|백)?\\s*' + CUR).exec(s.slice(i));
+      if (!m) return null;
+      var v = parseFloat(m[1].replace(/,/g, ''));
+      if (!isFinite(v)) return null;
+      return { value: v * (m[2] ? MAGV[m[2]] : 1), end: i + m[0].length };
+    }
+    function skipWs(i) { while (i < s.length && /\s/.test(s.charAt(i))) i++; return i; }
+    function opLenAt(i) {
+      if (s.substr(i, 3) === '곱하기') return 3;
+      return '×✕✖*xX'.indexOf(s.charAt(i)) >= 0 ? 1 : 0;
+    }
+    for (var i = 0; i < s.length; i++) {
+      if (!/\d/.test(s.charAt(i))) continue;
+      if (i > 0 && /[\d.,]/.test(s.charAt(i - 1))) continue;
+      var f1 = factorAt(i);
+      if (!f1) continue;
+      var j = skipWs(f1.end);
+      var ol = opLenAt(j);
+      if (!ol) continue;
+      j = skipWs(j + ol);
+      if (j >= s.length || !/\d/.test(s.charAt(j))) continue;
+      var f2 = factorAt(j);
+      if (!f2) continue;
+      var val = f1.value * f2.value, k = f2.end, guard = 0;
+      while (guard++ < 5) {
+        var j2 = skipWs(k), ol2 = opLenAt(j2);
+        if (!ol2) break;
+        var j3 = skipWs(j2 + ol2);
+        if (j3 >= s.length || !/\d/.test(s.charAt(j3))) break;
+        var f3 = factorAt(j3);
+        if (!f3) break;
+        val *= f3.value; k = f3.end;
+      }
+      if (isFinite(val) && val > 0) return Math.round(val);
+    }
+    return null;
+  }
   function fmt(n) {
     var v = Math.round(num(n));
     var sign = v < 0 ? '-' : '';
@@ -402,13 +451,15 @@
     return (s && e) ? ymd(s) + ' ~ ' + ymd(e) : '';
   }
 
-  /* ---------------- 입금기한 자동 (대표님 지시 2026-12-15) ----------------
+  /* ---------------- 입금기한 자동 ----------------
      · 예약금 : 오늘 + 3일까지
-     · 잔금   : 출발일 D-9 까지  (예: 출발 2026-12-13 → 잔금 2026-12-04)
-     템플릿을 새로 열거나 출발일을 바꿀 때 기본값으로 다시 채운다.
-     저장한 인보이스를 불러올 때는 저장 당시 글 그대로 둔다. */
+     · 잔금   : 출발일 D-14 까지  (대표님 지시 2026-12-24 · 예: 출발 2027-01-07 → 잔금 2026-12-24)
+     템플릿을 새로 열 때는 둘 다 채우고, 기간(출발일·박수)을 바꿀 때는 잔금만 D-14로 따라 움직인다.
+     예약금·잔금 입금일 칸을 직접 고치거나 지우면 그 칸은 수동(dueManual)으로 보고 자동으로 덮지 않는다.
+     「입금기한 채우기」 버튼을 누르면 수동 표시를 풀고 둘 다 다시 채운다.
+     저장한 인보이스를 불러올 때는 저장 당시 글 그대로 둔다(예전 D-9 자동값만 D-14로 옮겨 준다). */
   var DEPOSIT_DAYS = 3;
-  var BALANCE_DAYS = 9;
+  var BALANCE_DAYS = 14;
 
   function dueText(d) { return d ? iso(d) + '까지 입금 부탁드립니다.' : ''; }
 
@@ -417,7 +468,20 @@
     state.deposit = state.deposit || {};
     state.balance = state.balance || {};
     state.deposit.due = dueText(addDays(new Date(), DEPOSIT_DAYS));
+    state.deposit.dueManual = false;
     state.balance.due = s ? dueText(addDays(s, -BALANCE_DAYS)) : '';
+    state.balance.dueManual = false;
+  }
+
+  /* 출발일이 바뀔 때 잔금 입금기한만 D-14로 따라 움직인다 (직접 고친·지운 칸은 그대로 둔다) */
+  function updateBalanceDue(startish) {
+    var s = parseDate(startish) || startDate();
+    state.balance = state.balance || {};
+    if (!s || state.balance.dueManual) return false;
+    var want = dueText(addDays(s, -BALANCE_DAYS));
+    if (state.balance.due === want) return false;
+    state.balance.due = want;
+    return true;
   }
 
   function lineAmount(r) {
@@ -469,7 +533,7 @@
     h += '<p class="inv-notice">' + ed('notice', esc(state.notice), '※ 안내문 — 클릭해 입력') + '</p>';
     h += '</div><table class="inv-meta"><tbody>';
     h += '<tr><th>DATE</th><td>' + ed('date', dateTxt, 'YYYY-MM-DD') + '</td></tr>';
-    h += '<tr><th>ATTN</th><td>' + ed('attn', esc(state.attn), '거래처 담당자님') + '</td></tr>';
+    h += '<tr class="inv-meta__attn"><th>ATTN</th><td>' + ed('attn', esc(state.attn), '거래처 담당자님') + '</td></tr>';
     h += '<tr><th>FROM</th><td>' + ed('from', esc(state.from), '㈜준투어 신상훈 팀장') + '</td></tr>';
     h += '</tbody></table></div>';
     return h;
@@ -495,7 +559,7 @@
   }
 
   function summaryHTML() {
-    var h = '<table class="tb tb--sum"><colgroup><col style="width:104px"><col></colgroup><tbody>';
+    var h = '<table class="tb tb--sum"><colgroup><col style="width:96px"><col></colgroup><tbody>';
     h += '<tr><th>팀 명</th><td class="v">' + ed('team', esc(state.team), '거래처 · 대표님 성함') +
       ' <span class="dim">/</span> ' + ed('pax', state.pax ? esc(state.pax) : '', '3') + '<span class="dim">명</span></td></tr>';
     h += '<tr><th>일 정</th><td class="jump" data-pop="period" title="클릭하면 출발일·박수를 바꿉니다">' +
@@ -508,8 +572,9 @@
   }
 
   function moneyHTML() {
-    var h = '<table class="tb tb--money"><colgroup><col style="width:104px"><col style="width:108px"><col style="width:86px"><col style="width:118px"><col></colgroup>';
-    h += '<thead><tr><th>항목</th><th>단가</th><th>수량/단위</th><th>금액</th><th>비고</th></tr></thead><tbody>';
+    /* 1차 세로선 96px · 2차 세로선 96+108=204px — 일정표 지역/시간 경계와 같은 위치 (대표님 2026-12-24) */
+    var h = '<table class="tb tb--money"><colgroup><col style="width:96px"><col style="width:108px"><col style="width:86px"><col style="width:118px"><col></colgroup>';
+    h += '<thead><tr><th>항 목</th><th>단가</th><th>인원/수량</th><th>금액</th><th>비고</th></tr></thead><tbody>';
     (state.lines || []).forEach(function (r, i) {
       h += '<tr>' +
         '<td class="m-name"' + CE + ' data-edit="line" data-i="' + i + '" data-k="name"' + phAttr('항목') + '>' + esc(r.name) + '</td>' +
@@ -695,7 +760,8 @@
   function dayHTML() {
     var golf = !!state.golfMode;
     var s = startDate();
-    var cols = '<col style="width:96px"><col style="width:66px"><col style="width:56px"><col><col style="width:94px">';
+    /* 일자 96px · 지역 108px → 지역/시간 경계 204px = 금액표 단가/인원·수량 경계와 1직선 (대표님 2026-12-24) */
+    var cols = '<col style="width:96px"><col style="width:108px"><col style="width:52px"><col><col style="width:94px">';
     var head = '<tr><th>일 자</th><th>지 역</th><th>시 간</th><th>여 행 일 정</th><th>식 사</th></tr>';
 
     var offset = 0;
@@ -745,7 +811,7 @@
 
   function infoHTML() {
     var memoBlank = !String(state.memo || '').trim();
-    var h = '<table class="tb tb--info tb--after"><colgroup><col style="width:104px"><col></colgroup><tbody>';
+    var h = '<table class="tb tb--info tb--after"><colgroup><col style="width:96px"><col></colgroup><tbody>';
     /* 비 고 — 기본 공란. 비어 있으면 인쇄·이미지에서는 통째로 빠지고, 화면에서는 눌러서 적을 수 있다 */
     h += '<tr class="row-memo' + (memoBlank ? ' x-empty' : '') + '"><th>비 고</th>' +
       '<td class="ph-box"' + CE + ' data-edit="field" data-k="memo"' + phAttr('비고 — 비워 두면 인쇄·이미지에서 빠집니다') + '>' + br(state.memo) + '</td></tr>';
@@ -876,7 +942,11 @@
       var B = state[t.b];
       if (!B) return;
       if (t.k === 'amount') B.amount = isBlank(text) ? null : num(text);
-      else B[t.k] = text;
+      else {
+        B[t.k] = text;
+        /* 입금일 칸을 직접 고치거나 비우면 수동으로 표시 — 자동 계산이 덮지 않는다 */
+        if (t.k === 'due') B.dueManual = true;
+      }
     }
   }
 
@@ -884,6 +954,8 @@
   function paintCalculated() {
     var sheet = $('sheet');
     (state.lines || []).forEach(function (r, i) {
+      var u = sheet.querySelector('[data-edit="line"][data-i="' + i + '"][data-k="unit"]');
+      if (u && u !== document.activeElement) u.innerHTML = isBlank(r.unit) ? '' : esc(fmt(r.unit));
       var cell = sheet.querySelector('[data-edit="line"][data-i="' + i + '"][data-k="amount"]');
       if (cell && cell !== document.activeElement) cell.innerHTML = amountText(r);
     });
@@ -940,6 +1012,12 @@
     var t = editTarget(e.target);
     if (!t || busy) return;
     applyText(t, readText(t));
+    /* 비고란에 곱셈식을 적으면 그 줄 단가를 자동 계산 — 금액(단가×인원/수량)·TOTAL·잔금까지 연동 */
+    if (t.type === 'line' && t.k === 'note') {
+      var r = state.lines[t.i];
+      var autoUnit = r ? parseNoteUnit(r.note) : null;
+      if (autoUnit != null) { r.unit = autoUnit; r.manual = false; r.amount = null; }
+    }
     /* 항공 시간 칸 — 숫자만 처도 19:30 처럼 콜론이 바로 보이게 */
     if (t.type === 'flt' && (t.k === 'dep' || t.k === 'arr')) {
       paintFltTime(t);
@@ -1111,6 +1189,43 @@
     $('oPeriod').textContent = n ? (n + '박 ' + (n + (redeem ? 1 : 0) + 1) + '일') : '—';
   }
 
+  /* ---------------- 체류일 묶음형(후아힌 등) 일정 행 정리 ----------------
+     대표님 확인 2026-12-24 (최규택 14박 16일 vs 김철중 6박 7일):
+     중간 줄이 [1,1,3,1,1] 인 상태에서 14박으로 다시 계산하면 예전 비율 배분(1:3:1)이
+     [1,3,8,3,1] 처럼 span>1 줄을 3개 만들어 '체류일' 칸이 3줄 생겼다.
+     체류일 묶음형은 언제나 「1일차 · 2일차 · 체류일 한 줄 · (마지막 전날) · 마지막 날」 5줄로 맞춘다. */
+  function stayMultiCount(days) {
+    var mids = days.slice(1, -1);
+    return mids.filter(function (d) { return (Math.max(1, parseInt(d.span, 10) || 1)) > 1; }).length;
+  }
+  function canonicalStayDays(rows, total) {
+    var first = rows[0], last = rows[rows.length - 1];
+    var mids = rows.slice(1, rows.length - 1);
+    first.span = 1; last.span = 1;
+    var cap = total - 2;
+    if (cap <= 2) {
+      var out = mids.slice(0, Math.max(1, cap));
+      while (out.length < Math.max(1, cap)) out.push(blankDay());
+      out.forEach(function (d) { d.span = 1; });
+      return [first].concat(out, [last]);
+    }
+    if (!mids.length) mids = [blankDay()];
+    /* span이 가장 큰 줄(같으면 가운데에 가까운 줄)을 체류일 본문으로 삼고, 나머지 앞·뒤 줄을 2일차·마지막 전날로 쓴다 */
+    var bi = 0, best = -1;
+    mids.forEach(function (d, i) {
+      var sp = Math.max(1, parseInt(d.span, 10) || 1);
+      if (sp > best || (sp === best && i > bi)) { best = sp; bi = i; }
+    });
+    var body = mids[bi];
+    var rest = mids.filter(function (_, i) { return i !== bi; });
+    var day2 = rest.shift() || blankDay();
+    var prev = rest.pop() || clone(body);   /* 4일치(두 줄)에서 다시 늘릴 때는 체류일 줄을 마지막 전날로도 쓴다 */
+    day2.span = 1;
+    prev.span = 1;
+    body.span = Math.max(1, total - 4);
+    return [first, day2, body, prev, last];
+  }
+
   /* 일자 묶음(체류일)을 유지한 채 날짜 칸 수를 다시 맞춘다 */
   function reflowDays(total) {
     total = Math.max(1, total | 0);
@@ -1126,30 +1241,19 @@
     var first = rows[0], last = rows[rows.length - 1];
     var mids = rows.slice(1, rows.length - 1);
     var cap = total - 2;
-    while (mids.length > cap) mids.pop();
-    if (!mids.length) mids.push(blankDay());
     var spans = mids.map(function (d) { return Math.max(1, parseInt(d.span, 10) || 1); });
-    /* 체류일처럼 묶은 줄이 없으면 하루씩 줄을 늘리고, 묶은 줄이 있으면 그 비율대로 나눈다 */
-    var hasSpan = spans.some(function (v) { return v > 1; });
-    if (!hasSpan) {
-      while (mids.length < cap) mids.push(blankDay());
-      while (mids.length > cap) mids.pop();
-      mids.forEach(function (d) { d.span = 1; });
-      first.span = 1; last.span = 1;
-      state.days = [first].concat(mids, [last]);
+    /* 체류일 묶음형(span>1 줄이 있는 템플릿·또는 체류일 방식으로 한 번 쓰인 인보이스)은
+       비율로 나누지 않고 언제나 체류일 한 줄짜리 5줄 구조로 되돌린다 */
+    var hasSpan = spans.some(function (v) { return v > 1; }) || !!state.stayDays;
+    if (hasSpan) {
+      state.stayDays = true;
+      state.days = canonicalStayDays(rows, total);
       return;
     }
-    var sum = spans.reduce(function (a, b) { return a + b; }, 0) || 1;
-    var out = spans.map(function (v) { return Math.max(1, Math.round(v * cap / sum)); });
-    var diff = cap - out.reduce(function (a, b) { return a + b; }, 0);
-    var guard = 0;
-    while (diff !== 0 && guard++ < 300) {
-      var idx = out.indexOf(Math.max.apply(null, out));
-      if (diff > 0) { out[idx] += 1; diff -= 1; }
-      else if (out[idx] > 1) { out[idx] -= 1; diff += 1; }
-      else break;
-    }
-    mids.forEach(function (d, i) { d.span = out[i]; });
+    while (mids.length > cap) mids.pop();
+    if (!mids.length) mids.push(blankDay());
+    while (mids.length < cap) mids.push(blankDay());
+    mids.forEach(function (d) { d.span = 1; });
     first.span = 1; last.span = 1;
     state.days = [first].concat(mids, [last]);
   }
@@ -1163,7 +1267,8 @@
     state.nights = Math.min(n, 40);
     state.redeye = $('fRedeem').checked;
     reflowDays(dayCount());
-    autoDues(state.start);
+    /* 출발일이 바뀌면 잔금 입금기한을 D-14로 자동 갱신 — 예약금·직접 고친 칸은 건드리지 않는다 */
+    updateBalanceDue(state.start);
     syncDayTimes();
     /* 기간이 바뀌면 마지막 날 출발일·도착일도 새 날짜로 다시 계산한다 (손으로 고친 값은 풀고) */
     var lastD = (state.days || [])[(state.days || []).length - 1];
@@ -1302,6 +1407,23 @@
     out.flt.out = out.flt.out || clone(base.flt.out);
     out.deposit = out.deposit || clone(base.deposit);
     out.balance = out.balance || clone(base.balance);
+    /* 예전 저장본(수동 표시 없음) 정리 —
+       · 잔금 입금일이 옛 자동값(D-9)이면 새 자동값(D-14)으로 옮긴다
+       · 그 밖에 직접 쓴 값·빈 칸은 수동(dueManual)으로 표시해 자동이 덮지 않게 한다 */
+    var sdNorm = parseDate(out.start);
+    if (out.balance.dueManual === undefined) {
+      var autoNew = sdNorm ? dueText(addDays(sdNorm, -BALANCE_DAYS)) : '';
+      var autoOld = sdNorm ? dueText(addDays(sdNorm, -9)) : '';
+      if (out.balance.due && out.balance.due === autoOld && autoOld !== autoNew) {
+        out.balance.due = autoNew;
+        out.balance.dueManual = false;
+      } else if (out.balance.due === autoNew && autoNew) {
+        out.balance.dueManual = false;
+      } else {
+        out.balance.dueManual = true;
+      }
+    }
+    if (out.deposit.dueManual === undefined) out.deposit.dueManual = false;
     out.lines = (Array.isArray(out.lines) && out.lines.length) ? out.lines : clone(base.lines);
     out.lines.forEach(function (r) {
       if (r.manual === undefined) r.manual = false;
@@ -1314,6 +1436,16 @@
       });
       if (!(parseInt(d.span, 10) > 0)) d.span = 1;
     });
+    /* 체류일 묶음형 저장본에 span>1 행이 여러 개(예: [1,3,8,3,1])면 비율 계산으로 부풀려진 것 →
+       첫째 날 · 둘째 날 · 체류일 한 줄 · 마지막 전날 · 마지막 날 구조로 되돌린다 */
+    if (out.days.length >= 3 && stayMultiCount(out.days) > 1) {
+      var tt = 0;
+      out.days.forEach(function (d) { tt += Math.max(1, parseInt(d.span, 10) || 1); });
+      out.days = canonicalStayDays(out.days, tt);
+    }
+    /* 체류일 방식 표시 — 3박처럼 짧게 줄여 모든 span이 1이 돼도 다시 늘릴 때 체류일 한 줄로 돌아오게 */
+    if (out.stayDays === undefined) out.stayDays = out.days.some(function (d) { return (parseInt(d.span, 10) || 1) > 1; });
+    else out.stayDays = !!out.stayDays || out.days.some(function (d) { return (parseInt(d.span, 10) || 1) > 1; });
     out.nights = parseInt(out.nights, 10) || base.nights;
     out.golfMode = !!out.golfMode;
     /* 예전 기본 제목(…골프 인보이스)은 새 기본 제목(…인보이스)으로 — 직접 고친 제목은 그대로 둔다 */
