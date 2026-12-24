@@ -667,6 +667,7 @@
       closeMenu();
     }
     if (!silent && changed) toast(state.dense ? '요약 보기 — 금액 5열과 총수익을 숨겼습니다' : '전체 보기 — 모든 열을 보여 줍니다');
+    renderFoot();   /* 요약 보기에선 메모 열에 총수익 합계를, 전체 보기에선 비워 둔다 */
     fitDenseWidth();
   }
 
@@ -760,23 +761,8 @@
     if (el) el.innerHTML = won(profit) + '<small>원</small>';
   }
 
-  function renderStatusbar(rows) {
-    let pax = 0, total = 0, due = 0, pd = 0, pa = 0, pv = 0;
-    rows.forEach(function (r) {
-      pax += paxTotal(r); total += totalOf(r); due += dueOf(r);
-      pd += (Number(r.pDirect) || 0); pa += (Number(r.pAgency) || 0); pv += (Number(r.pAir) || 0);
-    });
-    $('#stRows').innerHTML = '행 <b>' + rows.length + '</b>건';
-    $('#stPax').innerHTML = '인원 합계 <b>' + pax + '</b>명';
-    $('#stTotal').innerHTML = '전체 여행요금 합계 <b>' + won(total) + '</b>원';
-    $('#stDue').innerHTML = '미수 잔금 <b>' + won(due) + '</b>원';
-    const pEl = $('#stProfit');
-    if (pEl) {
-      pEl.innerHTML = '수익 합계 <b>' + won(pd + pa + pv) + '</b>원' +
-        '<span class="xstatusbar__split"> · 직판 <b>' + won(pd) + '</b> · 여행사 <b>' +
-        won(pa) + '</b> · 항공 <b>' + won(pv) + '</b></span>';
-    }
-  }
+  /* 하단 중복 요약바(div.xstatusbar)는 2026-12-24에 지웠다 — 합계는 tfoot 합계 행에 모은다 */
+  function renderStatusbar() {}
 
   /* =============================================================
      달력 보기
@@ -1311,6 +1297,8 @@
     });
     /* 총수익 합계 = 직판수익 + 여행사수익 + 항공수익 (세 칸 합으로 직접 계산) */
     const pT = pD + pA + pV;
+    /* 총 인원 합계 = 직판 + 여행사 + 항공 (박수 열 바로 아래 — 2026-12-24) */
+    const paxT = dPax + aPax + vPax;
 
     /* 바로 위 마지막 예약 행에 월 경계 굵은 선이 있으면 합계 행의 윗선을 얇게 */
     const endMark = trs[trs.length - 1].classList.contains('xmonth-end');
@@ -1326,6 +1314,7 @@
         '<td class="xpax xpax--direct">' + dPax + '</td>' +
         '<td class="xpax xpax--agency">' + aPax + '</td>' +
         '<td class="xpax xpax--air">' + vPax + '</td>' +
+        '<td class="xfoot__paxsum" title="총 인원 합계 (직판 + 여행사 + 항공)"><strong>총 ' + paxT + '명</strong></td>' +
         '<td class="xfoot__blank"></td>' +
         '<td class="xfoot__blank"></td>' +
         '<td class="xfoot__blank"></td>' +
@@ -1338,7 +1327,9 @@
         '<td class="xnum xprofit xprofit--agency">' + won(pA) + '</td>' +
         '<td class="xnum xprofit xprofit--air">' + won(pV) + '</td>' +
         '<td class="xprofit xprofit--total xc-money"><strong>' + won(pT) + '</strong></td>' +
-        '<td class="xmemo"></td>' +
+        '<td class="xmemo' + (state.dense ? ' xfoot__profitsum' : '') + '">' +
+          (state.dense ? '<span class="xfoot__profitsum-lab">총수익</span><strong>' + won(pT) + '원</strong>' : '') +
+        '</td>' +
         '<td class="xact"></td>' +
         '</tr>';
   }

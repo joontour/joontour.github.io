@@ -878,6 +878,19 @@ tfoot .xfoot td.xprofit--agency { background: #e3efd6; color: var(--lime-ink); }
 tfoot .xfoot td.xprofit--air { background: #dbe7f4; color: var(--sky-ink); }
 tfoot .xfoot td.xprofit--total { background: #e6e2d2; }
 tfoot .xfoot td.xprofit--total strong { font-weight: 700; color: var(--profit-ink); }
+/* 합계 행 — 항공 인원 오른쪽(박수 열)에 총 인원 합계, 요약 보기에선 메모 열에 총수익 합계 */
+tfoot .xfoot td.xfoot__paxsum {
+  text-align: center; background: #e6e2d2; padding: 0 2px;
+  font-size: 11px; letter-spacing: -0.03em;
+}
+tfoot .xfoot td.xfoot__paxsum strong { font-weight: 800; color: var(--profit-ink); font-variant-numeric: tabular-nums; }
+tfoot .xfoot td.xfoot__profitsum {
+  padding: 0 10px; background: #e6e2d2; color: var(--profit-ink); text-align: left;
+}
+tfoot .xfoot td.xfoot__profitsum .xfoot__profitsum-lab {
+  font-size: 11px; font-weight: 600; color: #6f7c75; margin-right: 6px;
+}
+tfoot .xfoot td.xfoot__profitsum strong { font-size: 13px; font-weight: 800; color: var(--profit-ink); font-variant-numeric: tabular-nums; }
 tfoot .xfoot td.xcalc { color: #4a5a51; }
 
 /* ---------- 월 경계 — 굵은 선 + 빈 줄 1칸 ----------
