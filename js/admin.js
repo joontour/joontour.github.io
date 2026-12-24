@@ -1317,7 +1317,6 @@
         '<td class="xfoot__paxsum" title="총 인원 합계 (직판 + 여행사 + 항공)"><strong>총 ' + paxT + '명</strong></td>' +
         '<td class="xfoot__blank"></td>' +
         '<td class="xfoot__blank"></td>' +
-        '<td class="xfoot__blank"></td>' +
         '<td class="xnum xc-money"></td>' +
         '<td class="xcalc xc-money">' + won(total) + '</td>' +
         '<td class="xnum xc-money">' + won(extra) + '</td>' +
