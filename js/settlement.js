@@ -377,6 +377,35 @@
 
   function setDocTitle(text) { $('#docTitle').textContent = text; }
 
+  /* PDF 저장 파일명 — 출발일(YYMMDD) 여행사 대표자 박수 */
+  function pdfFileTitle() {
+    const parts = [];
+    const depRaw = $('#fDepart') ? $('#fDepart').value : '';
+    const depIso = parseDateInput(depRaw);
+    if (depIso) parts.push(isoToYmd(depIso));
+    else {
+      const d = digits(depRaw);
+      if (d) parts.push(d);
+    }
+    let agency = '';
+    if (state.bookingId) {
+      const b = (state.bookings || []).filter(function (x) { return x && x.id === state.bookingId; })[0];
+      if (b) agency = String(b.agency || '').trim();
+    }
+    if (!agency) agency = String(($('#fManager') ? $('#fManager').value : '') || '').trim();
+    if (agency) parts.push(agency);
+    const leader = String(($('#fLeader') ? $('#fLeader').value : '') || '').trim();
+    if (leader) parts.push(leader);
+    const nights = String(($('#fNights') ? $('#fNights').value : '') || '').trim();
+    if (nights) parts.push(/박$/.test(nights) ? nights : nights + '박');
+    const name = parts.join(' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return name || '준투어 관리자 — 정산서';
+  }
+
+  function syncPageTitle() {
+    document.title = pdfFileTitle();
+  }
+
   function docTitleFor(row) {
     const lab = rowLabel(row);
     return lab.no + ' ' + lab.name;
@@ -392,6 +421,7 @@
     $('#fRegion').value = row.region || '';
     $('#fManager').value = row.manager || '';
     $('#fExtra').value = row.extra_cost ? won(row.extra_cost) : '';
+    syncPageTitle();
   }
 
   function clearFields() {
@@ -399,6 +429,7 @@
       $(id).value = '';
       $(id).classList.remove('is-bad');
     });
+    syncPageTitle();
   }
 
   function openRow(row) {
@@ -418,6 +449,7 @@
     renderRows();
     recalc();
     setDocTitle(docTitleFor(row));
+    syncPageTitle();
     setDirty(false);
     renderList();
     try { history.replaceState(null, '', location.pathname + '?id=' + row.id); } catch (e) {}
@@ -433,6 +465,7 @@
     renderRows();
     recalc();
     setDocTitle('새 정산서');
+    syncPageTitle();
     setDirty(false);
     renderList();
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
@@ -791,9 +824,13 @@
       const v = el.value.replace(/[^0-9+]/g, '');
       if (el.value !== v) el.value = v;
       markEdited();
+      syncPageTitle();
     });
     ['#fLeader', '#fRegion', '#fManager', '#fNights'].forEach(function (id) {
-      $(id).addEventListener('input', function () { markEdited(); });
+      $(id).addEventListener('input', function () { markEdited(); syncPageTitle(); });
+    });
+    ['#fLeader', '#fNights', '#fManager'].forEach(function (id) {
+      $(id).addEventListener('blur', syncPageTitle);
     });
     $('#fDepart').addEventListener('focusin', function () {
       const el = $('#fDepart');
@@ -803,14 +840,15 @@
       const el = $('#fDepart');
       const raw = el.value.trim();
       const orig = el.dataset.orig || '';
-      if (!raw) { el.classList.remove('is-bad'); if (orig !== '') markEdited(); return; }
+      if (!raw) { el.classList.remove('is-bad'); if (orig !== '') markEdited(); syncPageTitle(); return; }
       const iso = parseDateInput(raw);
-      if (iso === undefined) { el.classList.add('is-bad'); return; }
+      if (iso === undefined) { el.classList.add('is-bad'); syncPageTitle(); return; }
       el.classList.remove('is-bad');
       el.value = isoToShort(iso);
       if (el.value !== orig) markEdited();
+      syncPageTitle();
     });
-    $('#fDepart').addEventListener('input', function () { $('#fDepart').classList.remove('is-bad'); });
+    $('#fDepart').addEventListener('input', function () { $('#fDepart').classList.remove('is-bad'); syncPageTitle(); });
   }
 
   /* =============================================================
@@ -1077,6 +1115,7 @@
     state.id = row.id;
     state.bookingId = row.booking_id || null;
     setDocTitle(docTitleFor(row));
+    syncPageTitle();
     setDirty(false);
     try { history.replaceState(null, '', location.pathname + '?id=' + row.id); } catch (e) {}
     /* 예약과 이어진 정산서면 예약관리 수익도 같이 맞춘다 */
@@ -1152,6 +1191,7 @@
     renderRows();
     recalc();
     setDocTitle((b.depart_date ? isoToYmd(b.depart_date) : '—') + ' ' + bookingLeader(b) + (bookingRegion(b) ? ' · ' + bookingRegion(b) : '') + ' (예약에서 불러옴)');
+    syncPageTitle();
     setDirty(true);
     renderList();
     try { history.replaceState(null, '', location.pathname + '?booking=' + encodeURIComponent(bookingId)); } catch (e) {}
@@ -1176,7 +1216,7 @@
     if (h > limit) {
       paper.style.setProperty('--print-zoom', Math.max(0.68, (limit / h)).toFixed(3));
     }
-    setTimeout(function () { window.print(); }, 60);
+    setTimeout(function () { syncPageTitle(); window.print(); }, 60);
   }
 
   /* =============================================================
@@ -1320,6 +1360,7 @@
     window.addEventListener('beforeunload', function (e) {
       if (state.edited) { e.preventDefault(); e.returnValue = ''; }
     });
+    window.addEventListener('beforeprint', syncPageTitle);
   }
 
   async function boot() {
