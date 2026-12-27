@@ -4,11 +4,13 @@
    ▶ 데이터 : Supabase (joontour-board · public.remittances · remittance_deductions · remittance_settings)
    ▶ 권한  : site_admins 에 등록된 관리자 이메일만 읽기/쓰기 (RLS)
    ▶ 탭 3종 : 다이너스티 · 방콕 · 후아힌 타나랏 (표는 같고 데이터만 탭별로 나뉜다)
-   ▶ 표 12칸 : 출발일 · 여행사 · 대표자 · 인원 · 박수 · 단가 · 여행요금 · 추가싱글룸 · 맛사지 · 도착일석식 · 합계 · 비고
-   ▶ 자동 계산 : 여행요금 = 인원 × 박수 × 단가 · 합계 = 여행요금 + 추가싱글룸 + 맛사지 + 도착일석식
+   ▶ 표 12칸 : 출발일 · 여행사 · 대표자 · 인원 · 박수 · 단가 · 입금가 · 추가싱글룸 · 맛사지 · 도착일석식 · 합계 · 비고
+   ▶ 자동 계산 : 입금가 = 인원 × 박수 × 단가 · 합계 = 입금가 + 추가싱글룸 + 맛사지 + 도착일석식
+              · 단가에 '+'로 날짜별 단가를 이어 적으면(예: 110000+120000+130000)
+                입금가 = 인원 × 합산단가 (박수를 중복으로 곱하지 않는다)
    ▶ 하단 정산 : 합계 총액 · 공제 항목(자유 입력 · + 공제 추가 · 삭제) · 송금비용 = 합계 총액 - 공제 합계
    ▶ 셀 클릭 → 바로 입력 → Enter/Tab/포커스 아웃 시 자동 저장
-   ▶ Ctrl+V 로 엑셀 여러 칸·여러 줄 붙여넣기 (자동 계산 열 여행요금·합계는 건너뛴다)
+   ▶ Ctrl+V 로 엑셀 여러 칸·여러 줄 붙여넣기 (자동 계산 열 입금가·합계는 건너뛴다)
    ▶ 📥 엑셀 저장 → 지금 탭의 현지송금 내역 전체를 UTF-8 BOM CSV 로 내려받기
    -------------------------------------------------------------
    상담관리(consult.html)·메모장(memo.html)과 같은 엑셀형 UI 를 쓴다.
@@ -33,19 +35,21 @@
     massage_note: '맛사지 350바트 / 15,000원',
     dinner_note: '도착일석식 12,000원'
   };
-  /* 표의 12칸 — null 은 자동 계산 열(여행요금·합계)이라 붙여넣기에서 건너뛴다 */
+  /* 표의 12칸 — null 은 자동 계산 열(입금가·합계)이라 붙여넣기에서 건너뛴다 */
   const R_PASTE_COLS = [
     'depart_date', 'agency', 'leader', 'pax', 'nights', 'unit_price',
     null, 'extra_single', 'massage', 'dinner', null, 'note'
   ];
   const R_INT_COLS = { pax: 1, nights: 1 };
   const R_MONEY_COLS = { unit_price: 1, extra_single: 1, massage: 1, dinner: 1 };
+  const R_EXPR_KEY = 'joontour_remit_unit_expr_v1';
   const R_MISSING = '현지송금 표(public.remittances)가 DB에 아직 없습니다. supabase/remittances.sql 을 Supabase SQL Editor에서 한 번 실행해 주세요.';
 
   const state = {
     sb: null,
     user: null,
     isAdmin: false,
+    hasExprCol: false, /* public.remittances 에 unit_price_expr 컬럼이 있는지 */
     authMode: 'login',
     tab: 'dynasty',
     rows: [],
@@ -283,6 +287,7 @@
       pax: r.pax == null ? null : Number(r.pax),
       nights: r.nights == null ? null : Number(r.nights),
       unit_price: Number(r.unit_price || 0),
+      unit_price_expr: (typeof r.unit_price_expr === 'string' && r.unit_price_expr.trim()) ? r.unit_price_expr.trim() : null,
       extra_single: Number(r.extra_single || 0),
       massage: Number(r.massage || 0),
       dinner: Number(r.dinner || 0),
@@ -301,11 +306,71 @@
     };
   }
 
-  function travelOf(r) { return (Number(r.pax) || 0) * (Number(r.nights) || 0) * (Number(r.unit_price) || 0); }
+  /* ---------------- 단가 식(+ 합산) ----------------
+     단가 칸에 110000+120000+130000 처럼 '+'를 넣으면 날짜별 단가를 합산해
+     입금가 = 인원 × 합산단가 로 계산한다(박수를 중복으로 곱하지 않는다).
+     '+'가 없으면 지금까지처럼 단일 단가: 입금가 = 인원 × 박수 × 단가. */
+  function parseUnitExpr(raw) {
+    const s = String(raw == null ? '' : raw);
+    if (s.indexOf('+') < 0) {
+      return { expr: '', parts: [], sum: num(digits(s)), isMulti: false };
+    }
+    const parts = s.split('+')
+      .map(function (x) { return digits(x); })
+      .filter(function (d) { return d !== ''; })
+      .map(function (d) { return Number(d); });
+    const sum = parts.reduce(function (a, b) { return a + b; }, 0);
+    const expr = parts.join('+');
+    return { expr: expr, parts: parts, sum: sum, isMulti: parts.length >= 2 };
+  }
+
+  /* 행에 저장된 단가 정보 — 다일(+)이면 expr 합산, 아니면 단일 단가 */
+  function rowUnitInfo(r) {
+    if (!r) return { isMulti: false, sum: 0, parts: [], expr: '' };
+    const ex = typeof r.unit_price_expr === 'string' ? r.unit_price_expr : '';
+    if (ex) {
+      const p = parseUnitExpr(ex);
+      if (p.isMulti) return { isMulti: true, sum: p.sum, parts: p.parts, expr: p.expr };
+    }
+    return { isMulti: false, sum: Number(r.unit_price) || 0, parts: [], expr: '' };
+  }
+  function unitExprTitle(parts) {
+    return parts.map(function (v) { return won(v); }).join(' + ') + ' (' + parts.length + '일 합산)';
+  }
+
+  function travelOf(r) {
+    const info = rowUnitInfo(r);
+    const pax = Number(r.pax) || 0;
+    if (info.isMulti) return pax * info.sum;
+    return pax * (Number(r.nights) || 0) * (Number(r.unit_price) || 0);
+  }
   function totalOf(r) {
     return travelOf(r) + (Number(r.extra_single) || 0) + (Number(r.massage) || 0) + (Number(r.dinner) || 0);
   }
-  function travelShow(r) { return (r.pax > 0 && r.nights > 0 && r.unit_price > 0) ? won(travelOf(r)) : ''; }
+  function travelShow(r) {
+    const info = rowUnitInfo(r);
+    if (info.isMulti) return (Number(r.pax) > 0 && info.sum > 0) ? won(travelOf(r)) : '';
+    return (r.pax > 0 && r.nights > 0 && r.unit_price > 0) ? won(travelOf(r)) : '';
+  }
+
+  /* 단가 식 로컬 백업(localStorage) — unit_price_expr 컬럼이 아직 없을 때 사용 */
+  let exprLocal = {};
+  function exprLocalLoad() {
+    try {
+      const raw = localStorage.getItem(R_EXPR_KEY);
+      const o = raw ? JSON.parse(raw) : {};
+      return (o && typeof o === 'object') ? o : {};
+    } catch (e) { return {}; }
+  }
+  function exprLocalSave() {
+    try { localStorage.setItem(R_EXPR_KEY, JSON.stringify(exprLocal)); } catch (e) {}
+  }
+  function setLocalExpr(id, expr) {
+    if (!id) return;
+    const ex = String(expr || '').trim();
+    if (ex) exprLocal[id] = ex; else delete exprLocal[id];
+    exprLocalSave();
+  }
   function totalShow(r) { const t = totalOf(r); return t ? won(t) : ''; }
 
   /* 출발일 빠른 순, 날짜가 빈 줄은 맨 아래. 같은 날짜면 먼저 적은 줄이 위. 탭끼리는 섞지 않는다. */
@@ -377,7 +442,48 @@
     }
     state.loaded = true;
     state.error = '';
-    state.rows = (rr.data || []).map(normalizeRow);
+    const rawRows = rr.data || [];
+    /* unit_price_expr 컬럼 유무 — 행이 있으면 반환된 키로, 없으면 가벼운 select 로 확인 */
+    if (rawRows.length) {
+      state.hasExprCol = rawRows.some(function (x) { return Object.prototype.hasOwnProperty.call(x, 'unit_price_expr'); });
+    } else {
+      state.hasExprCol = false;
+      try {
+        const probe = await state.sb.from('remittances').select('unit_price_expr').limit(1);
+        if (probe && !probe.error) state.hasExprCol = true;
+      } catch (e) { /* 컬럼 없음으로 간주 */ }
+    }
+    state.rows = rawRows.map(normalizeRow);
+    /* 다일(+) 단가 식 복원 — 컬럼이 있으면 DB 값, 없으면 로컬 백업.
+       컬럼을 나중에 만들어도 로컬 백업의 식(합계가 unit_price 와 같을 때)을 DB로 옮긴다. */
+    exprLocal = exprLocalLoad();
+    const migrateExpr = [];
+    state.rows.forEach(function (row) {
+      const dbExpr = row.unit_price_expr || '';
+      const localExpr = (typeof exprLocal[row.id] === 'string') ? exprLocal[row.id] : '';
+      const lp = parseUnitExpr(localExpr);
+      let chosen = '';
+      if (state.hasExprCol) {
+        const dp = parseUnitExpr(dbExpr);
+        if (dp.isMulti) chosen = dp.expr;
+        else if (lp.isMulti && lp.sum === Number(row.unit_price || 0)) {
+          chosen = lp.expr;
+          migrateExpr.push({ id: row.id, expr: chosen });
+        }
+      } else if (lp.isMulti && lp.sum === Number(row.unit_price || 0)) {
+        chosen = lp.expr;
+      }
+      row.unit_price_expr = chosen || null;
+      if (chosen) exprLocal[row.id] = chosen; else delete exprLocal[row.id];
+    });
+    exprLocalSave();
+    if (migrateExpr.length) {
+      (async function () {
+        for (let i = 0; i < migrateExpr.length; i++) {
+          try { await state.sb.from('remittances').update({ unit_price_expr: migrateExpr[i].expr }).eq('id', migrateExpr[i].id); } catch (e) {}
+        }
+      })();
+    }
     state.deds = (rd && !rd.error) ? (rd.data || []).map(normalizeDed) : [];
     state.sel.clear();
     state.dsel.clear();
@@ -460,14 +566,33 @@
   function rInput(col, value, o) {
     const opt = o || {};
     return '<td class="' + (opt.td || '') + '">' +
-      '<input class="cellin" data-c="' + col + '" type="text" autocomplete="off" spellcheck="false"' +
+      '<input class="cellin' + (opt.cls ? ' ' + opt.cls : '') + '" data-c="' + col + '" type="text" autocomplete="off" spellcheck="false"' +
       (opt.inputmode ? ' inputmode="' + opt.inputmode + '"' : '') +
       (opt.maxlength ? ' maxlength="' + opt.maxlength + '"' : '') +
+      (opt.expr ? ' data-expr="' + esc(opt.expr) + '"' : '') +
       ' value="' + esc(value) + '" aria-label="' + esc(opt.label || col) + '"' +
       (opt.placeholder ? ' placeholder="' + esc(opt.placeholder) + '"' : '') +
       (opt.title ? ' title="' + esc(opt.title) + '"' : '') +
       '>' +
       '</td>';
+  }
+
+  /* 단가 칸에 보여 줄 값 — 다일(+)이면 합산 금액을 보여 주고 식은 data-expr 에 둔다 */
+  function rUnitCell(r) {
+    const info = rowUnitInfo(r);
+    if (info.isMulti) {
+      const warn = Number(r.nights) > 0 && info.parts.length !== Number(r.nights);
+      const title = warn
+        ? ('단가 ' + info.parts.length + '개 ≠ 박수 ' + Number(r.nights))
+        : unitExprTitle(info.parts);
+      return rInput('unit_price', info.sum ? won(info.sum) : '', {
+        td: 'xnum' + (warn ? ' rexpr-warn' : ''), inputmode: 'text', maxlength: 120,
+        label: '단가', title: title, expr: info.expr
+      });
+    }
+    return rInput('unit_price', r.unit_price ? won(r.unit_price) : '', {
+      td: 'xnum', inputmode: 'text', maxlength: 120, label: '단가'
+    });
   }
 
   function rRowHtml(r, n) {
@@ -482,7 +607,7 @@
       rInput('leader', r.leader, { td: 'xleader', maxlength: 120, label: '대표자' }) +
       rInput('pax', r.pax ? String(r.pax) : '', { td: 'xpax xpax--direct xctr', inputmode: 'numeric', maxlength: 3, label: '인원' }) +
       rInput('nights', r.nights ? String(r.nights) : '', { td: 'xctr', inputmode: 'numeric', maxlength: 3, label: '박수' }) +
-      rInput('unit_price', r.unit_price ? won(r.unit_price) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '단가' }) +
+      rUnitCell(r) +
       '<td class="xcalc" data-calc="travel">' + (tv ? '<strong>' + tv + '</strong>' : '') + '</td>' +
       rInput('extra_single', r.extra_single ? won(r.extra_single) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '추가싱글룸' }) +
       rInput('massage', r.massage ? won(r.massage) : '', { td: 'xnum', inputmode: 'numeric', maxlength: 12, label: '맛사지' }) +
@@ -608,7 +733,31 @@
     $$('#rRows td.xmemo textarea').forEach(rAutoSize);
   }
 
-  /* 줄마다 지금 입력칸에 적힌 숫자로 여행요금·합계를 다시 계산한다 */
+  /* 단가 칸에서 계산에 쓸 원문 — 다일(+)이면 blur 표시(합산 금액) 대신 data-expr 식을 쓴다 */
+  function unitRawOf(tr) {
+    const el = tr ? tr.querySelector('.cellin[data-c="unit_price"]') : null;
+    if (!el) return '';
+    const ex = el.dataset.expr || '';
+    if (ex) {
+      const ep = parseUnitExpr(ex);
+      if (ep.isMulti && el.value === (ep.sum ? won(ep.sum) : '')) return ex;
+    }
+    return el.value;
+  }
+  function updateUnitMark(tr, up, nights) {
+    const el = tr ? tr.querySelector('.cellin[data-c="unit_price"]') : null;
+    if (!el) return;
+    const td = el.closest('td');
+    const warn = !!(up && up.isMulti && nights > 0 && up.parts.length !== nights);
+    if (td) td.classList.toggle('rexpr-warn', warn);
+    const title = warn
+      ? ('단가 ' + up.parts.length + '개 ≠ 박수 ' + nights)
+      : (up && up.isMulti ? unitExprTitle(up.parts) : '');
+    el.title = title;
+    if (td) td.title = title;
+  }
+
+  /* 줄마다 지금 입력칸에 적힌 숫자로 입금가·합계를 다시 계산한다 */
   function recalcRow(tr) {
     if (!tr) return { travel: 0, total: 0 };
     const gv = function (col) {
@@ -617,16 +766,19 @@
     };
     const pax = digits(gv('pax')) ? Number(digits(gv('pax'))) : 0;
     const nights = digits(gv('nights')) ? Number(digits(gv('nights'))) : 0;
-    const unit = num(digits(gv('unit_price')));
+    const up = parseUnitExpr(unitRawOf(tr));
+    const unit = up.sum;
     const ex = num(digits(gv('extra_single')));
     const ma = num(digits(gv('massage')));
     const dn = num(digits(gv('dinner')));
-    const travel = pax * nights * unit;
+    const travel = up.isMulti ? (pax * unit) : (pax * nights * unit);
+    const showTravel = up.isMulti ? (pax > 0 && unit > 0) : (pax > 0 && nights > 0 && unit > 0);
     const total = travel + ex + ma + dn;
     const tdT = tr.querySelector('td[data-calc="travel"]');
     const tdS = tr.querySelector('td[data-calc="total"]');
-    if (tdT) tdT.innerHTML = (pax > 0 && nights > 0 && unit > 0) ? '<strong>' + won(travel) + '</strong>' : '';
+    if (tdT) tdT.innerHTML = showTravel ? '<strong>' + won(travel) + '</strong>' : '';
     if (tdS) tdS.innerHTML = total ? '<strong>' + won(total) + '</strong>' : '';
+    updateUnitMark(tr, up, nights);
     return { travel: travel, total: total };
   }
 
@@ -696,6 +848,7 @@
   function rFieldValue(row, col) {
     if (col === 'depart_date') return row.depart_date || '';
     if (col === 'pax' || col === 'nights') return row[col] == null ? '' : String(row[col]);
+    if (col === 'unit_price') return row.unit_price_expr ? row.unit_price_expr : String(row.unit_price || 0);
     if (R_MONEY_COLS[col]) return String(row[col] || 0);
     return row[col] == null ? '' : String(row[col]);
   }
@@ -732,6 +885,21 @@
       next = dbv == null ? '' : String(dbv);
       el.value = next;
       if (dbv !== (row[col] == null ? null : Number(row[col]))) { patch[col] = dbv; row[col] = dbv; }
+    } else if (col === 'unit_price') {
+      /* unitRawOf — 한 번 저장한 뒤 blur 표시(360,000)를 다시 저장해도 식이 지워지지 않게 */
+      const up = parseUnitExpr(unitRawOf(tr));
+      const sum = up.sum;
+      const expr = up.isMulti ? up.expr : '';
+      const prevSum = Number(row.unit_price || 0);
+      const prevExpr = row.unit_price_expr || '';
+      next = expr || String(sum);
+      el.value = sum ? won(sum) : '';
+      el.dataset.expr = expr;
+      row.unit_price = sum;
+      row.unit_price_expr = expr || null;
+      if (sum !== prevSum) patch.unit_price = sum;
+      if (state.hasExprCol && expr !== prevExpr) patch.unit_price_expr = expr || null;
+      if (expr !== (exprLocal[row.id] || '')) setLocalExpr(row.id, expr);
     } else if (R_MONEY_COLS[col]) {
       const v = num(digits(el.value));
       next = String(v);
@@ -899,6 +1067,7 @@
     const res = await state.sb.from('remittances').delete().eq('id', row.id);
     if (res.error) { toast('삭제하지 못했습니다: ' + res.error.message, true); return; }
     state.rows = state.rows.filter(function (r) { return r.id !== row.id; });
+    if (exprLocal[row.id]) setLocalExpr(row.id, '');
     renderAll();
     toast('행을 삭제했습니다');
   }
@@ -984,7 +1153,7 @@
 
   /* ---------------- 붙여넣기 (Ctrl+V) ----------------
      엑셀 12칸 순서 그대로 매핑한다: 출발일 여행사 대표자 인원 박수 단가
-     [여행요금] 추가싱글룸 맛사지 도착일석식 [합계] 비고
+     [입금가] 추가싱글룸 맛사지 도착일석식 [합계] 비고
      대괄호의 자동 계산 열은 null 로 두어 값을 덮어쓰지 않고 건너뛴 뒤 다시 계산한다. */
   function rPasteValue(col, raw) {
     const text = String(raw == null ? '' : raw).trim();
@@ -996,6 +1165,15 @@
     if (R_INT_COLS[col]) {
       const d = digits(text);
       const p = {}; p[col] = d ? Math.min(999, Number(d)) : null; return p;
+    }
+    if (col === 'unit_price') {
+      /* 110,000+120,000 처럼 '+'가 들어 있는 붙여넣기 → 합산 단가 모드 */
+      if (text.indexOf('+') >= 0) {
+        const up = parseUnitExpr(text);
+        return { unit_price: up.sum, unit_price_expr: up.isMulti ? up.expr : null };
+      }
+      const s0 = text.replace(/[원,₩\s]/g, '');
+      return { unit_price: (s0 === '' || s0 === '-' || s0 === '−') ? 0 : num(digits(s0)), unit_price_expr: null };
     }
     if (R_MONEY_COLS[col]) {
       const s = text.replace(/[원,₩\s]/g, '');
@@ -1041,20 +1219,35 @@
     const exist = Math.min(matrix.length, targets.length);
     for (let i = 0; i < exist; i++) {
       const row = targets[i];
-      const patch = {};
-      build(matrix[i], patch);
+      const rawPatch = {};
+      build(matrix[i], rawPatch);
+      if (!Object.keys(rawPatch).length) continue;
+      const hasEx = Object.prototype.hasOwnProperty.call(rawPatch, 'unit_price_expr');
+      const exVal = hasEx ? (rawPatch.unit_price_expr || null) : null;
+      const patch = Object.assign({}, rawPatch);
+      if (hasEx && !state.hasExprCol) delete patch.unit_price_expr;
       if (!Object.keys(patch).length) continue;
       const res = await state.sb.from('remittances').update(patch).eq('id', row.id);
       if (res.error) { failed += 1; continue; }
       Object.keys(patch).forEach(function (k) { row[k] = patch[k]; });
+      if (hasEx) {
+        row.unit_price_expr = exVal;
+        setLocalExpr(row.id, exVal || '');
+      }
       stats.rows += 1;
     }
 
     const rest = matrix.slice(exist);
     if (rest.length) {
+      const insertExprs = [];
       const payloads = rest.map(function (cells) {
-        const p = { tab: state.tab };
-        build(cells, p);
+        const rawPatch = { tab: state.tab };
+        build(cells, rawPatch);
+        const hasEx = Object.prototype.hasOwnProperty.call(rawPatch, 'unit_price_expr');
+        const exVal = hasEx ? (rawPatch.unit_price_expr || null) : null;
+        const p = Object.assign({}, rawPatch);
+        if (hasEx && !state.hasExprCol) delete p.unit_price_expr;
+        insertExprs.push(hasEx ? exVal : undefined);
         return p;
       });
       const res = await state.sb.from('remittances').insert(payloads).select();
@@ -1062,7 +1255,15 @@
         failed += payloads.length;
         toast('붙여넣은 줄을 저장하지 못했습니다: ' + res.error.message, true);
       } else {
-        (res.data || []).forEach(function (r) { state.rows.push(normalizeRow(r)); });
+        (res.data || []).forEach(function (r, idx) {
+          const row = normalizeRow(r);
+          const ex = insertExprs[idx];
+          if (ex !== undefined) {
+            row.unit_price_expr = state.hasExprCol ? row.unit_price_expr : (ex || null);
+            setLocalExpr(row.id, ex || '');
+          }
+          state.rows.push(row);
+        });
         stats.rows += (res.data || []).length;
       }
     }
@@ -1146,16 +1347,18 @@
     const rows = tabRows();
     const deds = tabDeds();
     if (!rows.length && !deds.length) { toast('내려받을 현지송금 내역이 없습니다', true); return; }
-    const head = ['출발일', '여행사', '대표자', '인원', '박수', '단가', '여행요금', '추가싱글룸', '맛사지', '도착일석식', '합계', '비고'];
+    const head = ['출발일', '여행사', '대표자', '인원', '박수', '단가', '입금가', '추가싱글룸', '맛사지', '도착일석식', '합계', '비고'];
     const lines = [head.map(csvCell).join(',')];
     let grand = 0, dedSum = 0;
     rows.forEach(function (r) {
       const travel = travelOf(r), total = totalOf(r);
+      const uinfo = rowUnitInfo(r);
+      const unitOut = uinfo.isMulti ? uinfo.expr : (r.unit_price || 0);
       grand += total;
       lines.push([
         r.depart_date || '', r.agency, r.leader,
         r.pax || '', r.nights || '',
-        r.unit_price || 0, travel || 0,
+        unitOut, travel || 0,
         r.extra_single || 0, r.massage || 0, r.dinner || 0,
         total || 0, r.note
       ].map(csvCell).join(','));
@@ -1217,7 +1420,7 @@
     const tabName = tabLabelOf(state.tab);
     const totalN = tabRows().length;
     const today = todayKST().replace(/-/g, '.');
-    const heads = ['출발일', '여행사', '대표자', '인원', '박수', '단가', '여행요금', '추가싱글룸', '맛사지', '도착일석식', '합계', '비고'];
+    const heads = ['출발일', '여행사', '대표자', '인원', '박수', '단가', '입금가', '추가싱글룸', '맛사지', '도착일석식', '합계', '비고'];
     const widths = [84, 106, 90, 44, 44, 82, 92, 84, 74, 82, 100];
     const cls = ['c', '', '', 'c', 'c', 'r', 'r', 'r', 'r', 'r', 'r', ''];
     let h = '<div class="rimg">';
@@ -1229,6 +1432,7 @@
     let grand = 0;
     sel.rows.forEach(function (r) {
       const travel = travelOf(r), total = totalOf(r);
+      const uinfo = rowUnitInfo(r);
       grand += total;
       h += '<tr>' +
         '<td class="c">' + esc(fmtCellDate(r.depart_date)) + '</td>' +
@@ -1236,7 +1440,7 @@
         '<td class="leader">' + esc(r.leader) + '</td>' +
         '<td class="c">' + (r.pax ? r.pax : '') + '</td>' +
         '<td class="c">' + (r.nights ? r.nights : '') + '</td>' +
-        '<td class="r">' + (r.unit_price ? won(r.unit_price) : '') + '</td>' +
+        '<td class="r">' + (uinfo.sum ? won(uinfo.sum) : '') + '</td>' +
         '<td class="r b">' + (travel ? won(travel) : '') + '</td>' +
         '<td class="r">' + (r.extra_single ? won(r.extra_single) : '') + '</td>' +
         '<td class="r">' + (r.massage ? won(r.massage) : '') + '</td>' +
@@ -1415,6 +1619,10 @@
       const tr0 = el.closest('tr');
       const row0 = tr0 && tr0.dataset.rid ? rFind(tr0.dataset.rid) : null;
       el.dataset.prev = row0 ? rFieldValue(row0, el.dataset.c) : el.value;
+      /* 다일(+) 단가 — 입력하는 동안에는 원래 식(110000+120000+130000)을 그대로 보여 준다 */
+      if (el.dataset.c === 'unit_price' && row0 && row0.unit_price_expr) {
+        el.value = row0.unit_price_expr;
+      }
       if (el.tagName !== 'TEXTAREA') { try { el.select(); } catch (err) {} }
     });
 
@@ -1492,6 +1700,7 @@
         if (row) {
           const col = el.dataset.c;
           if (col === 'depart_date') el.value = fmtCellDate(row.depart_date);
+          else if (col === 'unit_price') el.value = row.unit_price_expr ? row.unit_price_expr : (row.unit_price ? won(row.unit_price) : '');
           else if (R_INT_COLS[col]) el.value = row[col] == null ? '' : String(row[col]);
           else if (R_MONEY_COLS[col]) el.value = row[col] ? won(row[col]) : '';
           else el.value = row[col] == null ? '' : String(row[col]);
