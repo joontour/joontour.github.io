@@ -573,7 +573,11 @@
        · 2026-12-28 09:57 대표님 지시(여행사 전달용): 항공스케줄 행·예약안내 행 삭제(hideFlightRow·hideBooking —
          이 템플릿 한정 플래그, 다른 템플릿은 그대로), 라벨 '특 징' → '비 고'(featuresLabel)
        · 2026-12-28 12:08 대표님 확정(골프장명 수파브룩CC): 비고 = 「· 수파브룩CC 선택 시 워킹플레이 가능 (캐디피 포함, 추가비용 없음)」
-         + 「· 카트 이용 시 1인 3만원 추가」 + 빈 줄 + 「· 로터스밸리CC 1만원 추가 (4인 이상)」 */
+         + 「· 카트 이용 시 1인 3만원 추가」 + 빈 줄 + 「· 로터스밸리CC 1만원 추가 (4인 이상)」
+       · 2026-12-28 12:24 대표님 지시 3건: ① 요약표 일정 줄은 dateLine 오버라이드
+         「2027년 1월 1일부터 · 3박 이상 모두 가능」만 표시(이 템플릿 한정 — 다른 템플릿·저장본은 날짜 범위 그대로)
+         ② 공항 미팅 피켓은 「[고객님 성함]」 ③ 비고는 빈 줄 없이 3줄 — 둘째 줄은 점 대신 하이픈
+         「- 카트 이용 시 1인 3만원 추가」 */
     bangkok_thanonview: {
       country: 'thailand',
       title: '방콕 최저가 골프 여행',
@@ -587,6 +591,7 @@
       price: '1박 12만원 (2인 이상 출발 가능)',
       start: '2027-01-01',
       nights: 3,
+      dateLine: '2027년 1월 1일부터 · 3박 이상 모두 가능',
       redeye: true,
       noFlight: true,
       hideFlightRow: true,
@@ -610,11 +615,10 @@
       booking: '',
       features: [
         '· 수파브룩CC 선택 시 워킹플레이 가능 (캐디피 포함, 추가비용 없음)',
-        '· 카트 이용 시 1인 3만원 추가',
-        '',
+        '- 카트 이용 시 1인 3만원 추가',
         '· 로터스밸리CC 1만원 추가 (4인 이상)'
       ].join('\n'),
-      meeting: '방콕 공항 B출구 외부 4번 문 앞 환영객 장소에서 [준투어] 피켓 미팅 (태국인 공항직원 미팅 후, 호텔에서 한국인 책임자 안내)',
+      meeting: '방콕 공항 B출구 외부 4번 문 앞 환영객 장소에서 [고객님 성함] 피켓 미팅 (태국인 공항직원 미팅 후, 호텔에서 한국인 책임자 안내)',
       hotel: '타운인타운 호텔 (Town in Town Hotel) - 300/1 Srivara Rd, Phlabphla, Wang Thonglang, Bangkok 10310',
       footnote: '',
       days: [
@@ -1579,6 +1583,17 @@
     return left + ' ~ ' + right;
   }
 
+  /* 요약표 「일 정」 줄 오버라이드 — 템플릿·저장본이 dateLine 을 주면 날짜 범위·박수 대신 그 문구만 보여 준다
+     (방콕 타논뷰 특가, 2026-12-28: 「2027년 1월 1일부터 · 3박 이상 모두 가능」 — 이 템플릿 한정).
+     줄을 눌러 날짜·박수를 실제로 바꾸면 clearDateLine() 으로 지워서 실제 날짜 범위로 돌아간다.
+     팝업만 열고 닫으면 그대로 문구가 유지된다. */
+  function dateLineText() {
+    return (state && typeof state.dateLine === 'string') ? state.dateLine.trim() : '';
+  }
+  function clearDateLine() {
+    if (state && state.dateLine !== undefined) delete state.dateLine;
+  }
+
   /* ----------------------------------------------------------------
      귀국 방식 — 당일 귀국 / 밤비행 귀국
      · 당일 귀국(redeye=false): 3박 → 4일, 귀국일 = 출발일 + 3일 (일본·중국)
@@ -1602,6 +1617,7 @@
   function setReturnMode(night) {
     night = !!night;
     if (!!state.redeye === night) { syncReturnModeUI(); return; }
+    clearDateLine();
     state.redeye = night;
     $('fEnd').value = iso(endDate());
     fitDays();
@@ -2306,9 +2322,13 @@
       v: edSpan('sender', markHTML(sender), '', '발신 — 비우면 인쇄에서 빠짐'),
       empty: !sender
     });
+    var dl = dateLineText();
     rows.push({
       k: '일 정',
-      v: '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>' +
+      /* 이 템플릿이 dateLine 문구를 주면 그 문구만 (날짜 범위·박수는 숨김), 없으면 기존 날짜 범위 그대로 */
+      v: (dl
+        ? '<span class="v">' + esc(dl) + '</span>'
+        : '<span class="v">' + esc(rangeText()) + '</span> <span class="dim">/ ' + periodText() + '</span>') +
         '<i class="ed-hint">✎ 날짜·박수</i>',
       attr: ' class="jump" data-pop="period" title="클릭하면 출발일·귀국일·박수·귀국 방식을 바꿉니다"'
     });
@@ -3485,6 +3505,7 @@
       var src = dayHasPlan(cur.data) ? cur.data : prevPlanDay(cur.from);
       var inGroup = !!(cur.merged || (cur.data && cur.data.group));
       state.days.splice(Math.max(1, at), 0, copyDayFrom(src, inGroup));
+      clearDateLine();
       state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
       fitDays();
       applyFlightTimes();
@@ -3504,6 +3525,7 @@
       var gone = state.days.splice(cur.from, 1)[0];
       if (!Array.isArray(state._spare)) state._spare = [];
       state._spare.push(gone);
+      clearDateLine();
       state.nights = Math.max(1, state.days.length - 1 - (state.redeye ? 1 : 0));
       fitDays();
       applyFlightTimes();
@@ -3518,6 +3540,7 @@
   /* 툴바 — ＋ 하루 / − 하루 / 항공스케줄 표시·숨김 */
   function addOneDay() {
     if (state.nights >= 40) { toast('박수는 40박까지입니다.'); return; }
+    clearDateLine();
     state.nights = state.nights + 1;
     fitDays();
     applyFlightTimes();
@@ -3530,6 +3553,7 @@
   function removeOneDay() {
     if (state.nights <= 1) { toast('박수는 1박 이상이어야 합니다.'); return; }
     if (state.days.length <= 2) { toast('더 줄일 수 없습니다.'); return; }
+    clearDateLine();
     state.nights = state.nights - 1;
     fitDays();
     applyFlightTimes();
@@ -3817,6 +3841,7 @@
     $('fNights').addEventListener('input', function () {
       var n = parseInt(this.value, 10);
       if (!n || n < 1) return;
+      if (Math.min(n, 40) !== state.nights) clearDateLine();
       state.nights = Math.min(n, 40);
       $('fEnd').value = iso(endDate());
       fitDays();
@@ -3961,6 +3986,7 @@
   var DATE_COMPLETE = /^(\d{4}[-.\/]\d{2}[-.\/]\d{2}|\d{8}|\d{6})$/;
 
   function applyStart(v) {
+    if (state.start !== v) clearDateLine();
     state.start = v;
     fitDays();
     applyFlightTimes();
@@ -3977,6 +4003,7 @@
     var n = raw;
     if (!(n >= 1)) n = 1;
     if (n > 40) n = 40;
+    if (n !== state.nights) clearDateLine();
     state.nights = n;
     var fixed = iso(endDate());
     $('fNights').value = state.nights;
@@ -4188,6 +4215,8 @@
     /* 항공은 통째로 보존 — 템플릿의 노선·편명·시간이 다시 돌아오지 않게 */
     next.fltIn = keep.fltIn;
     next.fltOut = keep.fltOut;
+    /* 일정 줄 오버라이드(dateLine)도 지금 화면 것을 그대로 — 날짜·박수를 유지하므로 템플릿 문구가 덮지 않게 */
+    if (state && state.dateLine) next.dateLine = state.dateLine; else delete next.dateLine;
     return next;
   }
 
@@ -4427,6 +4456,8 @@
     delete s.teamName;
     if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
     if (typeof s.redeye !== 'boolean') s.redeye = true;
+    /* 일정 줄 오버라이드(방콕 타논뷰 특가) — 글자가 아니거나 빈 값이면 지운다 */
+    if (typeof s.dateLine !== 'string' || !s.dateLine.trim()) delete s.dateLine; else s.dateLine = s.dateLine.trim();
     s.days = s.days.map(dayNorm);
     normalizeFlightLines(s);
     return s;
@@ -4604,7 +4635,7 @@
     if ((state.recipient || '').trim()) {
       L.push('수신 : ' + state.recipient.trim() + (pax > 0 ? ' / ' + pax + '명' : ''));
     }
-    L.push('일정 : ' + rangeText() + ' / ' + periodText());
+    L.push('일정 : ' + (dateLineText() || (rangeText() + ' / ' + periodText())));
     if ((state.price || '').trim()) L.push((state.priceLabel || '여행요금') + ' : ' + state.price.trim());
 
     if (!state.noFlight && !state.hideFlightRow) {
