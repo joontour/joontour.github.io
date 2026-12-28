@@ -1616,6 +1616,114 @@
     });
   }
   function br(s) { return esc(s).replace(/\r?\n/g, '<br>'); }
+
+  /* ----------------------------------------------------------------
+     글자 서식 마커 — state 는 지금처럼 평문 문자열이고, 서식만 마커로 남긴다
+     · ~~텍스트~~             가운데 줄 (취소선)         → span.d-strike
+     · [[b]]텍스트[[/b]]       진하게 (기본 글자색 굵게)  → span.d-bold
+     · **텍스트**             진하게 초록 (기존 규칙)     → span.d-golf
+     · [[r]]텍스트[[/r]]       진하게 빨강                → span.d-red
+     한 글자에 색(굵게·초록·빨강 중 하나)과 취소선이 함께 붙을 수 있다.
+     ---------------------------------------------------------------- */
+  function pushMarkRun(runs, text, s, c) {
+    if (!text) return;
+    var last = runs[runs.length - 1];
+    if (last && last.s === s && last.c === c) last.text += text;
+    else runs.push({ text: text, s: s, c: c });
+  }
+
+  function parseMarks(str) {
+    var s = String(str == null ? '' : str);
+    var runs = [], buf = '', cur = { s: false, c: '' }, stack = [], strike = false, green = false;
+    var i = 0, n = s.length;
+    function curColor() { return stack.length ? stack[stack.length - 1] : (green ? 'g' : ''); }
+    function flush() { if (buf) { pushMarkRun(runs, buf, cur.s, cur.c); buf = ''; } }
+    function sync() {
+      var c = curColor();
+      if (cur.s !== strike || cur.c !== c) {
+        flush();
+        cur = { s: strike, c: c };
+      }
+    }
+    while (i < n) {
+      var c1 = s.charCodeAt(i), c2 = i + 1 < n ? s.charCodeAt(i + 1) : 0;
+      if (c1 === 126 && c2 === 126) { flush(); strike = !strike; sync(); i += 2; continue; }
+      if (c1 === 42 && c2 === 42) { flush(); green = !green; sync(); i += 2; continue; }
+      if (c1 === 91 && c2 === 91) {
+        var close = s.indexOf(']]', i + 2);
+        if (close > i) {
+          var m = /^(\/?)([bgr])$/.exec(s.slice(i + 2, close));
+          if (m) {
+            flush();
+            if (m[1]) {
+              for (var k = stack.length - 1; k >= 0; k--) {
+                if (stack[k] === m[2]) { stack.splice(k, 1); break; }
+              }
+            } else {
+              stack.push(m[2]);
+            }
+            sync();
+            i = close + 2;
+            continue;
+          }
+        }
+      }
+      buf += s.charAt(i);
+      i++;
+    }
+    flush();
+    return runs;
+  }
+
+  /* 마커를 뺀 평문 — 카톡 텍스트·복사·제목·검색용 */
+  function stripMarks(str) {
+    var runs = parseMarks(str), out = '';
+    for (var i = 0; i < runs.length; i++) out += runs[i].text;
+    return out;
+  }
+  function hasMarks(str) {
+    return stripMarks(str) !== String(str == null ? '' : str);
+  }
+
+  function markColorClass(c) {
+    return c === 'g' ? 'd-golf' : (c === 'b' ? 'd-bold' : (c === 'r' ? 'd-red' : ''));
+  }
+  /* 한 글자의 클래스 — 색이 있으면 색이 우선, 없을 때만 항공시간 굵게 */
+  function markClassOf(strike, color, flight) {
+    var cls = [], cc = markColorClass(color);
+    if (cc) cls.push(cc);
+    else if (flight) cls.push('d-flighttime');
+    if (strike) cls.push('d-strike');
+    return cls.join(' ');
+  }
+
+  /* 마커 문자열 → HTML (줄바꿈은 <br>) — 모든 글자 칸 렌더 공통 */
+  function markHTML(str) {
+    var runs = parseMarks(str), out = '';
+    for (var i = 0; i < runs.length; i++) {
+      var r = runs[i];
+      var body = esc(r.text).replace(/\r?\n/g, '<br>');
+      var cls = markClassOf(r.s, r.c, false);
+      out += cls ? '<span class="' + cls + '">' + body + '</span>' : body;
+    }
+    return out;
+  }
+
+  /* 글자별 스타일 배열 → 마커 문자열 (색 바깥 · 취소선 안쪽) */
+  function charsToMarks(chars) {
+    var out = '', i = 0, n = chars.length;
+    while (i < n) {
+      var s = chars[i].s, c = chars[i].c, j = i + 1, txt = chars[i].ch;
+      while (j < n && chars[j].s === s && chars[j].c === c) { txt += chars[j].ch; j++; }
+      var inner = s ? '~~' + txt + '~~' : txt;
+      if (c === 'g') out += '**' + inner + '**';
+      else if (c === 'b') out += '[[b]]' + inner + '[[/b]]';
+      else if (c === 'r') out += '[[r]]' + inner + '[[/r]]';
+      else out += inner;
+      i = j;
+    }
+    return out;
+  }
   function fmtTime(v) {
     var t = String(v || '').trim();
     if (!t) return '';
@@ -1641,7 +1749,8 @@
      오른쪽 미리보기 직접 편집 — 공통
      ---------------------------------------------------------------- */
   var ED = ' contenteditable="true" spellcheck="false"';
-  var SINGLE_LINE = { title: 1, notice: 1, recipient: 1, sender: 1, price: 1, pax: 1, hotel: 1 };
+  /* 한 줄 칸 — 여행요금(price)은 여러 줄(엔터로 한 줄 더)을 쓸 수 있게 여기서 뺀다 */
+  var SINGLE_LINE = { title: 1, notice: 1, recipient: 1, sender: 1, pax: 1, hotel: 1 };
   var FIELD_INPUT = {
     title: 'fTitle', notice: 'fNotice', recipient: 'fRecipient', sender: 'fSender',
     price: 'fPrice', pax: 'fPax', includes: 'fIncludes', excludes: 'fExcludes', booking: 'fBooking',
@@ -1754,7 +1863,7 @@
   function originFromSchedule(schedule) {
     var lines = String(schedule == null ? '' : schedule).split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
-      var m = /^([가-힣]+)\s*(?:국제공항|공항)?\s*(?:출발|도착)/.exec(stripLeadTime(stripLeadNo(lines[i])).trim());
+      var m = /^([가-힣]+)\s*(?:국제공항|공항)?\s*(?:출발|도착)/.exec(stripLeadTime(stripLeadNo(stripMarks(lines[i]))).trim());
       if (!m) continue;
       var ap = originByText(m[1]);
       if (ap) return ap;
@@ -1955,8 +2064,10 @@
     var lines = String(day.schedule || '').split('\n');
     var dirty = false;
     for (var k = 0; k < lines.length; k++) {
-      var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(lines[k])).trim());
+      /* 마커(서식)를 뺀 평문으로 항공 줄을 알아보고, 서식이 붙은 줄은 글자를 건드리지 않는다 */
+      var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(stripMarks(lines[k]))).trim());
       if (!m || m[2] !== '도착') continue;
+      if (hasMarks(lines[k])) continue;
       var next = stripLeadNo(lines[k]).replace(/[ \t]+$/, '');
       if (next !== lines[k]) { lines[k] = next; dirty = true; }
     }
@@ -1973,7 +2084,7 @@
     for (var k = 0; k < lines.length; k++) {
       if (!lines[k].trim()) continue;   /* 화면에 그려지는 줄만 센다 (빈 줄은 표에서 빠짐) */
       vis++;
-      var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(lines[k])).trim());
+      var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(stripMarks(lines[k]))).trim());
       if (!m) continue;
       if (m[2] === '출발' && dep < 0) dep = vis;
       else if (m[2] === '도착' && arr < 0) arr = vis;
@@ -2030,11 +2141,12 @@
       var lines = String(day.schedule || '').split('\n');
       var seen = {};
       for (var k = 0; k < lines.length; k++) {
-        var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(lines[k])).trim());
+        var m = FLIGHT_LINE.exec(stripLeadNo(stripLeadTime(stripMarks(lines[k]))).trim());
         if (!m) continue;
         var kind = m[2];
         if (seen[kind]) continue;
         seen[kind] = true;
+        if (hasMarks(lines[k])) continue;   /* 서식이 붙은 줄은 그대로 둔다 */
         var next = cell ? legTimeLine(lines[k], '', leg.no, kind) : legTimeLine(lines[k], '', '', kind);
         if (next !== lines[k]) { lines[k] = next; dirty = true; }
       }
@@ -2141,7 +2253,7 @@
     var who = (state.recipient || '').trim();
     var pax = parseInt(state.pax, 10);
     /* 숫자가 있을 때: 「고객명 / 4명」 / 없을 때: 「고객명」 + 안내문 「 / 2명」(옅은 글씨 — 캡처·인쇄에는 빠짐) */
-    return edSpan('recipient', esc(who), '', '고객명 (예: 김○○ 고객님)') + (pax > 0
+    return edSpan('recipient', markHTML(who), '', '고객명 (예: 김○○ 고객님)') + (pax > 0
       ? ' / ' + edSpan('pax', String(pax), 'dim', '2') + '명'
       : edSpan('pax', '', 'dim', ' / 2명'));
   }
@@ -2186,7 +2298,7 @@
     });
     rows.push({
       k: '발 신',
-      v: edSpan('sender', esc(sender), '', '발신 — 비우면 인쇄에서 빠짐'),
+      v: edSpan('sender', markHTML(sender), '', '발신 — 비우면 인쇄에서 빠짐'),
       empty: !sender
     });
     rows.push({
@@ -2197,7 +2309,8 @@
     });
     rows.push({
       k: state.priceLabel || '여행요금',
-      v: edSpan('price', esc(price), 'v-price', '1인 ○○만원 / 현금 기준'),
+      /* 여행요금은 여러 줄 가능 — 줄바꿈은 <br>, 서식 마커도 반영 */
+      v: edSpan('price', markHTML(price), 'v-price', '1인 ○○만원 / 현금 기준'),
       empty: !price
     });
     /* 항공스케줄 행 — 이 템플릿 한정 hideFlightRow(방콕 타논뷰 특가, 2026-12-28)면 행 자체를 그리지 않는다
@@ -2227,16 +2340,16 @@
     rows.forEach(function (r) {
       var v = String(r.v == null ? '' : r.v);
       html += '<tr><th>' + br(r.k) + '</th>' +
-        '<td' + (r.always ? ' class="ph-box"' : '') + ' data-edit="' + r.key + '"' + phAttr(r.ph) + ED + '>' + br(v) + '</td></tr>';
+        '<td' + (r.always ? ' class="ph-box"' : '') + ' data-edit="' + r.key + '"' + phAttr(r.ph) + ED + '>' + markHTML(v) + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
 
   /* 일정 줄 — 골프장 라운드 줄은 진한 초록 굵게 */
   function isGolfLine(line) {
-    var t = String(line || '');
+    /* 마커를 뺀 평문으로 판정 — 서식이 붙어 있어도 골프장 줄인지 알아본다 */
+    var t = stripMarks(String(line || ''));
     if (!t.trim()) return false;
-    if (/\*\*[^*]+\*\*/.test(t)) return false;          /* 명시 강조는 따로 처리 */
     if (/라운드/.test(t) && /(CC|골프|그린피|홀)/i.test(t)) return true;
     if (/\d+\s*홀/.test(t)) return true;
     if (/CC/i.test(t) && /(라운드|홀)/.test(t)) return true;
@@ -2251,10 +2364,9 @@
      「석식 후 공항으로 이동」·「* 이동거리: …」 같은 문장·안내 줄은 초록이 되지 않는다. */
   var GOLF_LIST_STOP = /(호텔|조식|중식|석식|체크|이동|미팅|도착|출발|공항|휴식|자유시간|라운드|티오프|식사|캐디|카트|그린피|시간|약\s*\d)/;
   function isGolfListPiece(line) {
-    var t = String(line || '').trim();
+    var t = stripMarks(String(line || '')).trim();
     if (!t) return false;
     if (/^[*※•●▪\-]/.test(t)) return false;                 /* * 안내문·불릿 줄은 이름 나열이 아님 */
-    if (/\*\*[^*]+\*\*/.test(t)) return false;              /* 명시 강조는 따로 처리 */
     if (GOLF_LIST_STOP.test(t)) return false;
     return /[,·]/.test(t) || /\bor\b/i.test(t);              /* 쉼표·가운뎃점·or 로 이어진 이름 나열 */
   }
@@ -2277,28 +2389,63 @@
     return g;
   }
 
-  /* **텍스트** 로 직접 강조한 조각 → 초록 / 자동 감지 → 줄 전체 초록
-     항공 출도착 줄은 앞 시간 숫자만 진하게 */
+  /* 마커 문자열을 줄별 글자 배열로 — 줄바꿈(\n)이 줄을 가른다 */
+  function schLines(text) {
+    var runs = parseMarks(text), lines = [[]];
+    for (var r = 0; r < runs.length; r++) {
+      var run = runs[r];
+      for (var i = 0; i < run.text.length; i++) {
+        var ch = run.text.charAt(i);
+        if (ch === '\n') lines.push([]);
+        else if (ch !== '\r') lines[lines.length - 1].push({ ch: ch, s: run.s, c: run.c });
+      }
+    }
+    return lines;
+  }
+  function schLineText(chars) {
+    var s = '';
+    for (var i = 0; i < chars.length; i++) s += chars[i].ch;
+    return s;
+  }
+  /* 한 줄 렌더 — 글자마다 색(명시 마커 > 자동 초록 > 항공시간)과 취소선을 입힌다 */
+  function schLineHTML(chars, autoColor, ff, ft) {
+    var out = '', i = 0, n = chars.length;
+    while (i < n) {
+      var c0 = chars[i];
+      var col0 = c0.c || autoColor || '';
+      var cls = markClassOf(c0.s, col0, !c0.c && !autoColor && ff != null && i >= ff && i < ft);
+      var j = i + 1, txt = c0.ch;
+      while (j < n) {
+        var cj = chars[j];
+        var colj = cj.c || autoColor || '';
+        var cjCls = markClassOf(cj.s, colj, !cj.c && !autoColor && ff != null && j >= ff && j < ft);
+        if (cjCls !== cls) break;
+        txt += cj.ch; j++;
+      }
+      var body = esc(txt);
+      out += cls ? '<span class="' + cls + '">' + body + '</span>' : body;
+      i = j;
+    }
+    return out;
+  }
+
+  /* 일정 칸 렌더 — 서식 마커 + 자동 초록(golfFlags, 평문 판정) + 항공시간 굵게
+     · 사용자가 붙인 서식이 자동 초록보다 우선한다 (빨간 굵게 칠한 골프 줄은 빨간 그대로)
+     · 기존 **텍스트** 는 초록 굵게(문자 c='g')로 이어진다
+     · 항공 출도착 줄은 앞 시간 숫자만 진하게 */
   function schHTML(text) {
-    var lines = String(text || '').split(/\r?\n/);
-    var golf = golfFlags(lines);
-    return lines.map(function (line, idx) {
+    var lines = schLines(text);
+    var plain = lines.map(schLineText);
+    var golf = golfFlags(plain);
+    return lines.map(function (chars, idx) {
+      var line = plain[idx];
       if (!line.trim()) return '';
       var fm = /^(\s*)(\d{1,2}:\d{2})(\s+)([\s\S]*)$/.exec(line);
       if (fm && FLIGHT_LINE.test(stripLeadNo(fm[4]).trim())) {
-        return esc(fm[1]) + '<span class="d-flighttime">' + esc(fm[2]) + '</span>' + esc(fm[3]) + esc(fm[4]);
+        var t0 = fm[1].length, t1 = t0 + fm[2].length;
+        return schLineHTML(chars, '', t0, t1);
       }
-      if (/\*\*[^*]+\*\*/.test(line)) {
-        var out = '', last = 0, m, re = /\*\*([^*]+)\*\*/g;
-        while ((m = re.exec(line))) {
-          out += esc(line.slice(last, m.index));
-          out += '<span class="d-golf">' + esc(m[1]) + '</span>';
-          last = re.lastIndex;
-        }
-        out += esc(line.slice(last));
-        return out;
-      }
-      return golf[idx] ? '<span class="d-golf">' + esc(line) + '</span>' : esc(line);
+      return schLineHTML(chars, golf[idx] ? 'g' : '', null, null);
     }).join('<br>');
   }
 
@@ -2336,13 +2483,13 @@
         dayEd(i, 'region', regionHTML(d.region), 'd-reg') +
         dayEd(i, 'time', timeHTML(d.time), 'd-time') +
         dayEd(i, 'schedule', schHTML(d.schedule || ''), 'd-sch') +
-        dayEd(i, 'meals', br(d.meals || ''), 'd-meal') +
+        dayEd(i, 'meals', markHTML(d.meals || ''), 'd-meal') +
         '</tr>';
       return html;
     }).join('');
 
-    return '<div class="sheet__sechead">일 정 표</div>' +
-      '<table class="tb tb--day"><colgroup>' + cols + '</colgroup>' +
+    /* 표 위 가운데 제목「일 정 표」는 없앴다 (2026-12-28 대표님 지시) — 바로 위 표(.tb+.tb 간격 10px)에 붙어 시작한다 */
+    return '<table class="tb tb--day"><colgroup>' + cols + '</colgroup>' +
       '<thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
   }
 
@@ -2356,9 +2503,9 @@
     var noticeBlank = !notice && !!state.noNotice;
     var foot = (state.footnote || '').trim();
     h += '<h1 class="sheet__title' + (title ? '' : ' x-empty') + '"><i>▶</i>' +
-      edSpan('title', esc(title), '', '제목 — 클릭해 입력 (예: 태국 다이너스티 골프리조트)') + '</h1>';
+      edSpan('title', markHTML(title), '', '제목 — 클릭해 입력 (예: 태국 다이너스티 골프리조트)') + '</h1>';
     h += '<p class="sheet__notice' + (notice ? '' : ' x-empty') + (noticeBlank ? ' sheet__notice--blank' : '') + '">' +
-      edSpan('notice', esc(notice), '', noticeBlank ? '' : '※ 안내문 (빨간 글씨) — 클릭해 입력') + '</p>';
+      edSpan('notice', markHTML(notice), '', noticeBlank ? '' : '※ 안내문 (빨간 글씨) — 클릭해 입력') + '</p>';
     h += summaryHTML();
     h += infoTableHTML('', [
       { k: '포함사항', key: 'includes', v: state.includes, ph: '포함사항을 한 줄에 하나씩 — 클릭해 입력' },
@@ -2382,12 +2529,13 @@
       { k: '호텔 주소', key: 'hotel', v: state.hotel, ph: '호텔 주소 — 클릭해 입력', always: true }
     ]);
     h += '<p class="sheet__foot' + (foot ? '' : ' x-empty') + '">' +
-      edSpan('footnote', br(foot), '', '맨 아래 각주 — 클릭해 입력') + '</p>';
+      edSpan('footnote', markHTML(foot), '', '맨 아래 각주 — 클릭해 입력') + '</p>';
     h += '</div>';
     return h;
   }
 
   function renderSheet() {
+    hideFmtBar();
     $('sheet').innerHTML = sheetHTML();
     sheetSig = dayTableSig();
     $('oPeriod').textContent = periodText();
@@ -2433,8 +2581,157 @@
     return null;
   }
 
-  /* 편집된 DOM → 저장할 문자열 */
+  /* 서식 툴바를 쓰는 글자 칸인지 — 글자 편집 칸 전부 (인원·항공·지역·시간은 제외) */
+  function isFmtTarget(t) {
+    if (!t) return false;
+    if (t.type === 'field') return t.key !== 'pax';
+    if (t.type === 'day') return t.k === 'schedule' || t.k === 'meals';
+    return false;
+  }
+
+  /* 편집 중인 칸의 DOM → 글자별 모델 [{ch, s, c}] (서식 span 클래스 + 줄바꿈)
+     · <br> 한 번 = 글자 '\n' 하나
+     · Enter 로 생기는 <div>/<p> 블록 = 앞뒤에 줄바꿈 하나
+     · 글자마다 DOM 위치(a=앞, b=뒤)를 함께 담아 선택 범위를 글자 번호로 바꾼다 */
+  function domChars(root) {
+    var chars = [];
+    var BLOCK = /^(div|p|li)$/i;
+    function lastCh() { return chars.length ? chars[chars.length - 1].ch : ''; }
+    function add(ch, st, a, b) { chars.push({ ch: ch, s: st.s, c: st.c, a: a, b: b }); }
+    function styleOfEl(el, st) {
+      var ns = st.s, nc = st.c, cls = el.classList;
+      if (cls) {
+        if (cls.contains('d-golf')) nc = 'g';
+        else if (cls.contains('d-bold')) nc = 'b';
+        else if (cls.contains('d-red')) nc = 'r';
+        if (cls.contains('d-strike')) ns = true;
+      }
+      var tag = el.tagName ? el.tagName.toLowerCase() : '';
+      if (tag === 'b' || tag === 'strong') nc = 'b';
+      if (tag === 's' || tag === 'strike' || tag === 'del') ns = true;
+      return { s: ns, c: nc };
+    }
+    function walk(node, st) {
+      if (node.nodeType === 3) {
+        var dat = node.data;
+        for (var i = 0; i < dat.length; i++) {
+          var ch = dat.charAt(i);
+          add(ch === '\u00a0' ? ' ' : ch, st, { node: node, offset: i }, { node: node, offset: i + 1 });
+        }
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      var tag = node.tagName.toLowerCase();
+      if (tag === 'br') {
+        var bp = node.parentNode || root, bi = Array.prototype.indexOf.call(bp.childNodes, node);
+        add('\n', st, { node: bp, offset: bi }, { node: bp, offset: bi + 1 });
+        return;
+      }
+      if (BLOCK.test(tag)) {
+        var p = node.parentNode || root, pi = Array.prototype.indexOf.call(p.childNodes, node);
+        if (chars.length && lastCh() !== '\n') {
+          var pt = { node: p, offset: pi };
+          add('\n', st, pt, pt);
+        }
+        var bst = styleOfEl(node, st);
+        for (var c = node.firstChild; c; c = c.nextSibling) walk(c, bst);
+        var nx = node.nextSibling;
+        if (nx && !(nx.nodeType === 3 && !nx.data.length) && lastCh() !== '\n') {
+          var pt2 = { node: p, offset: pi + 1 };
+          add('\n', st, pt2, pt2);
+        }
+        return;
+      }
+      var est = styleOfEl(node, st);
+      for (var k = node.firstChild; k; k = k.nextSibling) walk(k, est);
+    }
+    walk(root, { s: false, c: '' });
+    return chars;
+  }
+
+  /* 선택 지점(컨테이너, 오프셋)이 글자 모델의 몇 번째 글자 앞인지 */
+  function offsetAtPoint(chars, container, offset) {
+    var pr = document.createRange();
+    try { pr.setStart(container, offset); pr.collapse(true); } catch (e) { return 0; }
+    var n = 0;
+    for (var i = 0; i < chars.length; i++) {
+      var a = chars[i].a, cmp;
+      try { cmp = pr.comparePoint(a.node, a.offset); } catch (e2) { cmp = 1; }
+      if (cmp < 0) n++;
+      else break;
+    }
+    return n;
+  }
+
+  /* 글자 번호 → DOM 지점 (다시 선택 범위를 잡을 때) */
+  function modelPointAt(chars, idx, root) {
+    if (!chars.length) return { node: root, offset: 0 };
+    if (idx < chars.length) return chars[idx].a;
+    var last = chars[chars.length - 1];
+    return last.b;
+  }
+
+  /* 편집된 글자 모델 정리 — 기존 editText 의 줄바꿈·공백 규칙을 서식(글자) 단위로 그대로 적용
+     반환: { chars: 정리된 글자들, map: 원래 글자 i 앞까지 살아남은 글자 수 } */
+  function cleanCharsMapped(src, t) {
+    var n = src.length, i;
+    var single = (t.type === 'field' && SINGLE_LINE[t.key]);
+    var kept = new Array(n);
+    if (single) {
+      var prevNl = false;
+      for (i = 0; i < n; i++) {
+        var ch = src[i].ch;
+        if (ch === '\r') { kept[i] = null; continue; }
+        if (ch === '\n') {
+          if (prevNl) { kept[i] = null; continue; }
+          prevNl = true;
+          kept[i] = { ch: ' ', s: src[i].s, c: src[i].c };
+        } else {
+          prevNl = false;
+          kept[i] = { ch: ch, s: src[i].s, c: src[i].c };
+        }
+      }
+      var a = 0, b = n;
+      while (a < b && kept[a] && /\s/.test(kept[a].ch)) { kept[a] = null; a++; }
+      while (b > a && kept[b - 1] && /\s/.test(kept[b - 1].ch)) { kept[b - 1] = null; b--; }
+    } else {
+      for (i = 0; i < n; i++) kept[i] = { ch: src[i].ch, s: src[i].s, c: src[i].c };
+      /* 줄 끝·맨 끝에 남은 공백/탭 제거 */
+      for (i = 0; i < n; i++) {
+        if (!kept[i]) continue;
+        if (kept[i].ch === '\r') { kept[i] = null; continue; }
+        if (kept[i].ch === ' ' || kept[i].ch === '\t') {
+          var j = i;
+          while (j < n && kept[j] && (kept[j].ch === ' ' || kept[j].ch === '\t')) j++;
+          if (j >= n || kept[j].ch === '\n') {
+            for (var k = i; k < j; k++) kept[k] = null;
+          }
+          i = j - 1;
+        }
+      }
+      var idxs = [];
+      for (i = 0; i < n; i++) if (kept[i]) idxs.push(i);
+      var li = 0;
+      while (li < idxs.length && kept[idxs[li]].ch === '\n') { kept[idxs[li]] = null; li++; }
+      var ri = idxs.length - 1;
+      while (ri >= li && kept[idxs[ri]] && kept[idxs[ri]].ch === '\n') { kept[idxs[ri]] = null; ri--; }
+    }
+    var out = [], map = new Array(n + 1), cnt = 0;
+    map[0] = 0;
+    for (i = 0; i < n; i++) {
+      if (kept[i]) { out.push({ ch: kept[i].ch, s: kept[i].s, c: kept[i].c }); cnt++; }
+      map[i + 1] = cnt;
+    }
+    return { chars: out, map: map };
+  }
+  function cleanChars(src, t) { return cleanCharsMapped(src, t).chars; }
+
+  /* 편집된 DOM → 저장할 문자열 (서식이 있는 칸은 마커 문자열) */
   function editText(t) {
+    if (isFmtTarget(t)) {
+      var src = domChars(t.el).map(function (x) { return { ch: x.ch, s: x.s, c: x.c }; });
+      return charsToMarks(cleanChars(src, t));
+    }
     var raw = '';
     try { raw = t.el.innerText; } catch (e) { raw = ''; }
     if (raw == null) raw = t.el.textContent || '';
@@ -2535,7 +2832,7 @@
         el.innerHTML = p > 0 ? String(p) : '';
         return;
       }
-      el.innerHTML = br(state[t.key] || '');
+      el.innerHTML = markHTML(state[t.key] || '');
       /* 안내문 없는 템플릿 — 안내문을 새로 넣거나 지우면 그 줄의 숨김/빈 자리 표시도 함께 맞춘다 */
       if (t.key === 'notice' && state.noNotice) {
         var np = el.parentNode;
@@ -2550,7 +2847,7 @@
     var d = state.days[t.i] || blankDay();
     if (t.k === 'schedule') { el.innerHTML = schHTML(d.schedule || ''); return; }
     if (t.k === 'region') { el.innerHTML = regionHTML(d.region); return; }
-    if (t.k === 'meals') { el.innerHTML = br(d.meals || ''); return; }
+    if (t.k === 'meals') { el.innerHTML = markHTML(d.meals || ''); return; }
     el.innerHTML = timeHTML(d.time || '');
   }
 
@@ -2747,7 +3044,259 @@
     toast('왼쪽 ' + (i + 1) + '일차 입력칸을 열었습니다.', 'ok');
   }
 
+  /* ----------------------------------------------------------------
+     글자 서식 미니 툴바 — 드래그 선택 · 키보드 선택 · 우클릭에 뜬다
+     · #sheet 바깥(body)의 fixed 툴바라 캡처·인쇄에 찍히지 않는다
+     · 버튼 4개: 가운데 줄(취소선) · 진하게 · 진하게 초록 · 진하게 빨강
+     · 선택한 글자를 state 마커(~~, [[b]], **, [[r]])로 바꿔 저장한다
+     ---------------------------------------------------------------- */
+  var fmtTimer = null;
+  var fmtLast = null;
+
+  function fmtTargetOfNode(node) {
+    var el = node && node.nodeType === 1 ? node : (node && node.parentNode);
+    var n = 0;
+    while (el && el !== document.body && n++ < 16) {
+      if (el.getAttribute && el.getAttribute('data-edit')) {
+        if (!(el.closest && el.closest('#sheet'))) return null;
+        var t = editTarget(el);
+        return (t && isFmtTarget(t)) ? t : null;
+      }
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  function fmtLive() {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
+    var r = sel.getRangeAt(0);
+    if (!r.commonAncestorContainer) return null;
+    var t = fmtTargetOfNode(r.commonAncestorContainer);
+    if (!t || !t.el.contains(r.startContainer) || !t.el.contains(r.endContainer)) return null;
+    return { t: t, range: r };
+  }
+
+  function hideFmtBar() {
+    var bar = $('fmtBar');
+    if (bar && !bar.hidden) bar.hidden = true;
+    fmtLast = null;
+  }
+
+  function paintFmtBar(chars, a, b) {
+    var bar = $('fmtBar');
+    if (!bar) return;
+    ['s', 'b', 'g', 'r'].forEach(function (k) {
+      var btn = bar.querySelector('[data-fmt="' + k + '"]');
+      if (!btn) return;
+      var all = b > a;
+      for (var i = a; i < b && all; i++) {
+        if (k === 's') { if (!chars[i].s) all = false; }
+        else if (chars[i].c !== k) all = false;
+      }
+      btn.classList.toggle('is-on', all);
+      btn.setAttribute('aria-pressed', all ? 'true' : 'false');
+    });
+  }
+
+  function positionFmtBar(range) {
+    var bar = $('fmtBar');
+    if (!bar || bar.hidden || !range) return;
+    var rect = null;
+    try {
+      var rects = range.getClientRects ? range.getClientRects() : null;
+      if (rects && rects.length) rect = rects[rects.length - 1];
+    } catch (e) { rect = null; }
+    if (!rect) rect = range.getBoundingClientRect();
+    if (!rect) return;
+    var w = bar.offsetWidth, h = bar.offsetHeight;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var left = rect.left + rect.width / 2 - w / 2;
+    var top = rect.top - h - 8;
+    if (top < 8) top = rect.bottom + 8;
+    if (top + h > vh - 8) top = Math.max(8, rect.top - h - 8);
+    left = Math.max(8, Math.min(left, vw - w - 8));
+    top = Math.max(8, Math.min(top, vh - h - 8));
+    bar.style.left = Math.round(left) + 'px';
+    bar.style.top = Math.round(top) + 'px';
+  }
+
+  function showFmtBar() {
+    var bar = $('fmtBar');
+    if (!bar) return;
+    var info = fmtLive();
+    if (!info) { hideFmtBar(); return; }
+    var chars = domChars(info.t.el);
+    var a = offsetAtPoint(chars, info.range.startContainer, info.range.startOffset);
+    var b = offsetAtPoint(chars, info.range.endContainer, info.range.endOffset);
+    if (b < a) { var tmp = a; a = b; b = tmp; }
+    var hasText = false;
+    for (var i = a; i < b; i++) if (!/\s/.test(chars[i].ch)) { hasText = true; break; }
+    if (!hasText) { hideFmtBar(); return; }
+    fmtLast = { t: info.t, range: info.range.cloneRange() };
+    bar.hidden = false;
+    paintFmtBar(chars, a, b);
+    positionFmtBar(info.range);
+  }
+
+  function scheduleFmtSync() {
+    if (fmtTimer) clearTimeout(fmtTimer);
+    fmtTimer = setTimeout(function () {
+      fmtTimer = null;
+      var sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.isCollapsed) { hideFmtBar(); return; }
+      showFmtBar();
+    }, 10);
+  }
+
+  function repositionFmtBar() {
+    var bar = $('fmtBar');
+    if (!bar || bar.hidden) return;
+    var info = fmtLive();
+    if (!info) { hideFmtBar(); return; }
+    positionFmtBar(info.range);
+  }
+
+  /* 툴바 바깥을 누르면 숨김 — 툴바 자체나 편집 중인 칸 안을 누른 것은 selectionchange 에 맡긴다 */
+  function onFmtOutsideDown(e) {
+    var bar = $('fmtBar');
+    if (!bar || bar.hidden) return;
+    if (bar.contains(e.target)) return;
+    if (fmtLast && fmtLast.t && fmtLast.t.el && fmtLast.t.el.contains(e.target)) return;
+    hideFmtBar();
+  }
+
+  /* 우클릭 — 선택이 없으면 그 자리 단어를 선택해 툴바를 띄운다 (기본 메뉴는 막음) */
+  function selectWordAtPoint(x, y, cell) {
+    var r = null;
+    try {
+      if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
+      else if (document.caretPositionFromPoint) {
+        var p = document.caretPositionFromPoint(x, y);
+        if (p) { r = document.createRange(); r.setStart(p.offsetNode, p.offset); r.collapse(true); }
+      }
+    } catch (e) { r = null; }
+    if (!r) return false;
+    var node = r.startContainer;
+    if (!node || node.nodeType !== 3 || !cell.contains(node)) return false;
+    var data = node.data, i = r.startOffset;
+    if (!data.length) return false;
+    if (i >= data.length) i = data.length - 1;
+    if (/\s/.test(data.charAt(i))) {
+      var j = i;
+      while (j < data.length && /\s/.test(data.charAt(j))) j++;
+      if (j < data.length) i = j;
+      else {
+        j = i;
+        while (j > 0 && /\s/.test(data.charAt(j - 1))) j--;
+        if (j > 0) i = j - 1; else return false;
+      }
+    }
+    var a = i, b = i + 1;
+    while (a > 0 && !/\s/.test(data.charAt(a - 1))) a--;
+    while (b < data.length && !/\s/.test(data.charAt(b))) b++;
+    var rr = document.createRange();
+    rr.setStart(node, a); rr.setEnd(node, b);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(rr);
+    return true;
+  }
+
+  function onSheetContext(e) {
+    var cell = e.target && e.target.closest ? e.target.closest('#sheet [data-edit]') : null;
+    if (!cell) return;
+    var t = editTarget(cell);
+    if (!t || !isFmtTarget(t)) return;
+    e.preventDefault();
+    var sel = window.getSelection();
+    var ok = false;
+    if (sel && sel.rangeCount && !sel.isCollapsed) {
+      var r = sel.getRangeAt(0);
+      if (cell.contains(r.commonAncestorContainer)) ok = true;
+    }
+    if (!ok) ok = selectWordAtPoint(e.clientX, e.clientY, cell);
+    if (ok) showFmtBar(); else hideFmtBar();
+  }
+
+  function applyFmt(kind) {
+    var bar = $('fmtBar');
+    if (!bar || bar.hidden) return;
+    var sel = window.getSelection();
+    var t = null, range = null;
+    if (sel && sel.rangeCount && !sel.isCollapsed) {
+      var r = sel.getRangeAt(0);
+      var tt = fmtTargetOfNode(r.commonAncestorContainer);
+      if (tt && tt.el.contains(r.startContainer) && tt.el.contains(r.endContainer)) { t = tt; range = r; }
+    }
+    if (!t && fmtLast) { t = fmtLast.t; range = fmtLast.range; }
+    if (!t || !range) { hideFmtBar(); return; }
+    var cell = t.el;
+    var before = domChars(cell);
+    var a = offsetAtPoint(before, range.startContainer, range.startOffset);
+    var b = offsetAtPoint(before, range.endContainer, range.endOffset);
+    if (b < a) { var tmp = a; a = b; b = tmp; }
+    if (a >= b) { hideFmtBar(); return; }
+    var parts = before.map(function (x) { return { ch: x.ch, s: x.s, c: x.c }; });
+    var i;
+    if (kind === 's') {
+      var all = true;
+      for (i = a; i < b; i++) if (!parts[i].s) { all = false; break; }
+      for (i = a; i < b; i++) parts[i].s = !all;
+    } else {
+      var allC = true;
+      for (i = a; i < b; i++) if (parts[i].c !== kind) { allC = false; break; }
+      for (i = a; i < b; i++) parts[i].c = allC ? '' : kind;
+    }
+    var cleaned = cleanCharsMapped(parts, t);
+    applyEditText(t, charsToMarks(cleaned.chars));
+    save();
+    repaintEditable(t, cell);
+    /* 다시 선택 범위 잡기 — 정리 과정에서 빠진 글자가 있으면 그만큼 당긴다 */
+    var na = cleaned.map[a] != null ? cleaned.map[a] : cleaned.chars.length;
+    var nb = cleaned.map[b] != null ? cleaned.map[b] : cleaned.chars.length;
+    var after = domChars(cell);
+    if (na > after.length) na = after.length;
+    if (nb > after.length) nb = after.length;
+    if (nb <= na) nb = Math.min(na + 1, after.length);
+    if (document.activeElement !== cell) {
+      try { cell.focus({ preventScroll: true }); } catch (e) { try { cell.focus(); } catch (e2) { } }
+    }
+    try {
+      var p1 = modelPointAt(after, na, cell), p2 = modelPointAt(after, nb, cell);
+      var r2 = document.createRange();
+      r2.setStart(p1.node, p1.offset);
+      r2.setEnd(p2.node, p2.offset);
+      var s2 = window.getSelection();
+      s2.removeAllRanges();
+      s2.addRange(r2);
+    } catch (e3) { }
+    showFmtBar();
+  }
+
+  function bindFmtBar() {
+    var bar = $('fmtBar');
+    if (!bar) return;
+    /* 버튼을 눌러도 편집 칸의 선택·포커스가 유지되게 */
+    bar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    bar.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-fmt]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      applyFmt(btn.getAttribute('data-fmt'));
+    });
+    document.addEventListener('selectionchange', scheduleFmtSync);
+    document.addEventListener('pointerdown', onFmtOutsideDown, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') hideFmtBar();
+    }, true);
+    var sc = document.querySelector('.it-scroll');
+    if (sc) sc.addEventListener('scroll', repositionFmtBar, { passive: true });
+    window.addEventListener('resize', repositionFmtBar);
+  }
+
   function blurActive() {
+    hideFmtBar();
     var a = document.activeElement;
     if (a && a !== document.body && a.blur) { try { a.blur(); } catch (e) { } }
   }
@@ -2760,6 +3309,7 @@
     sheet.addEventListener('paste', onSheetPaste);
     sheet.addEventListener('keydown', onSheetKey);
     sheet.addEventListener('click', onSheetClick);
+    sheet.addEventListener('contextmenu', onSheetContext);
     /* 인원은 「2명」 통째로 — 클릭하면 전체 선택해서 바로 새 숫자로 바꿀 수 있게 */
     sheet.addEventListener('focusin', function (e) {
       var t = editTarget(e.target);
@@ -3090,7 +3640,7 @@
   }
 
   function snippetOf(d) {
-    var t = (d.schedule || '').split('\n')[0] || regionLine(d.region);
+    var t = stripMarks((d.schedule || '').split('\n')[0]) || regionLine(d.region);
     return t;
   }
 
@@ -3822,7 +4372,10 @@
     return t.split('\n').map(function (line) {
       var s = String(line).replace(/^\s+|\s+$/g, '');
       if (!s) return '';
-      if (/^[·※*-]/.test(s)) return s;
+      /* 줄 전체에 취소선 같은 서식이 싸고 있어도 평문 첫 글자로 점(·) 유무를 판단한다 */
+      var plain = stripMarks(s).replace(/^\s+|\s+$/g, '');
+      if (!plain) return s;
+      if (/^[·※*-]/.test(plain)) return s;
       return '· ' + s;
     }).join('\n');
   }
@@ -3948,7 +4501,7 @@
 
   function fileBase() {
     var d = (state.start || '').replace(/-/g, '');
-    var who = (state.recipient || '').replace(/[\\/:*?"<>|\s]/g, '');
+    var who = stripMarks(state.recipient || '').replace(/[\\/:*?"<>|\s]/g, '');
     return '준투어 일정표 ' + d + (who ? ' ' + who : '');
   }
 
@@ -4090,7 +4643,8 @@
     }
 
     if ((state.footnote || '').trim()) { L.push(''); L.push(state.footnote.trim()); }
-    return L.join('\n').replace(/\n{3,}/g, '\n\n');
+    /* 카톡 텍스트는 평문 — 서식 마커는 떼고 보낸다 */
+    return stripMarks(L.join('\n')).replace(/\n{3,}/g, '\n\n');
   }
 
   function copyText() {
@@ -4145,7 +4699,7 @@
   }
 
   function customerOf() {
-    return String(state && state.recipient || '').replace(/고객님|고객|님/g, ' ').replace(/\s+/g, ' ').trim();
+    return stripMarks(String(state && state.recipient || '')).replace(/고객님|고객|님/g, ' ').replace(/\s+/g, ' ').trim();
   }
   function yymmdd(d) { return String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()); }
   function dateWords(d) {
@@ -4157,14 +4711,14 @@
 
   /* 제목 끝에 붙는 핵심어 — 제목에서 먼저, 없으면 일정 문구의 골프장·리조트 이름에서 */
   function titleKey() {
-    var t = String(state && state.title || '').replace(/[()\[\]{}·,\/|]/g, ' ').replace(/\s+/g, ' ').trim();
+    var t = stripMarks(String(state && state.title || '')).replace(/[()\[\]{}·,\/|]/g, ' ').replace(/\s+/g, ' ').trim();
     var toks = t ? t.split(' ') : [];
     for (var i = 0; i < toks.length; i++) {
       var w = toks[i];
       if (w.length < 2 || TITLE_STOP[w.toLowerCase()]) continue;
       return w.replace(/(골프리조트|골프장|리조트|CC|cc)$/g, '') || w;
     }
-    var all = (state.days || []).map(function (d) { return (d.schedule || '') + ' ' + (d.region || ''); }).join('\n');
+    var all = (state.days || []).map(function (d) { return stripMarks((d.schedule || '') + ' ' + (d.region || '')); }).join('\n');
     var m = all.match(/([가-힣A-Za-z]{2,12})\s*(?:CC|cc|씨씨|골프장|리조트)/);
     if (m) return m[1];
     var reg = regionLine((state.days && state.days[0] && state.days[0].region) || '').split(' / ').pop();
@@ -4195,10 +4749,10 @@
   }
 
   function buildSearchText(title) {
-    var hay = [title, customerOf(), state.title, state.price, state.hotel];
+    var hay = [title, customerOf(), stripMarks(state.title), stripMarks(state.price), stripMarks(state.hotel)];
     dateWords(parseDate(state.start)).forEach(function (w) { hay.push(w); });
     dateWords(endDate()).forEach(function (w) { hay.push(w); });
-    (state.days || []).forEach(function (d) { hay.push(d.region, d.schedule, d.meals); });
+    (state.days || []).forEach(function (d) { hay.push(stripMarks(d.region), stripMarks(d.schedule), stripMarks(d.meals)); });
     return hay.join(' ').replace(/\s+/g, ' ').trim().slice(0, 7800);
   }
 
@@ -5126,6 +5680,7 @@
     bindPresets();
     presetFilter('all');
     bindSheetEditing();
+    bindFmtBar();
     bindToolbar();
     bindPops();
     bindAutosaveBar();

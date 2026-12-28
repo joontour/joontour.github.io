@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/itinerary.css?v=20261228a">
+<link rel="stylesheet" href="css/itinerary.css?v=20261228b">
 </head>
 <body class="it-body">
 
@@ -292,7 +292,7 @@
             <input id="fSender" type="text" placeholder="발신 — 비워 두면 요약표에서 빠집니다" autocomplete="off">
           </label>
           <label class="f"><span>여행요금</span>
-            <input id="fPrice" type="text" placeholder="1인 163만원 / 현금 기준" autocomplete="off">
+            <textarea id="fPrice" rows="2" placeholder="1인 163만원 / 현금 기준&#10;싱글룸·싱글카트 추가 1인 ○○만원"></textarea>
           </label>
         </section>
 
@@ -463,10 +463,18 @@
   <div class="pop__b" id="popRowBody"></div>
 </div>
 
+<!-- 글자 서식 미니 툴바 — 종이(#sheet) 바깥이라 캡처·인쇄에 찍히지 않는다 -->
+<div class="fmtbar" id="fmtBar" role="toolbar" aria-label="선택한 글자 서식" hidden data-html2canvas-ignore="true">
+  <button class="fmtbar__b fmtbar__b--s" type="button" data-fmt="s" title="가운데 줄 (취소선)" aria-pressed="false">가운데 줄</button>
+  <button class="fmtbar__b fmtbar__b--b" type="button" data-fmt="b" title="진하게" aria-pressed="false">진하게</button>
+  <button class="fmtbar__b fmtbar__b--g" type="button" data-fmt="g" title="진하게 초록" aria-pressed="false">진하게 초록</button>
+  <button class="fmtbar__b fmtbar__b--r" type="button" data-fmt="r" title="진하게 빨강" aria-pressed="false">진하게 빨강</button>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="js/vendor/supabase.js"></script>
-<script src="js/itinerary.js?v=20261228f"></script>
+<script src="js/itinerary.js?v=20261228g"></script>
 </body>
 </html>
