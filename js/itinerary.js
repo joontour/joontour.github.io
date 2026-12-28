@@ -2243,10 +2243,46 @@
     return false;
   }
 
+  /* 골프장 목록이 두 줄 이상으로 나뉜 경우 (2026-12-28 대표님 지시)
+     예) 「방프라, 크리스탈베이, … 트레져힐,」 / 「파타비아 ,프레젠트벨리 CC 18홀」
+     쉼표로 끝나는 골프장 나열 줄은 다음 줄의 골프장 줄과 한 목록으로 보고,
+     골프장 줄이 쉼표로 끝나면 뒤따르는 골프장 나열 줄도 같은 초록으로 표시한다.
+     「호텔 조식 후 골프장 이동」·「석식 자유시간 | 호텔 : …」·「호텔 조식 후 체크아웃」·
+     「석식 후 공항으로 이동」·「* 이동거리: …」 같은 문장·안내 줄은 초록이 되지 않는다. */
+  var GOLF_LIST_STOP = /(호텔|조식|중식|석식|체크|이동|미팅|도착|출발|공항|휴식|자유시간|라운드|티오프|식사|캐디|카트|그린피|시간|약\s*\d)/;
+  function isGolfListPiece(line) {
+    var t = String(line || '').trim();
+    if (!t) return false;
+    if (/^[*※•●▪\-]/.test(t)) return false;                 /* * 안내문·불릿 줄은 이름 나열이 아님 */
+    if (/\*\*[^*]+\*\*/.test(t)) return false;              /* 명시 강조는 따로 처리 */
+    if (GOLF_LIST_STOP.test(t)) return false;
+    return /[,·]/.test(t) || /\bor\b/i.test(t);              /* 쉼표·가운뎃점·or 로 이어진 이름 나열 */
+  }
+  function golfFlags(lines) {
+    var g = lines.map(isGolfLine), changed = true, i, n = lines.length;
+    while (changed) {
+      changed = false;
+      for (i = 0; i < n; i++) {
+        if (!g[i]) continue;
+        /* 앞줄 — 쉼표로 끝나는 골프장 나열이면 이 목록의 앞부분 */
+        if (i > 0 && !g[i - 1] && /,\s*$/.test(String(lines[i - 1]).trim()) && isGolfListPiece(lines[i - 1])) {
+          g[i - 1] = true; changed = true;
+        }
+        /* 뒷줄 — 이 줄이 쉼표로 끝나고 다음 줄이 골프장 나열이면 목록의 뒷부분 */
+        if (i < n - 1 && !g[i + 1] && /,\s*$/.test(String(lines[i]).trim()) && isGolfListPiece(lines[i + 1])) {
+          g[i + 1] = true; changed = true;
+        }
+      }
+    }
+    return g;
+  }
+
   /* **텍스트** 로 직접 강조한 조각 → 초록 / 자동 감지 → 줄 전체 초록
      항공 출도착 줄은 앞 시간 숫자만 진하게 */
   function schHTML(text) {
-    return String(text || '').split(/\r?\n/).map(function (line) {
+    var lines = String(text || '').split(/\r?\n/);
+    var golf = golfFlags(lines);
+    return lines.map(function (line, idx) {
       if (!line.trim()) return '';
       var fm = /^(\s*)(\d{1,2}:\d{2})(\s+)([\s\S]*)$/.exec(line);
       if (fm && FLIGHT_LINE.test(stripLeadNo(fm[4]).trim())) {
@@ -2262,7 +2298,7 @@
         out += esc(line.slice(last));
         return out;
       }
-      return isGolfLine(line) ? '<span class="d-golf">' + esc(line) + '</span>' : esc(line);
+      return golf[idx] ? '<span class="d-golf">' + esc(line) + '</span>' : esc(line);
     }).join('<br>');
   }
 
