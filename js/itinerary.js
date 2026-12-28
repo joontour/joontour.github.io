@@ -562,6 +562,82 @@
       ]
     },
 
+    /* 태국 방콕 타논뷰 특가 3박 5일 — 여행사(B2B) 홍보용 (2026-12-28 대표님 홍보 이미지 promo_bangkok_lowest_120k.png 기준)
+       · 항공 별도(noFlight), 인원 미정(pax 0 → 요약표 수신 줄에는 「여행사 담당자」만), 예약안내·특징·각주는 비워 둠
+       · 발신 「준투어 신상훈」은 normalizeState 가 옛 기본값으로 보고 지우지 않도록 keepSender 로 표시한다 */
+    bangkok_thanonview: {
+      country: 'thailand',
+      title: '방콕 최저가 골프',
+      notice: '※ 여행사 홍보용 안내 자료입니다. (항공 별도)',
+      recipient: '여행사 담당자',
+      sender: '준투어 신상훈',
+      keepSender: true,
+      pax: 0,
+      price: '1박 12만원 (2인부터 출발 가능)',
+      start: '2027-01-01',
+      nights: 3,
+      redeye: true,
+      noFlight: true,
+      fltIn: { airline: '', route: '', dep: '', arr: '', no: '', next: false },
+      fltOut: { airline: '', route: '', dep: '', arr: '', no: '', next: false },
+      includes: [
+        '· 한국인 책임자 현지 상주 안내',
+        '· Town in Town 또는 SC파크 호텔 2인 1실',
+        '· 호텔 조식',
+        '· 1일 18홀 그린피, 캐디피, 카트',
+        '· 골프장: 타논뷰CC, RSU 비스타CC, 무앙액CC',
+        '· 호텔 ↔ 골프장 간 차량비'
+      ].join('\n'),
+      excludes: [
+        '· 캐디팁 1인 18홀 400바트',
+        '· 클럽하우스 점심, 자유 석식',
+        '',
+        '· 미팅·샌딩비 1인 $60 (4인 이상)'
+      ].join('\n'),
+      booking: '',
+      features: '',
+      meeting: '방콕 공항 B출구 외부 4번 문 앞 환영객 장소에서 [준투어] 피켓 미팅 (태국인 공항직원 미팅 후, 호텔에서 한국인 책임자 안내)',
+      hotel: '타운인타운 호텔 (Town in Town Hotel) - 300/1 Srivara Rd, Phlabphla, Wang Thonglang, Bangkok 10310',
+      footnote: '',
+      days: [
+        {
+          region: '인천\n방콕', time: '', group: false,
+          schedule: ['인천 출발', '방콕 도착',
+            '공항 미팅 후 호텔 이동 (약 30분)',
+            '한국인 책임자 안내 · 호텔 체크인 후 휴식',
+            'HOTEL : Town in Town 또는 SC파크 호텔 (2인 1실)'].join('\n'),
+          meals: '석: 기내식'
+        },
+        {
+          region: '방콕', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '타논뷰CC or RSU 비스타CC or 무앙액CC 18홀 라운드',
+            '호텔 복귀 후 자유일정',
+            'HOTEL : Town in Town 또는 SC파크 호텔 (2인 1실)'].join('\n'),
+          meals: ['조: 호텔식', '중: 불포함', '석: 불포함'].join('\n')
+        },
+        {
+          region: '방콕', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '타논뷰CC or RSU 비스타CC or 무앙액CC 18홀 라운드',
+            '호텔 복귀 후 자유일정',
+            'HOTEL : Town in Town 또는 SC파크 호텔 (2인 1실)'].join('\n'),
+          meals: ['조: 호텔식', '중: 불포함', '석: 불포함'].join('\n')
+        },
+        {
+          region: '방콕', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 체크아웃 · 골프장 이동',
+            '타논뷰CC or RSU 비스타CC or 무앙액CC 18홀 라운드',
+            '라운드 후 공항 이동'].join('\n'),
+          meals: ['조: 호텔식', '중: 불포함', '석: 불포함'].join('\n')
+        },
+        {
+          region: '방콕\n인천', time: '', group: false,
+          schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
+        }
+      ]
+    },
+
     /* 중국 푸저우 3색 3박 4일 — 시산온천호텔 + 해협·신동양·온천CC (2026-12-15 대표님 엑셀 기준) */
     fuzhou_3color: {
       country: 'china',
@@ -2045,6 +2121,43 @@
     return '<table class="tbi"><tbody>' + a + b + '</tbody></table>';
   }
 
+  /* 수신 칸 값 — 고객명 + 인원.
+     인원이 0(미정)이면 「/ 2명」 자리를 통째로 안내문으로 둔다 — 캡처·인쇄에는 남지 않고(카톡 텍스트와 같은 규칙),
+     화면에서는 「/ 2명」이 옅게 보여 클릭해 숫자를 넣으면 그때부터 「/ 4명」으로 표시된다 */
+  function partyHTML() {
+    var who = (state.recipient || '').trim();
+    var pax = parseInt(state.pax, 10);
+    /* 숫자가 있을 때: 「고객명 / 4명」 / 없을 때: 「고객명」 + 안내문 「 / 2명」(옅은 글씨 — 캡처·인쇄에는 빠짐) */
+    return edSpan('recipient', esc(who), '', '고객명 (예: 김○○ 고객님)') + (pax > 0
+      ? ' / ' + edSpan('pax', String(pax), 'dim', '2') + '명'
+      : edSpan('pax', '', 'dim', ' / 2명'));
+  }
+
+  /* 인원 조각(el)을 state.pax 에 맞춰 다시 쓴다 — paintPax() 와 짝.
+     칸 전체를 다시 그리면 같은 수신 칸의 고객명으로 초점이 넘어갈 때 초점이 끊기므로, 모양이 바뀔 때는 el 양옆 글자만 바꿔 단다 */
+  function paintPax(el) {
+    if (!el) return;
+    var par = el.parentNode;
+    if (!par) return;
+    var p = parseInt(state.pax, 10);
+    var rich = el.getAttribute('data-ph') === '2';
+    if (p > 0) {
+      if (!rich) {
+        el.setAttribute('data-ph', '2');
+        par.insertBefore(document.createTextNode(' / '), el);
+        par.insertBefore(document.createTextNode('명'), el.nextSibling);
+      }
+      el.textContent = String(p);
+    } else {
+      if (rich) {
+        if (el.previousSibling && el.previousSibling.nodeType === 3) par.removeChild(el.previousSibling);
+        if (el.nextSibling && el.nextSibling.nodeType === 3) par.removeChild(el.nextSibling);
+        el.setAttribute('data-ph', ' / 2명');
+      }
+      el.textContent = '';
+    }
+  }
+
   /* 요약표 — 모든 줄을 늘 그려 두고 값이 빈 줄은 캡처·인쇄에서만 빠진다 */
   function summaryHTML() {
     var pax = parseInt(state.pax, 10);
@@ -2055,8 +2168,7 @@
 
     rows.push({
       k: '수 신',
-      v: edSpan('recipient', esc(who), '', '고객명 (예: 김○○ 고객님)') + ' / ' +
-        edSpan('pax', pax > 0 ? String(pax) : '', 'dim', '2') + '명',
+      v: partyHTML(),
       empty: !who && !(pax > 0)
     });
     rows.push({
@@ -2460,6 +2572,12 @@
       /* 1일차 지역 첫 줄을 직접 고쳤으면(초점이 빠질 때) 출발지를 일정표 전체에 연동 */
       if (t.type === 'day' && t.i === 0 && t.k === 'region' && maybeSwitchOriginFromRegion()) {
         refreshOriginUI('full');
+        save();
+        return;
+      }
+      /* 인원 — 0이면 「 / 2명」 안내만, 숫자를 넣으면 「 / 4명」으로 모양이 바뀐다 → 인원 조각만 다시 쓴다 */
+      if (t.type === 'field' && t.key === 'pax') {
+        paintPax(el);
         save();
         return;
       }
@@ -3339,6 +3457,7 @@
     lobburi_narai: '태국 · 롭부리13+나라이힐',
     sirarcha: '태국 · 시라차 4색',
     bangkok_market: '태국 · 방콕 골프마켓',
+    bangkok_thanonview: '태국 · 방콕 타논뷰 특가',
     thanarat: '태국 · 후아힌 타나랏',
     ayutthaya: '태국 · 아유타야',
     pattaya_value: '태국 · 파타야 실속',
@@ -3674,8 +3793,9 @@
     var st = looseDate(s.start);
     s.start = st || iso(new Date());
     if (typeof s.sender !== 'string') s.sender = '';
-    /* 레터헤드에 이미 「대표 신상훈」이 크게 들어가므로 예전 기본값 발신 줄은 비운다 */
-    else if (s.sender.trim() === OLD_SENDER) s.sender = '';
+    /* 레터헤드에 이미 「대표 신상훈」이 크게 들어가므로 예전 기본값 발신 줄은 비운다.
+       단, 발신을 일부러 넣은 템플릿(keepSender — 방콕 타논뷰 특가 홍보용, 2026-12-28)은 그대로 둔다 */
+    else if (s.sender.trim() === OLD_SENDER && !s.keepSender) s.sender = '';
     /* 「팀명」 칸은 없앴다 — 예전에 저장된 값이 남아 있어도 무시하고 지운다 */
     delete s.teamName;
     if (typeof s.nights !== 'number' || s.nights < 1) s.nights = 4;
