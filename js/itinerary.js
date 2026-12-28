@@ -74,6 +74,9 @@
   /* 템플릿 state 의 안내문 날짜를 오늘로 맞춘다 — 템플릿을 불러올 때마다 호출 */
   function applyTodayNotice(st) {
     if (!st || typeof st.notice !== 'string') return st;
+    /* 안내문 없는 템플릿(방콕 타논뷰 특가 — 2026-12-28 대표님 지시): 비어 있거나 날짜가 없어도
+       오늘 날짜·기본 안내문을 채워 넣지 않는다. 사용자가 직접 입력한 안내문은 그대로 둔다 */
+    if (st.noNotice) return st;
     var md = todayMd();
     var txt = st.notice.trim();
     if (!txt) {
@@ -563,17 +566,22 @@
     },
 
     /* 태국 방콕 타논뷰 특가 3박 5일 — 여행사(B2B) 홍보용 (2026-12-28 대표님 홍보 이미지 promo_bangkok_lowest_120k.png 기준)
-       · 항공 별도(noFlight), 인원 미정(pax 0 → 요약표 수신 줄에는 「여행사 담당자」만), 예약안내·특징·각주는 비워 둠
-       · 발신 「준투어 신상훈」은 normalizeState 가 옛 기본값으로 보고 지우지 않도록 keepSender 로 표시한다 */
+       · 항공 별도(noFlight), 인원 미정(pax 0 → 요약표 수신 줄에는 「여행사 담당자」만), 예약안내·각주는 비워 둠
+       · 발신 「준투어 신상훈」은 normalizeState 가 옛 기본값으로 보고 지우지 않도록 keepSender 로 표시한다
+       · 2026-12-28 대표님 지시로 문구 수정: 최상단 빨간 안내문 없음(noNotice — 날짜 자동 문구도 넣지 않음),
+         제목 '방콕 최저가 골프 여행', 요금 라벨 '입금가'(priceLabel), 불포함 빈 줄 제거·미팅·샌딩비 붙임,
+         특징에 「[골프장명] CC 워킹 플레이 가능」+ 빈 줄 + 로터스밸리 줄 (골프장명은 대표님 확인 후 확정) */
     bangkok_thanonview: {
       country: 'thailand',
-      title: '방콕 최저가 골프',
-      notice: '※ 여행사 홍보용 안내 자료입니다. (항공 별도)',
+      title: '방콕 최저가 골프 여행',
+      notice: '',
+      noNotice: true,
       recipient: '여행사 담당자',
       sender: '준투어 신상훈',
       keepSender: true,
       pax: 0,
-      price: '1박 12만원 (2인부터 출발 가능)',
+      priceLabel: '입금가',
+      price: '1박 12만원 (2인 이상 출발 가능)',
       start: '2027-01-01',
       nights: 3,
       redeye: true,
@@ -591,11 +599,14 @@
       excludes: [
         '· 캐디팁 1인 18홀 400바트',
         '· 클럽하우스 점심, 자유 석식',
-        '',
         '· 미팅·샌딩비 1인 $60 (4인 이상)'
       ].join('\n'),
       booking: '',
-      features: '',
+      features: [
+        '· [골프장명] CC 워킹 플레이 가능',
+        '',
+        '· 로터스밸리 CC 1만원 추가 가능 (4인 이상 필수)'
+      ].join('\n'),
       meeting: '방콕 공항 B출구 외부 4번 문 앞 환영객 장소에서 [준투어] 피켓 미팅 (태국인 공항직원 미팅 후, 호텔에서 한국인 책임자 안내)',
       hotel: '타운인타운 호텔 (Town in Town Hotel) - 300/1 Srivara Rd, Phlabphla, Wang Thonglang, Bangkok 10310',
       footnote: '',
@@ -2183,7 +2194,7 @@
       attr: ' class="jump" data-pop="period" title="클릭하면 출발일·귀국일·박수·귀국 방식을 바꿉니다"'
     });
     rows.push({
-      k: '여행요금',
+      k: state.priceLabel || '여행요금',
       v: edSpan('price', esc(price), 'v-price', '1인 ○○만원 / 현금 기준'),
       empty: !price
     });
@@ -2298,11 +2309,14 @@
     h += '<div class="sheet__pad">';
     var title = (state.title || '').trim();
     var notice = (state.notice || '').trim();
+    /* 안내문 없는 템플릿(noNotice): 빈 안내문 줄은 안내문 글자(※ …) 없이 클릭해 다시 입력할 수 있는
+       빈 자리만 남긴다 — 화면에도 캡처·인쇄에도 안내문 줄이 보이지 않는다 */
+    var noticeBlank = !notice && !!state.noNotice;
     var foot = (state.footnote || '').trim();
     h += '<h1 class="sheet__title' + (title ? '' : ' x-empty') + '"><i>▶</i>' +
       edSpan('title', esc(title), '', '제목 — 클릭해 입력 (예: 태국 다이너스티 골프리조트)') + '</h1>';
-    h += '<p class="sheet__notice' + (notice ? '' : ' x-empty') + '">' +
-      edSpan('notice', esc(notice), '', '※ 안내문 (빨간 글씨) — 클릭해 입력') + '</p>';
+    h += '<p class="sheet__notice' + (notice ? '' : ' x-empty') + (noticeBlank ? ' sheet__notice--blank' : '') + '">' +
+      edSpan('notice', esc(notice), '', noticeBlank ? '' : '※ 안내문 (빨간 글씨) — 클릭해 입력') + '</p>';
     h += summaryHTML();
     h += infoTableHTML('', [
       { k: '포함사항', key: 'includes', v: state.includes, ph: '포함사항을 한 줄에 하나씩 — 클릭해 입력' },
@@ -2476,6 +2490,15 @@
         return;
       }
       el.innerHTML = br(state[t.key] || '');
+      /* 안내문 없는 템플릿 — 안내문을 새로 넣거나 지우면 그 줄의 숨김/빈 자리 표시도 함께 맞춘다 */
+      if (t.key === 'notice' && state.noNotice) {
+        var np = el.parentNode;
+        if (np && np.classList && np.classList.contains('sheet__notice')) {
+          var nOn = !!String(state.notice || '').trim();
+          np.classList.toggle('x-empty', !nOn);
+          np.classList.toggle('sheet__notice--blank', !nOn);
+        }
+      }
       return;
     }
     var d = state.days[t.i] || blankDay();
@@ -3978,7 +4001,7 @@
       L.push('수신 : ' + state.recipient.trim() + (pax > 0 ? ' / ' + pax + '명' : ''));
     }
     L.push('일정 : ' + rangeText() + ' / ' + periodText());
-    if ((state.price || '').trim()) L.push('여행요금 : ' + state.price.trim());
+    if ((state.price || '').trim()) L.push((state.priceLabel || '여행요금') + ' : ' + state.price.trim());
 
     if (!state.noFlight) {
       [['IN', state.fltIn], ['OUT', state.fltOut]].forEach(function (t) {

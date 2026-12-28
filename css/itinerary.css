@@ -291,6 +291,9 @@ h1,h2,p{margin:0}
 .sheet__title{margin:0 0 6px;font-size:18.5px;font-weight:700;color:#16233a;letter-spacing:-.02em;line-height:1.35}
 .sheet__title i{font-style:normal;color:var(--accent);margin-right:6px;font-size:14px;vertical-align:2px}
 .sheet__notice{margin:0 0 10px;font-size:12.5px;color:#c0392b;font-weight:500;line-height:1.55}
+/* 안내문 없는 템플릿(noNotice) — 빈 안내문 줄은 글자 없이 클릭해 다시 입력할 수 있는 자리만 남긴다 (캡처·인쇄에서는 x-empty 로 빠짐) */
+.sheet__notice--blank{min-height:18px;margin-bottom:4px}
+.sheet__notice--blank .ed{display:block;min-height:18px;line-height:18px}
 
 .tb{width:100%;border-collapse:collapse;table-layout:fixed}
 .tb th,.tb td{border:1px solid #c6cfd8;padding:7px 10px;vertical-align:top;text-align:left}
