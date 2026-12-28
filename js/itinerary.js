@@ -569,8 +569,11 @@
        · 항공 별도(noFlight), 인원 미정(pax 0 → 요약표 수신 줄에는 「여행사 담당자」만), 예약안내·각주는 비워 둠
        · 발신 「준투어 신상훈」은 normalizeState 가 옛 기본값으로 보고 지우지 않도록 keepSender 로 표시한다
        · 2026-12-28 대표님 지시로 문구 수정: 최상단 빨간 안내문 없음(noNotice — 날짜 자동 문구도 넣지 않음),
-         제목 '방콕 최저가 골프 여행', 요금 라벨 '입금가'(priceLabel), 불포함 빈 줄 제거·미팅·샌딩비 붙임,
-         특징은 「· 워킹 플레이 가능」+ 빈 줄 + 로터스밸리 줄 (골프장 이름 없이 — 2026-12-28 대표님 확정) */
+         제목 '방콕 최저가 골프 여행', 요금 라벨 '입금가'(priceLabel), 불포함 빈 줄 제거·미팅·샌딩비 붙임
+       · 2026-12-28 09:57 대표님 지시(여행사 전달용): 항공스케줄 행·예약안내 행 삭제(hideFlightRow·hideBooking —
+         이 템플릿 한정 플래그, 다른 템플릿은 그대로), 라벨 '특 징' → '비 고'(featuresLabel),
+         비고는 「· [골프장명]CC 선택 시 워킹플레이 가능, 추가비용 없음, 캐디피 포함, 카트 불포함」+ 빈 줄 +
+         「· 로터스밸리CC 1만원 추가 (4인 이상)」 — 골프장명은 대표님 답변 대기 중이라 첫 줄은 아직 넣지 않음 */
     bangkok_thanonview: {
       country: 'thailand',
       title: '방콕 최저가 골프 여행',
@@ -586,6 +589,9 @@
       nights: 3,
       redeye: true,
       noFlight: true,
+      hideFlightRow: true,
+      hideBooking: true,
+      featuresLabel: '비 고',
       fltIn: { airline: '', route: '', dep: '', arr: '', no: '', next: false },
       fltOut: { airline: '', route: '', dep: '', arr: '', no: '', next: false },
       includes: [
@@ -602,11 +608,7 @@
         '· 미팅·샌딩비 1인 $60 (4인 이상)'
       ].join('\n'),
       booking: '',
-      features: [
-        '· 워킹 플레이 가능',
-        '',
-        '· 로터스밸리 CC 1만원 추가 가능 (4인 이상 필수)'
-      ].join('\n'),
+      features: '· 로터스밸리CC 1만원 추가 (4인 이상)',
       meeting: '방콕 공항 B출구 외부 4번 문 앞 환영객 장소에서 [준투어] 피켓 미팅 (태국인 공항직원 미팅 후, 호텔에서 한국인 책임자 안내)',
       hotel: '타운인타운 호텔 (Town in Town Hotel) - 300/1 Srivara Rd, Phlabphla, Wang Thonglang, Bangkok 10310',
       footnote: '',
@@ -2198,13 +2200,17 @@
       v: edSpan('price', esc(price), 'v-price', '1인 ○○만원 / 현금 기준'),
       empty: !price
     });
-    var fl = state.noFlight ? '' : flightBlockHTML();
-    rows.push({
-      k: '항공스케줄',
-      v: fl || '<span class="flt-empty">＋ 노선 · 항공사 · 편명 · 시간 입력 (클릭)</span>',
-      attr: ' class="jump" data-pop="flight" title="클릭하면 항공 스케줄을 넣거나 고칩니다"',
-      empty: !fl
-    });
+    /* 항공스케줄 행 — 이 템플릿 한정 hideFlightRow(방콕 타논뷰 특가, 2026-12-28)면 행 자체를 그리지 않는다
+       (noFlight 만 켠 다른 템플릿은 지금처럼 회색 자리 안내가 보이고 캡처·인쇄에서만 빠진다) */
+    if (!state.hideFlightRow) {
+      var fl = state.noFlight ? '' : flightBlockHTML();
+      rows.push({
+        k: '항공스케줄',
+        v: fl || '<span class="flt-empty">＋ 노선 · 항공사 · 편명 · 시간 입력 (클릭)</span>',
+        attr: ' class="jump" data-pop="flight" title="클릭하면 항공 스케줄을 넣거나 고칩니다"',
+        empty: !fl
+      });
+    }
 
     var html = '<table class="tb tb--sum"><colgroup><col style="width:110px"><col></colgroup><tbody>';
     rows.forEach(function (r) {
@@ -2322,12 +2328,16 @@
       { k: '포함사항', key: 'includes', v: state.includes, ph: '포함사항을 한 줄에 하나씩 — 클릭해 입력' },
       { k: '불포함\n현지지불', key: 'excludes', v: state.excludes, ph: '불포함·현지지불 항목 — 클릭해 입력' }
     ]);
+    /* 예약안내 행 — 이 템플릿 한정 hideBooking(방콕 타논뷰 특가, 2026-12-28)이면 화면에도 그리지 않는다 */
+    if (!state.hideBooking) {
+      h += infoTableHTML('', [
+        { k: '예약안내', key: 'booking', v: state.booking, ph: '예약금·잔금·계좌 안내 — 클릭해 입력' }
+      ]);
+    }
+    /* 특징은 값이 비어도 늘 보인다 — 어느 템플릿에서든 바로 입력
+       라벨은 기본 '특 징', 템플릿이 featuresLabel 을 주면 그 라벨(방콕 타논뷰 특가: '비 고') */
     h += infoTableHTML('', [
-      { k: '예약안내', key: 'booking', v: state.booking, ph: '예약금·잔금·계좌 안내 — 클릭해 입력' }
-    ]);
-    /* 특징은 값이 비어도 늘 보인다 — 어느 템플릿에서든 바로 입력 */
-    h += infoTableHTML('', [
-      { k: '특 징', key: 'features', v: state.features, ph: '특징 — 예: 레이트 체크아웃 18:00 까지 포함', always: true }
+      { k: state.featuresLabel || '특 징', key: 'features', v: state.features, ph: '특징 — 예: 레이트 체크아웃 18:00 까지 포함', always: true }
     ]);
     h += dayTableHTML();
     /* 일정표 아래 — 공항 미팅 / 호텔 주소도 늘 보인다 */
@@ -4003,7 +4013,7 @@
     L.push('일정 : ' + rangeText() + ' / ' + periodText());
     if ((state.price || '').trim()) L.push((state.priceLabel || '여행요금') + ' : ' + state.price.trim());
 
-    if (!state.noFlight) {
+    if (!state.noFlight && !state.hideFlightRow) {
       [['IN', state.fltIn], ['OUT', state.fltOut]].forEach(function (t) {
         var leg = t[1];
         if (!leg.dep && !leg.arr && !leg.route) return;
@@ -4015,8 +4025,9 @@
       });
     }
 
-    [['포함사항', state.includes], ['불포함 사항', state.excludes], ['예약 안내', state.booking],
-     ['특 징', state.features], ['공항 미팅', state.meeting], ['호텔 주소', state.hotel]].forEach(function (s) {
+    [['포함사항', state.includes], ['불포함 사항', state.excludes],
+     ['예약 안내', state.hideBooking ? '' : state.booking],
+     [state.featuresLabel || '특 징', state.features], ['공항 미팅', state.meeting], ['호텔 주소', state.hotel]].forEach(function (s) {
       if (!(s[1] || '').trim()) return;
       L.push('');
       L.push('[' + s[0] + ']');
