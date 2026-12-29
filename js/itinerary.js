@@ -2287,26 +2287,40 @@
     return rows;
   }
 
+  /* 귀국 밤비행(+1일) 자동 연동 — 2026-12-29 대표님 확정 규칙. 별도 버튼 없이 기존 fltOut.next 하나로만 판단한다.
+     · !noFlight && fltOut.next === true (전날 밤 출발 → 다음날 도착):
+         항공스케줄 OUT 날짜 = 귀국일(endDate) − 1일(출발일), 마지막 날 일자 칸 = 출발일 / 도착일 두 줄
+     · fltOut.next === false: OUT = 귀국일 그대로, 마지막 날 한 줄 (기존과 100% 동일)
+     · noFlight === true (항공 별도): 기존과 동일 (귀국일 한 줄) */
+  function outNextDay() {
+    return !state.noFlight && !!(state.fltOut && state.fltOut.next === true);
+  }
+
   /* 일자 칸 — 「N일차」 없이 날짜만. 가운데 체류일 묶음은 「체류일」.
-     첫날 = 출발일, 마지막 날 = 귀국일, 그 사이 = 출발일 + n일 */
-  function dayCellLabel(r) {
+     첫날 = 출발일, 마지막 날 = 귀국일, 그 사이 = 출발일 + n일.
+     마지막 날이 밤비행(+1일)이면 두 줄 — 위: 출발일(endDate−1), 아래: 도착일(endDate) */
+  function dayCellLines(r) {
     var s = parseDate(state.start);
     var last = state.days.length - 1;
     if (r.merged) {
-      if (r.from > 0 && r.to < last) return '체류일';
+      if (r.from > 0 && r.to < last) return ['체류일'];
       var a = addDays(s, r.from), b = addDays(s, r.to);
-      return mdw(a) + '~' + mdw(b);
+      return [mdw(a) + '~' + mdw(b)];
     }
-    return mdw(addDays(s, r.from));
+    if (r.from === last && outNextDay()) {
+      var e = endDate();
+      return [mdw(addDays(e, -1)), mdw(e)];
+    }
+    return [mdw(addDays(s, r.from))];
   }
 
   /* ----------------------------------------------------------------
      일정표(문서) 렌더
      ---------------------------------------------------------------- */
-  /* 항공 날짜 — IN은 출발일, OUT은 귀국일에서 자동 */
+  /* 항공 날짜 — IN은 출발일, OUT은 귀국일(도착일)에서 자동. 밤비행(+1일)이면 하루 전(출발일) */
   function flightDate(kind) {
     if (kind === 'IN') return mdwP(parseDate(state.start));
-    if (kind === 'OUT') return mdwP(endDate());
+    if (kind === 'OUT') return mdwP(outNextDay() ? addDays(endDate(), -1) : endDate());
     return '';
   }
 
@@ -2572,11 +2586,16 @@
 
     var body = rows.map(function (r) {
       var d = r.data || blankDay();
-      var cell = dayCellLabel(r);
+      var lines = dayCellLines(r);
+      var cell = lines.join('\n');
+      /* 두 줄(마지막 날 밤비행 +1일) — 아래 줄은 span 으로 줄바꿈 (잘림 없이 줄간격은 CSS) */
+      var cellHTML = lines.length > 1
+        ? esc(lines[0]) + '<span class="d-day__arr">' + esc(lines[1]) + '</span>'
+        : esc(lines[0]);
       var i = r.from;
       var html = '<tr>' +
-        '<td class="d-day jump' + (cell === '체류일' ? ' d-day--stay' : '') + '" data-row="' + i + '"' +
-        ' title="' + (r.from + 1) + '일차 — 클릭하면 이 행을 묶거나 지우고 하루를 더할 수 있습니다"><b>' + esc(cell) + '</b></td>' +
+        '<td class="d-day jump' + (cell === '체류일' ? ' d-day--stay' : '') + (lines.length > 1 ? ' d-day--next' : '') + '" data-row="' + i + '"' +
+        ' title="' + (r.from + 1) + '일차 — 클릭하면 이 행을 묶거나 지우고 하루를 더할 수 있습니다"><b>' + cellHTML + '</b></td>' +
         dayEd(i, 'region', regionHTML(d.region), 'd-reg') +
         dayEd(i, 'time', timeHTML(d.time), 'd-time') +
         dayEd(i, 'schedule', schHTML(d.schedule || ''), 'd-sch') +
@@ -4738,7 +4757,8 @@
       L.push('[일정]');
       rows.forEach(function (r) {
         var d = r.data || blankDay();
-        var head = dayCellLabel(r);
+        /* 마지막 날 밤비행(+1일)이면 두 줄 날짜를 「1/31(일) / 2/1(월)」 한 줄로 — 위 OUT 날짜와 같은 날로 시작 */
+        var head = dayCellLines(r).join(' / ');
         if ((d.region || '').trim()) head += ' · ' + regionLine(d.region);
         if ((d.time || '').trim()) head += ' · ' + String(d.time).split(/\s*\n\s*/).filter(Boolean).join(' / ');
         L.push(head);
