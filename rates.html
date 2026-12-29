@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>준투어 관리자 — 원가표</title>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1b4d3e">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=20261207">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png?v=20261207">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=20261207">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=20261207">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/admin.css?v=20261207a">
+<link rel="stylesheet" href="css/admin-sheet.css?v=20261227a">
+<link rel="stylesheet" href="css/rates.css?v=20261229a">
+</head>
+<body>
+
+<!-- ================= 로그인 ================= -->
+<div class="gate" id="viewLogin">
+  <div class="gate__card">
+    <div class="gate__brand">
+      <img class="gate__mark" src="assets/img/favicon-192.png?v=20261207" alt="" width="44" height="44" aria-hidden="true">
+      <span class="gate__brand-text">
+        <strong>준투어 관리자</strong>
+        <span>JOON TOUR ADMIN</span>
+      </span>
+    </div>
+
+    <h1 class="gate__title" id="authTitle">관리자 로그인</h1>
+    <p class="gate__desc" id="authDesc">원가표는 관리자 계정으로만 열립니다.</p>
+
+    <div class="gate__body">
+      <form id="loginForm" autocomplete="on">
+        <div class="field">
+          <label for="loginEmail">이메일</label>
+          <input class="input" id="loginEmail" name="email" type="email" inputmode="email" autocomplete="username" placeholder="joontour1@gmail.com" required>
+        </div>
+        <div class="field">
+          <label for="loginPw">비밀번호</label>
+          <input class="input" id="loginPw" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn--primary btn--block" id="loginBtn" type="submit" style="margin-top:6px">로그인</button>
+      </form>
+
+      <form id="signupForm" autocomplete="on" hidden>
+        <div class="field">
+          <label for="signupEmail">관리자 이메일</label>
+          <input class="input" id="signupEmail" name="email" type="email" inputmode="email" autocomplete="username" placeholder="joontour1@gmail.com" required>
+        </div>
+        <div class="field">
+          <label for="signupPw">비밀번호 (8자 이상)</label>
+          <input class="input" id="signupPw" name="password" type="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <div class="field">
+          <label for="signupPw2">비밀번호 확인</label>
+          <input class="input" id="signupPw2" name="password2" type="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <p class="form-note">관리자로 등록된 이메일(s695374@gmail.com, joontour1@gmail.com)로 가입해야 관리자 화면이 열립니다.</p>
+        <button class="btn btn--primary btn--block" id="signupBtn" type="submit" style="margin-top:12px">계정 만들기</button>
+      </form>
+
+      <form id="recoverForm" hidden>
+        <div class="field">
+          <label for="recoverEmail">가입한 관리자 이메일</label>
+          <input class="input" id="recoverEmail" type="email" inputmode="email" autocomplete="username" required>
+        </div>
+        <button class="btn btn--primary btn--block" id="recoverBtn" type="submit" style="margin-top:6px">재설정 메일 받기</button>
+        <p class="form-note">메일의 링크를 누르면 이 화면에서 새 비밀번호를 정할 수 있습니다.</p>
+      </form>
+
+      <div class="gate__msg" id="authMsg" hidden></div>
+
+      <p class="gate__switch" id="authSwitch">
+        <span id="switchText">처음이신가요?</span>
+        <button type="button" id="switchBtn">계정 만들기</button>
+      </p>
+      <p class="gate__switch" id="recoverSwitch">
+        <button type="button" id="recoverBtnLink">비밀번호를 잊으셨나요?</button>
+      </p>
+    </div>
+
+    <p class="gate__foot">
+      공개 페이지가 아닙니다. 주소를 아는 관리자만 사용하세요.<br>
+      <a href="https://joontour.com/">준투어 홈페이지로</a>
+    </p>
+  </div>
+</div>
+
+<!-- ================= 비밀번호 재설정(메일 링크로 들어온 경우) ================= -->
+<div class="gate" id="viewReset" hidden>
+  <div class="gate__card">
+    <div class="gate__brand">
+      <img class="gate__mark" src="assets/img/favicon-192.png?v=20261207" alt="" width="44" height="44" aria-hidden="true">
+      <span class="gate__brand-text">
+        <strong>준투어 관리자</strong>
+        <span>JOON TOUR ADMIN</span>
+      </span>
+    </div>
+    <h1 class="gate__title">새 비밀번호 설정</h1>
+    <p class="gate__desc">앞으로 사용할 비밀번호를 정해 주세요.</p>
+    <form id="resetForm" class="gate__body">
+      <div class="field">
+        <label for="resetPw">새 비밀번호 (8자 이상)</label>
+        <input class="input" id="resetPw" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="field">
+        <label for="resetPw2">새 비밀번호 확인</label>
+        <input class="input" id="resetPw2" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <button class="btn btn--primary btn--block" id="resetBtn" type="submit" style="margin-top:6px">비밀번호 저장</button>
+      <div class="gate__msg" id="resetMsg" hidden></div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= 관리자 권한 없음 ================= -->
+<div class="gate" id="viewDenied" hidden>
+  <div class="gate__card">
+    <div class="gate__brand">
+      <img class="gate__mark" src="assets/img/favicon-192.png?v=20261207" alt="" width="44" height="44" aria-hidden="true">
+      <span class="gate__brand-text">
+        <strong>준투어 관리자</strong>
+        <span>JOON TOUR ADMIN</span>
+      </span>
+    </div>
+    <h1 class="gate__title">관리자 권한이 없는 계정입니다</h1>
+    <p class="gate__desc" id="deniedEmail"></p>
+    <div class="gate__body">
+      <p class="form-note">관리자로 등록된 이메일(s695374@gmail.com, joontour1@gmail.com)로 로그인해 주세요.</p>
+      <button class="btn btn--ghost btn--block" id="deniedLogout" type="button" style="margin-top:16px">로그아웃</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 관리자 화면 ================= -->
+<div class="xapp x-body" id="viewApp" hidden>
+  <header class="xbar">
+    <div class="xbar__inner">
+      <img class="xbar__mark" src="assets/img/favicon-192.png?v=20261207" alt="" width="26" height="26" aria-hidden="true">
+      <span class="xbar__title">원가표<small>JOON TOUR RATES</small></span>
+      <span class="xbar__spacer"></span>
+      <nav class="xbar__nav" aria-label="관리자 페이지 이동">
+        <a class="xbar__btn" href="memo.html" title="메모장">🗒️ 메모장</a>
+        <a class="xbar__btn" href="consult.html" title="상담관리">📝 상담관리</a>
+        <a class="xbar__btn" href="admin.html" title="예약관리">📋 예약관리</a>
+        <a class="xbar__btn" href="itinerary.html" title="일정표 제작기">✈️ 일정표</a>
+        <a class="xbar__btn" href="settlement.html" title="정산서">💰 정산서</a>
+        <a class="xbar__btn" href="invoice.html" title="B2B 인보이스 제작기">📄 인보이스</a>
+        <a class="xbar__btn" href="remit.html" title="현지송금 내역">💸 현지송금</a>
+        <span class="xbar__btn is-active" aria-current="page">📊 원가표</span>
+        <a class="xbar__btn" href="hq.html" title="비서실 HQ">🗂 비서실</a>
+      </nav>
+      <span class="xbar__user" id="appUser"></span>
+      <button class="xbar__btn" id="logoutBtn" type="button">로그아웃</button>
+    </div>
+  </header>
+
+  <main class="xwrap">
+    <div class="xhead">
+      <div>
+        <h1>원가표 <span>엑셀형</span></h1>
+        <p>나라 → 유형(골프리조트 · 호텔팩) → 상품별 순원가 · ⚠️ 확인 필요한 항목을 표시하고, 날짜별 시즌 원가를 쪼개 합산합니다.</p>
+      </div>
+      <span class="xhead__spacer"></span>
+      <div class="rheadstat" id="rHeadStat" aria-label="원가표 요약"></div>
+    </div>
+
+    <div class="rnotice" id="rBanner" hidden></div>
+
+    <section class="xtool rtool" aria-label="원가표 필터">
+      <div class="rtabs" id="rCountryTabs" role="tablist" aria-label="나라별 보기"></div>
+      <span class="rsep" aria-hidden="true"></span>
+      <div class="rtabs" id="rKindTabs" role="tablist" aria-label="유형별 보기"></div>
+      <span class="xtool__spacer"></span>
+      <button class="xbtn rneedbtn" id="rNeedBtn" type="button" aria-pressed="false" title="⚠️ 확인 필요로 표시된 원가만 봅니다">⚠️ 확인 필요만</button>
+      <div class="xsearch">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="rSearchInput" type="search" placeholder="상품명 · 객실 · 비고 · 기준 검색" aria-label="원가표 검색어" autocomplete="off">
+      </div>
+    </section>
+
+    <section class="xtool rtool rtool--2" aria-label="원가표 도구">
+      <button class="xbtn xbtn--primary" id="rNewBtn" type="button" title="새 원가 행을 등록합니다">+ 원가 등록</button>
+      <button class="xbtn" id="rCalcToggle" type="button" aria-expanded="false" aria-controls="calcPanel" title="체크인 ~ 체크아웃 날짜별로 시즌 원가를 쪼개 합산하고 판매가를 미리 봅니다">🧮 날짜별 원가 계산기 ▾</button>
+      <span class="xtool__spacer"></span>
+      <span class="xcnt" id="rCount">전체 <b>0</b>건</span>
+      <span class="xsave" id="saveState"><i></i><span id="saveStateText">저장됨</span></span>
+      <button class="xbtn" id="rCsvBtn" type="button" title="지금 보이는(필터·검색된) 원가표를 엑셀(CSV · UTF-8 BOM)로 내려받습니다">📥 엑셀(CSV)</button>
+      <button class="xbtn" id="rJsonOutBtn" type="button" title="원가표 전체를 JSON 백업 파일로 내려받습니다">💾 JSON 백업</button>
+      <button class="xbtn" id="rJsonInBtn" type="button" title="JSON 백업·시드 파일을 불러와 원가표에 넣습니다">📂 JSON 불러오기</button>
+      <input id="rJsonFile" type="file" accept=".json,application/json" hidden>
+    </section>
+
+    <!-- 날짜별 원가 계산기 (접었다 펴는 패널) -->
+    <section class="rcalc" id="calcPanel" hidden aria-label="날짜별 원가 계산기">
+      <div class="rcalc__head">
+        <h2>🧮 날짜별 원가 계산기</h2>
+        <p>체크인 ~ 체크아웃 사이의 1박마다 어느 시즌 원가가 붙는지 날짜별로 쪼개서 합산합니다 · 월/시즌 경계가 바뀌는 예약에 그대로 씁니다.</p>
+        <span class="xhead__spacer"></span>
+        <button class="xbtn" id="rCalcClose" type="button" title="계산기 접기">접기 ✕</button>
+      </div>
+
+      <div class="rcalc__form">
+        <label class="rfield rfield--grow" for="cProduct">
+          <span>상품</span>
+          <select id="cProduct" aria-label="원가 계산할 상품"></select>
+        </label>
+        <label class="rfield" for="cCheckin">
+          <span id="cCheckinLbl">체크인</span>
+          <input id="cCheckin" type="date" aria-label="체크인 날짜">
+        </label>
+        <label class="rfield" for="cCheckout">
+          <span>체크아웃 <small id="cNightsHint"></small></span>
+          <input id="cCheckout" type="date" aria-label="체크아웃 날짜">
+        </label>
+        <label class="rfield" for="cPax">
+          <span>인원 (팀)</span>
+          <input id="cPax" type="number" min="1" max="99" step="1" value="2" inputmode="numeric" aria-label="인원">
+        </label>
+        <label class="rfield" for="cMargin">
+          <span id="cMarginLbl">목표 마진 (원 / 1인 1박)</span>
+          <input id="cMargin" type="number" min="0" step="1000" value="12000" inputmode="numeric" aria-label="목표 마진">
+        </label>
+      </div>
+
+      <div class="rcalc__out" id="calcOut" aria-live="polite"></div>
+    </section>
+
+    <section class="xsheet rsheet" aria-label="원가표">
+      <div class="xsheet__scroll" id="rScroll">
+        <table class="xgrid rgrid" id="rGrid">
+          <colgroup>
+            <col style="width:38px">
+            <col style="width:64px">
+            <col style="width:88px">
+            <col style="width:158px">
+            <col style="width:128px">
+            <col style="width:62px">
+            <col style="width:172px">
+            <col style="width:104px">
+            <col style="width:96px">
+            <col>
+            <col style="width:96px">
+            <col style="width:84px">
+            <col style="width:78px">
+            <col style="width:48px">
+          </colgroup>
+          <thead>
+            <tr class="xletters">
+              <th class="xgutter"></th>
+              <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th><th>I</th><th>J</th><th>K</th><th>L</th><th></th>
+            </tr>
+            <tr class="xcols">
+              <th class="xgutter">#</th>
+              <th>나라</th>
+              <th>유형</th>
+              <th>상품명</th>
+              <th>객실</th>
+              <th class="ctr">형태</th>
+              <th>시즌 / 기간</th>
+              <th class="num">원가</th>
+              <th>기준</th>
+              <th>비고 <span class="fx-note">주말 · 조조/석석 · 포함/불포함</span></th>
+              <th class="ctr">상태</th>
+              <th>원본/정리본</th>
+              <th>업데이트일</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rRows"></tbody>
+        </table>
+      </div>
+    </section>
+    <div class="xcstat" id="rStat"></div>
+  </main>
+</div>
+
+<!-- ================= 원가 등록 / 수정 / 삭제 모달 ================= -->
+<div class="rmodal" id="rowModal" hidden role="dialog" aria-modal="true" aria-labelledby="rowModalTitle">
+  <div class="rmodal__back" data-close="1"></div>
+  <form class="rmodal__card" id="rowForm" autocomplete="off">
+    <header class="rmodal__head">
+      <h2 id="rowModalTitle">원가 등록</h2>
+      <small id="rowModalSub">나라 → 유형 → 상품명</small>
+      <button class="rmodal__x" type="button" data-close="1" aria-label="닫기">✕</button>
+    </header>
+
+    <div class="rform">
+      <div class="rf">
+        <label for="fCountry">나라</label>
+        <select id="fCountry">
+          <option value="태국">태국</option>
+          <option value="일본">일본</option>
+          <option value="중국">중국</option>
+          <option value="말레이시아">말레이시아</option>
+          <option value="기타">기타</option>
+        </select>
+      </div>
+      <div class="rf">
+        <label for="fKind">유형</label>
+        <select id="fKind">
+          <option value="골프리조트">골프리조트</option>
+          <option value="호텔팩">호텔팩</option>
+        </select>
+      </div>
+
+      <div class="rf">
+        <label for="fProduct">상품명 *</label>
+        <input id="fProduct" type="text" maxlength="120" placeholder="예: ○○CC" required>
+      </div>
+      <div class="rf">
+        <label for="fRoom">객실</label>
+        <input id="fRoom" type="text" maxlength="80" placeholder="예: 디럭스룸 · 2인1실">
+      </div>
+
+      <div class="rf rf--full">
+        <label>단가 형태</label>
+        <div class="rseg" id="fFormSeg" role="group" aria-label="단가 형태">
+          <button type="button" data-form="nightly" class="is-on">박당 · 1박 원가</button>
+          <button type="button" data-form="package">패키지 · 2박3일 총액</button>
+        </div>
+        <input id="fForm" type="hidden" value="nightly">
+        <small id="fFormHint">박당(태국 중심) — 1박 원가를 적고, 시즌 기간을 비우면 상시 적용입니다.</small>
+      </div>
+
+      <div class="rf rf--pkg" hidden>
+        <label for="fPkgLabel">패키지 표기</label>
+        <input id="fPkgLabel" type="text" maxlength="40" placeholder="예: 3박4일">
+      </div>
+      <div class="rf rf--pkg" hidden>
+        <label for="fPkgNights">패키지 박수 (계산기용)</label>
+        <input id="fPkgNights" type="number" min="0" max="60" step="1" placeholder="예: 3">
+      </div>
+
+      <div class="rf">
+        <label for="fStart">시즌 시작 <small>비우면 열린 구간</small></label>
+        <input id="fStart" type="date">
+      </div>
+      <div class="rf">
+        <label for="fEnd">시즌 끝</label>
+        <input id="fEnd" type="date">
+      </div>
+
+      <div class="rf">
+        <label for="fPrice" id="fPriceLbl">1박 원가 (원) *</label>
+        <input id="fPrice" type="number" min="0" step="1000" placeholder="숫자만 (원)" required>
+      </div>
+      <div class="rf">
+        <label for="fBasis">기준</label>
+        <select id="fBasis">
+          <option value="체크인일 기준">체크인일 기준</option>
+          <option value="숙박 기준">숙박 기준</option>
+          <option value="라운드 기준">라운드 기준</option>
+          <option value="1인 1일 기준">1인 1일 기준</option>
+        </select>
+      </div>
+
+      <div class="rf rf--full">
+        <label for="fNote">비고 <small>주말 끼임 · 조조/석석 · 포함/불포함 (여러 줄 가능)</small></label>
+        <textarea id="fNote" maxlength="2000" placeholder="예: 주말(금·토 체크인) +추가요금 · 조조/석석 조건 · 포함: 그린피+카트+숙박+3식"></textarea>
+      </div>
+
+      <div class="rf rf--full">
+        <label class="rcheck" for="fCheck">
+          <input id="fCheck" type="checkbox">
+          <span>⚠️ 확인 필요 — 공급사 조건이 애매하거나 미확정 (순입금가/판매가 기준 미확인 등)</span>
+        </label>
+      </div>
+
+      <div class="rf rf--full">
+        <label for="fSource">원본 / 정리본 링크 <small>드라이브 · 이미지 · 파일 주소 (없으면 비워 두세요)</small></label>
+        <input id="fSource" type="text" maxlength="500" placeholder="https://...">
+      </div>
+    </div>
+
+    <footer class="rmodal__foot">
+      <button class="btn btn--danger btn--sm" id="rowDeleteBtn" type="button" hidden>이 원가 삭제</button>
+      <span class="rmodal__sp"></span>
+      <button class="btn btn--ghost btn--sm" type="button" data-close="1">취소</button>
+      <button class="btn btn--primary btn--sm" id="rowSaveBtn" type="submit">저장</button>
+    </footer>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/rates.js?v=20261229a"></script>
+</body>
+</html>
