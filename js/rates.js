@@ -920,7 +920,7 @@
       renderAll();
       populateCalc(false);
       runCalc();
-      toast(fresh.length + '건을 DB로 옮겼습니다.');
+      toast(fresh.length ? (fresh.length + '건을 DB로 옮겼습니다.') : '이 브라우저의 원가는 이미 DB에 모두 있어 브라우저 저장본만 정리했습니다.');
     } catch (e) {
       busy(btn, false);
       markError();
