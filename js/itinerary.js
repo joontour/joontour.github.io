@@ -344,6 +344,78 @@
       ]
     },
 
+    /* 태국 롭부리 나라이힐CC 골프리조트 4박 6일 — 이스타항공, 27홀 규모 하루 36홀
+       원본: [이백진]270127 이스타 4박 나라이힐 일정표 (2026-12-29 대표님 첨부 사진)을 기본 템플릿으로 정리
+       — 15G→15KG, 안내문 날짜 오타 정리, 수신 ○○○ 고객님 / 4명, 예약안내는 BOOKING_DEFAULT */
+    naraihill: {
+      country: 'thailand',
+      title: '태국 롭부리 나라이힐CC 골프리조트',
+      notice: '※ ' + todayMd() + ' 실시간 항공요금으로 바로 발권 기준입니다. 항공요금은 변경될 수 있습니다.',
+      recipient: '○○○ 고객님',
+      sender: '',
+      pax: 4,
+      price: '1인 141만원 / 현금 기준',
+      start: '2027-01-27',
+      nights: 4,
+      redeye: true,
+      noFlight: false,
+      fltIn: { airline: '이스타항공', route: 'ICN-BKK', dep: '17:05', arr: '21:25', no: '', next: false },
+      fltOut: { airline: '이스타항공', route: 'BKK-ICN', dep: '22:25', arr: '06:20', no: '', next: true },
+      includes: [
+        '· 이스타항공 왕복 항공권 · 수하물 1인 15KG · 기내 10KG',
+        '· 여행자보험',
+        '· 골프리조트 2인1실 빌라동',
+        '· 1인 36홀 그린피',
+        '· 식사 - [리조트] 조, 중, 석식'
+      ].join('\n'),
+      excludes: [
+        '· 미팅샌딩비용 - [왕복] 공항-호텔 이동교통비 $60 / 1인 (4인 이상 동일 이동 기준)',
+        '· 18홀 1인 - 캐디피 350바트 · 캐디팁 300바트 · 카트 400바트 (1대 800바트)',
+        '· 캐디피, 팁, 카트 비용은 골프장 사정에 따라 변경될 수 있습니다.'
+      ].join('\n'),
+      booking: BOOKING_DEFAULT,
+      features: '',
+      meeting: '방콕 공항 입국심사·짐 찾기·세관검사대 통과 후 환영객 장소 00번 게이트 앞 [고객님 성함] 피켓을 찾으세요. (공항도우미 미팅)',
+      hotel: 'Narai Hill Golf Resort & Country Club (나라이힐 골프리조트 빌라동)',
+      footnote: '',
+      days: [
+        {
+          region: '인천\n방콕\n롭부리', time: '', group: false,
+          schedule: ['인천 출발 - 인천공항 개별 수속입니다.',
+            '방콕 도착 / 나라이힐리조트 이동 (약 2시간 20분)',
+            '리조트 체크인 후 휴식',
+            'RESORT : 나라이힐골프리조트'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '롭부리', time: '전 일', group: false,
+          schedule: ['리조트 조식 후',
+            '나라이힐CC 36홀',
+            '리조트 석식 후 휴식 | RESORT : 나라이힐골프리조트'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트', '석: 리조트'].join('\n')
+        },
+        {
+          region: '롭부리', time: '전 일', group: true,
+          schedule: ['리조트 조식 후',
+            '나라이힐CC 36홀',
+            '리조트 석식 후 휴식 | RESORT : 나라이힐골프리조트'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트', '석: 리조트'].join('\n')
+        },
+        { region: '롭부리', time: '전 일', group: true, schedule: '', meals: '' },
+        {
+          region: '롭부리', time: '전 일', group: false,
+          schedule: ['리조트 조식 후',
+            '나라이힐CC 36홀',
+            '리조트 석식 후 공항 이동'].join('\n'),
+          meals: ['조: 리조트', '중: 리조트', '석: 리조트'].join('\n')
+        },
+        {
+          region: '방콕\n인천', time: '', group: false,
+          schedule: ['방콕 출발', '인천 도착'].join('\n'), meals: ''
+        }
+      ]
+    },
+
     /* 일본 기타큐슈(벳부) 3박 4일 — 당일 귀국
        원본: [이현직]261210 기타큐슈 진에어 석석 뱃부 3박4일 HWP */
     kkj: {
@@ -4106,6 +4178,7 @@
     dynasty: '태국 · 다이너스티',
     ncr: '태국 · NCR',
     lobburi_narai: '태국 · 롭부리13+나라이힐',
+    naraihill: '태국 · 나라이힐',
     sirarcha: '태국 · 시라차 4색',
     bangkok_market: '태국 · 방콕 골프마켓',
     bangkok_thanonview: '태국 · 방콕 타논뷰 특가',
