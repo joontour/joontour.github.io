@@ -1571,6 +1571,82 @@
           meals: ['조: 불포함', '중: 기내식'].join('\n')
         }
       ]
+    },
+
+    /* 라오스 비엔티엔 3박 5일 — 티웨이 왕복, 5성급 무엉탄럭셔리 또는 동급
+       원본: [김상래]고객260205 3박 라오스 (2026-12-29 대표님 지시 '라오스 일정표 우리 걸로 만들어줘') */
+    vientiane: {
+      country: 'laos',
+      title: '라오스 비엔티엔 골프 일정표',
+      notice: '※ ' + todayMd() + ' 기준 실시간 항공권 기준으로 바로 발권 기준입니다.',
+      recipient: '○○○ 고객님',
+      sender: '',
+      pax: 4,
+      price: '1인 142만원 - 현금기준',
+      start: '2026-02-05',
+      nights: 3,
+      redeye: true,
+      noFlight: false,
+      fltIn: { airline: '티웨이항공', route: 'ICN-VTE', dep: '20:05', arr: '00:05', no: '', next: true },
+      fltOut: { airline: '티웨이항공', route: 'VTE-ICN', dep: '01:05', arr: '07:35', no: '', next: false },
+      includes: [
+        '· 티웨이 왕복항공권 / 수하물 1인 15KG',
+        '· 여행자보험',
+        '· 현지인 가이드',
+        '· 호텔 5성급 - 무엉탄럭셔리 또는 동급 1인 1실 / 큐브, 유은, ST베가스호텔',
+        '· 호텔 조식',
+        '· 그린피+카트(2인1카트)+캐디피 - 18홀×3일',
+        '· 전용차량 / 저녁 9시까지',
+        '· 일정 중 1회 시내 관광 - 빠뚜사이+탓루앙+야시장 등 여행허가증 필요 사전 신청'
+      ].join('\n'),
+      excludes: [
+        '· 중식 - 클럽하우스 약 $10 / 석식 - 가이드가 한식당 등 안내해 드립니다.',
+        '· 캐디팁 1인 18홀 $15~',
+        '· 미팅샌딩비용 1인 $50'
+      ].join('\n'),
+      booking: BOOKING_DEFAULT,
+      features: '',
+      meeting: '',
+      hotel: '',
+      footnote: '골프장 순서 및 티오프는 미정입니다.',
+      days: [
+        {
+          region: '인천\n비엔티엔', time: '20:05\n00:05', group: false,
+          schedule: ['인천 출발 - 인천공항 개별 수속입니다.',
+            '비엔티엔 도착',
+            '가이드 미팅 후 호텔 체크인 및 휴식',
+            'HOTEL: 무엉탄럭셔리 또는 동급 2인1실 또는 동급'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '비엔티엔', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '메콩CC or 부영CC 18홀 라운드',
+            '호텔 휴식',
+            'HOTEL: 무엉탄럭셔리 또는 동급 2인1실 또는 동급'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '비엔티엔', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 골프장 이동',
+            '롱비엔C.C / 레이크뷰CC 18홀 라운드',
+            '호텔 휴식',
+            'HOTEL: 무엉탄럭셔리 또는 동급 2인1실 또는 동급'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '비엔티엔', time: '전 일', group: false,
+          schedule: ['호텔 조식 후 체크 아웃',
+            '롱비엔C.C / 레이크뷰CC 18홀 라운드',
+            '석식 후 공항 이동'].join('\n'),
+          meals: ''
+        },
+        {
+          region: '비엔티엔\n인천', time: '01:05\n07:35', group: false,
+          schedule: ['비엔티엔 출발', '인천 도착'].join('\n'),
+          meals: ''
+        }
+      ]
     }
   };
 
@@ -4212,9 +4288,10 @@
     ilpirang_3n5d: '중국 · 일피랑 3박 5일 (목)',
     ilpirang_4n6d: '중국 · 일피랑 4박 6일 (일)',
     kota_nexus: '말레이시아 · 코타키나발루 넥서스',
+    vientiane: '라오스 · 비엔티엔',
     blank: '빈 일정표'
   };
-  var COUNTRY_NAMES = { all: '전체', thailand: '태국', chiangmai: '치앙마이', japan: '일본', china: '중국', malaysia: '말레이시아' };
+  var COUNTRY_NAMES = { all: '전체', thailand: '태국', chiangmai: '치앙마이', japan: '일본', china: '중국', malaysia: '말레이시아', laos: '라오스' };
 
   /* 지금 고쳐 쓰고 있는 기본 템플릿 키 — 왼쪽 템플릿 버튼을 누르면 기록하고 「💾 기본 템플릿 저장」이 이 키로 덮어쓴다 */
   var activePresetKey = null;
