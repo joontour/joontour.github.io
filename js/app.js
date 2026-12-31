@@ -141,9 +141,9 @@
             '<div class="jm__text">' +
               c.paragraphs.map((p) => '<p>' + p + '</p>').join('') +
               '<div class="jm__source">' +
-                '<span class="jm__source-label">네이버 블로그 원문</span>' +
+                '<span class="jm__source-label">' + (c.source.label || '네이버 블로그 원문') + '</span>' +
                 '<a href="' + c.source.url + '" target="_blank" rel="noopener">' + c.source.title + '</a>' +
-                '<span class="jm__source-date">' + c.source.date + ' · ' + SITE.blogName + '</span>' +
+                '<span class="jm__source-date">' + c.source.date + (c.source.label ? '' : ' · ' + SITE.blogName) + '</span>' +
               '</div>' +
             '</div>' +
             '<aside class="jm__side">' +

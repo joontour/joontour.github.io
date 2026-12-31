@@ -44,6 +44,44 @@ const REGIONS = [
 
 const COURSES = [
   {
+    id: 'dynasty',
+    region: 'thai',
+    regionLabel: '태국',
+    name: '다이너스티CC',
+    nameEn: 'DYNASTY GOLF RESORT',
+    place: '태국 · 나콘파톰',
+    summary: '방콕 공항 1시간 20분, 코스도 조경도 한식도 좋은 골프리조트',
+    tags: ['골프리조트', '주중 36홀', '카트 진입', '한국프로 상주'],
+    paragraphs: [
+      '방콕 서쪽 위성도시 나콘파톰에 있는 골프리조트이고, 공항에서 1시간 20분 거리예요. 리조트에서 아침을 먹고 로비로 내려가면 캐디와 카트가 기다리고 있어서, 이동 없이 편하게 시작하실 수 있어요.',
+      '코스 컨디션은 중상급 이상으로 좋고, 조경은 그보다 더 좋다는 평가를 받아요. 주중에는 36홀, 주말과 현지 공휴일에는 18홀이 그린피에 포함되어 있어서, 주중에 넉넉히 돌고 주말에는 여유 있게 라운드하는 일정이 잘 맞아요.',
+      '한국인 프로가 상주해 불편함이 없고, 페어웨이 안으로 카트가 들어가요. 무료 외부 라운드(NCR CC)도 가능해서 골프장 한 곳만으로는 아쉬울 때 선택지가 있어요. 한식은 김치를 직접 담가 주실 정도로 정성이 들어가서, 음식이 그리워 다시 찾으시는 분들도 많아요.'
+    ],
+    specs: [
+      { label: '위치', value: '태국 나콘파톰 (방콕 공항 1시간 20분)' },
+      { label: '코스', value: '중상급 · 조경 우수' },
+      { label: '라운드', value: '주중 36홀 / 주말·공휴일 18홀 그린피 포함' },
+      { label: '카트', value: '페어웨이 내 카트 진입 가능' },
+      { label: '특전', value: '무료 외부 라운드 NCR CC · 한국프로 상주' }
+    ],
+    highlights: [
+      '리조트에서 로비로 내려오면 캐디·카트 대기',
+      '주중 36홀 무제한 라운드',
+      '페어웨이 카트 진입으로 편한 라운드',
+      '김치를 직접 담그는 한식 식사',
+      '한국프로 상주 · 무료 외부 라운드'
+    ],
+    images: [
+      'assets/img/dynasty/1.jpg', 'assets/img/dynasty/2.jpg', 'assets/img/dynasty/3.jpg',
+      'assets/img/dynasty/4.jpg', 'assets/img/dynasty/5.jpg', 'assets/img/dynasty/6.jpg'
+    ],
+    source: {
+      title: '태국골프 여기가면 다됩니다 다이너스티골프리조트',
+      url: 'https://blog.naver.com/s695374/224482332445',
+      date: '2026.11.19'
+    }
+  },
+  {
     id: 'naraihill',
     region: 'thai',
     regionLabel: '태국',
@@ -83,119 +121,47 @@ const COURSES = [
     }
   },
   {
-    id: 'dynasty',
+    id: 'ncr',
     region: 'thai',
     regionLabel: '태국',
-    name: '다이너스티CC',
-    nameEn: 'DYNASTY GOLF RESORT',
+    name: 'NCR 골프리조트',
+    nameEn: 'NCR GOLF RESORT',
     place: '태국 · 나콘파톰',
-    summary: '방콕 공항 1시간 20분, 코스도 조경도 한식도 좋은 골프리조트',
-    tags: ['골프리조트', '주중 36홀', '카트 진입', '한국프로 상주'],
+    summary: '방콕 공항 1시간 반, 방콕 인근 사실상 유일한 노캐디 골프장. 하루 36홀·3식·2인 1실 포함 1박 4만 9천 원~',
+    tags: ['노캐디', '방콕 공항 1시간 반', '하루 36홀', '하루 3식'],
     paragraphs: [
-      '방콕 서쪽 위성도시 나콘파톰에 있는 골프리조트이고, 공항에서 1시간 20분 거리예요. 리조트에서 아침을 먹고 로비로 내려가면 캐디와 카트가 기다리고 있어서, 이동 없이 편하게 시작하실 수 있어요.',
-      '코스 컨디션은 중상급 이상으로 좋고, 조경은 그보다 더 좋다는 평가를 받아요. 주중에는 36홀, 주말과 현지 공휴일에는 18홀이 그린피에 포함되어 있어서, 주중에 넉넉히 돌고 주말에는 여유 있게 라운드하는 일정이 잘 맞아요.',
-      '한국인 프로가 상주해 불편함이 없고, 페어웨이 안으로 카트가 들어가요. 무료 외부 라운드(NCR CC)도 가능해서 골프장 한 곳만으로는 아쉬울 때 선택지가 있어요. 한식은 김치를 직접 담가 주실 정도로 정성이 들어가서, 음식이 그리워 다시 찾으시는 분들도 많아요.'
+      '방콕 공항에서 차로 약 1시간 반, 나콘파톰에 있는 골프리조트예요. 태국에는 노캐디 골프장이 거의 없고, 있더라도 공항에서 2시간 반 넘게 떨어진 소수뿐인데, NCR은 방콕 인근에서 사실상 유일하게 노캐디 플레이가 가능한 골프장이에요.',
+      '하루 36홀 그린피와 카트비(2인 1카트), 2인 1실 정갈한 리조트 숙박, 하루 세 끼 식사가 모두 포함이에요. 조식은 ABF(미국식 조식), 점심과 저녁은 한식 뷔페예요. 이동에 불편함이 없는 골프 리조트에서 한국인 스태프가 상주하며 안내해 드려요.',
+      '라운드는 첫날 1일만 코스 파악을 위해 캐디 동반이 필수이고, 둘째 날부터는 노캐디로 내 속도대로 칠 수 있어요. 첫날 캐디 비용은 1인 18홀·2인 1캐디 기준 캐디피 200바트+캐디팁 200바트이고, 노캐디로 치는 날에는 불포함 사항으로 1인 18홀당 코스관리비 100바트를 현지에서 따로 내면 돼요.',
+      '2027년 3월 1일~10월 31일 시즌 요금은 1인 1일 기준으로 3/1~20 65,000원, 3/21~6/30 49,000원, 7/1~8/31 75,000원, 9/1~10/31 49,000원이에요. 36홀 기준 18홀당 24,500원꼴이고, 30일 장박이면 147만 원이에요.'
     ],
     specs: [
-      { label: '위치', value: '태국 나콘파톰 (방콕 공항 1시간 20분)' },
-      { label: '코스', value: '중상급 · 조경 우수' },
-      { label: '라운드', value: '주중 36홀 / 주말·공휴일 18홀 그린피 포함' },
-      { label: '카트', value: '페어웨이 내 카트 진입 가능' },
-      { label: '특전', value: '무료 외부 라운드 NCR CC · 한국프로 상주' }
+      { label: '위치', value: '태국 나콘파톰 (방콕 공항 약 1시간 반)' },
+      { label: '코스', value: '18홀 · 하루 36홀 그린피+카트(2인 1카트) 포함' },
+      { label: '라운드', value: '첫날 1일 캐디 동반 필수 · 둘째 날부터 노캐디' },
+      { label: '숙소', value: '2인 1실 정갈한 골프 리조트 (스탠다드 룸 88실)' },
+      { label: '식사', value: '하루 3식 (조식 ABF · 중식·석식 한식 뷔페)' },
+      { label: '요금', value: '03/01~10/31 1인 1일 49,000~75,000원 (시즌별)' },
+      { label: '불포함', value: '노캐디 1인 18홀당 코스관리비 100바트 · 첫날 캐디피 200바트+캐디팁 200바트(1인 18홀·2인 1캐디)' },
+      { label: '진행', value: '한국인 스태프 상주' }
     ],
     highlights: [
-      '리조트에서 로비로 내려오면 캐디·카트 대기',
-      '주중 36홀 무제한 라운드',
-      '페어웨이 카트 진입으로 편한 라운드',
-      '김치를 직접 담그는 한식 식사',
-      '한국프로 상주 · 무료 외부 라운드'
+      '방콕 공항 약 1시간 반, 방콕 인근 사실상 유일한 노캐디 골프장',
+      '첫날 캐디 동반 후 둘째 날부터 노캐디 라운드',
+      '하루 36홀 그린피+카트 · 2인 1실 · 하루 3식 포함',
+      '조식 ABF, 중식·석식 한식 뷔페',
+      '한국인 스태프 상주'
     ],
     images: [
-      'assets/img/dynasty/1.jpg', 'assets/img/dynasty/2.jpg', 'assets/img/dynasty/3.jpg',
-      'assets/img/dynasty/4.jpg', 'assets/img/dynasty/5.jpg', 'assets/img/dynasty/6.jpg'
+      'assets/img/ncr/1.jpg', 'assets/img/ncr/2.jpg', 'assets/img/ncr/3.jpg',
+      'assets/img/ncr/4.jpg', 'assets/img/ncr/5.jpg', 'assets/img/ncr/6.jpg',
+      'assets/img/ncr/7.jpg', 'assets/img/ncr/8.jpg'
     ],
     source: {
-      title: '태국골프 여기가면 다됩니다 다이너스티골프리조트',
-      url: 'https://blog.naver.com/s695374/224482332445',
-      date: '2026.11.19'
-    }
-  },
-  {
-    id: 'tanonview',
-    region: 'thai',
-    regionLabel: '태국',
-    name: '타논뷰CC',
-    nameEn: 'THANONT GOLF VIEW & SPORT CLUB',
-    place: '태국 · 방콕',
-    summary: '방콕에서 가장 가까운 가성비 골프장, 수완나품 공항에서 30분',
-    tags: ['방콕 근교', '가성비', '주중 36홀', '2인 플레이'],
-    paragraphs: [
-      '수완나품 공항에서 20km·30분, 방콕 도심에서도 30분대에 닿는, 방콕 도심권에서 가장 가까운 골프장이에요. 준투어가 주로 이용하는 타운인타운 호텔에서도 30~40분 거리라 이동 부담이 적어요.',
-      '1995년 미국 디자이너 밥 맥팔랜드가 설계한 파72, 블루티 7,085야드 코스예요. 원래 방콕 경찰 전용 골프코스였고 대중에 열린 지 얼마 안 되어 아직 덜 알려져 있지만, 그만큼 주변 회원제·명문 코스보다 비용이 낮은 대중제 골프장이에요.',
-      '전장이 넓고 길고, 지형은 평탄해요. 고저차는 없지만 벙커와 러프 구간이 이 코스의 핸디캡이고, 넓은 페어웨이 덕분에 부담 없이 라운드하실 수 있어요. 클럽하우스와 시설은 연식이 있지만 가성비는 방콕 주변에서 가장 좋은 편에 들어요.'
-    ],
-    specs: [
-      { label: '위치', value: '태국 방콕 (수완나품 공항 30분)' },
-      { label: '코스', value: '18홀 파72 · 블루티 7,085야드' },
-      { label: '설계', value: '1995년 Robert McFarland' },
-      { label: '라운드', value: '주중 36홀 · 주말 1부 예약 · 추가 9/18홀 가능' },
-      { label: '특징', value: '페어웨이 카트 진입 · 2인 플레이 99% 가능' }
-    ],
-    highlights: [
-      '공항 30분·방콕 도심 30분의 접근성',
-      '넓은 페어웨이와 카트 진입으로 편한 라운드',
-      '주중 36홀 + 중식 포함 일정',
-      '주말에도 1부(오전) 예약',
-      '2인 플레이 가능 · 젊은 캐디 예약 가능'
-    ],
-    images: [
-      'assets/img/tanonview/2.jpg', 'assets/img/tanonview/1.jpg', 'assets/img/tanonview/3.jpg',
-      'assets/img/tanonview/4.jpg', 'assets/img/tanonview/5.jpg'
-    ],
-    source: {
-      title: '방콕골프장소개 방콕가성비골프장 타논뷰CC',
-      url: 'https://blog.naver.com/s695374/224485738164',
-      date: '2026.11.22'
-    }
-  },
-  {
-    id: 'bangkok',
-    region: 'thai',
-    regionLabel: '태국',
-    name: '방콕 골프여행',
-    nameEn: 'BANGKOK GOLF STAY',
-    place: '태국 · 방콕',
-    summary: '공항 25분 4성급 호텔에서 매일 다른 코스로, 저녁은 온전한 자유시간',
-    tags: ['시내 4성급 호텔', '매일 다른 코스', '노쇼핑·노옵션', '한국스텝 상주'],
-    paragraphs: [
-      '방콕 골프여행은 호텔 위치가 반이에요. 시내 중심 호텔은 아침에 나서도 차에 갇히기 일쑤인데, 이 상품은 공항에서 25~30분 거리인 방콕 동쪽 4성급 호텔을 써요. 방콕 골프장 대부분이 동쪽에 모여 있어서 골프장까지 20~30분이면 닿아요.',
-      '낮에는 매일 다른 골프장에서 18홀을 돌아요. 탄야CC(27홀), 레이크우드(27홀), 실버레이크, 로터스벨리, 스파브룩, 더파인CC, 타논뷰CC처럼 중급에서 중상급까지 골프장을 배정해 드리고, 그린피와 캐디피, 카트, 호텔과 골프장 사이 차량이 모두 포함이에요. 주중에는 타논뷰CC에서 36홀도 가능해요.',
-      '노쇼핑·노옵션·노가이드로 필요한 것만 예약해 드리고, 나머지 시간은 온전히 손님 것이에요. 호텔 앞에 쇼핑몰과 야시장, 백종원도 다녀간 해산물 맛집이 있어 저녁을 호텔 앞에서 해결해도 좋고, 그랩으로 스쿰빗·통로·라차다까지 20분이면 갈 수 있어요. 현지에는 한국 스텝이 상주해 급한 일이 생기면 카톡으로 바로 연결돼요. 상급 코스를 원하시면 로얄방파인CC나 람룩카CC, 카스카타CC를 넣은 상품도 따로 있어요.'
-    ],
-    specs: [
-      { label: '위치', value: '태국 방콕 (수완나품 공항 25~30분)' },
-      { label: '숙소', value: '방콕 동쪽 4성급 호텔 (타운인타운·메일·SC파크)' },
-      { label: '골프장', value: '탄야CC·레이크우드·실버레이크·로터스벨리·스파브룩·더파인·타논뷰CC 중 배정' },
-      { label: '라운드', value: '매일 18홀 그린피+캐디피+카트 포함' },
-      { label: '포함', value: '호텔 조식 · 호텔-골프장 차량' },
-      { label: '진행', value: '노쇼핑·노옵션·노가이드 · 한국스텝 상주' }
-    ],
-    highlights: [
-      '공항 25~30분, 골프장까지 20~30분',
-      '매일 다른 코스에서 18홀',
-      '그린피·캐디피·카트·차량까지 포함',
-      '노쇼핑·노옵션으로 저녁은 자유시간',
-      '현지 한국스텝 상주'
-    ],
-    images: [
-      'assets/img/bangkok/1.jpg', 'assets/img/bangkok/2.jpg', 'assets/img/bangkok/3.jpg',
-      'assets/img/bangkok/4.jpg', 'assets/img/bangkok/5.jpg', 'assets/img/bangkok/6.jpg',
-      'assets/img/bangkok/7.jpg', 'assets/img/bangkok/8.jpg'
-    ],
-    source: {
-      title: '방콕골프여행 이렇게 가면 가성비좋게 방콕골프여행을 즐길 수 있어요',
-      url: 'https://blog.naver.com/s695374/224476832248',
-      date: '2026.11.15'
+      label: '티스토리 글 보기',
+      title: '태국 노캐디 골프장 NCR 2027 시즌별 요금표',
+      url: 'https://joontour.tistory.com/39',
+      date: '2026.12.29'
     }
   },
   {
@@ -277,6 +243,46 @@ const COURSES = [
       title: '태국장박골프성지 롭부리13 평점좋은dadD호텔, z-one야시장까지 매일 그린피+카트포함 나라이힐외부라운드가능',
       url: 'https://blog.naver.com/s695374/224498426164',
       date: '2026.12.01'
+    }
+  },
+  {
+    id: 'bangkok',
+    region: 'thai',
+    regionLabel: '태국',
+    name: '방콕 골프여행',
+    nameEn: 'BANGKOK GOLF STAY',
+    place: '태국 · 방콕',
+    summary: '공항 25분 4성급 호텔에서 매일 다른 코스로, 저녁은 온전한 자유시간',
+    tags: ['시내 4성급 호텔', '매일 다른 코스', '노쇼핑·노옵션', '한국스텝 상주'],
+    paragraphs: [
+      '방콕 골프여행은 호텔 위치가 반이에요. 시내 중심 호텔은 아침에 나서도 차에 갇히기 일쑤인데, 이 상품은 공항에서 25~30분 거리인 방콕 동쪽 4성급 호텔을 써요. 방콕 골프장 대부분이 동쪽에 모여 있어서 골프장까지 20~30분이면 닿아요.',
+      '낮에는 매일 다른 골프장에서 18홀을 돌아요. 탄야CC(27홀), 레이크우드(27홀), 실버레이크, 로터스벨리, 스파브룩, 더파인CC, 타논뷰CC처럼 중급에서 중상급까지 골프장을 배정해 드리고, 그린피와 캐디피, 카트, 호텔과 골프장 사이 차량이 모두 포함이에요. 주중에는 타논뷰CC에서 36홀도 가능해요.',
+      '노쇼핑·노옵션·노가이드로 필요한 것만 예약해 드리고, 나머지 시간은 온전히 손님 것이에요. 호텔 앞에 쇼핑몰과 야시장, 백종원도 다녀간 해산물 맛집이 있어 저녁을 호텔 앞에서 해결해도 좋고, 그랩으로 스쿰빗·통로·라차다까지 20분이면 갈 수 있어요. 현지에는 한국 스텝이 상주해 급한 일이 생기면 카톡으로 바로 연결돼요. 상급 코스를 원하시면 로얄방파인CC나 람룩카CC, 카스카타CC를 넣은 상품도 따로 있어요.'
+    ],
+    specs: [
+      { label: '위치', value: '태국 방콕 (수완나품 공항 25~30분)' },
+      { label: '숙소', value: '방콕 동쪽 4성급 호텔 (타운인타운·메일·SC파크)' },
+      { label: '골프장', value: '탄야CC·레이크우드·실버레이크·로터스벨리·스파브룩·더파인·타논뷰CC 중 배정' },
+      { label: '라운드', value: '매일 18홀 그린피+캐디피+카트 포함' },
+      { label: '포함', value: '호텔 조식 · 호텔-골프장 차량' },
+      { label: '진행', value: '노쇼핑·노옵션·노가이드 · 한국스텝 상주' }
+    ],
+    highlights: [
+      '공항 25~30분, 골프장까지 20~30분',
+      '매일 다른 코스에서 18홀',
+      '그린피·캐디피·카트·차량까지 포함',
+      '노쇼핑·노옵션으로 저녁은 자유시간',
+      '현지 한국스텝 상주'
+    ],
+    images: [
+      'assets/img/bangkok/1.jpg', 'assets/img/bangkok/2.jpg', 'assets/img/bangkok/3.jpg',
+      'assets/img/bangkok/4.jpg', 'assets/img/bangkok/5.jpg', 'assets/img/bangkok/6.jpg',
+      'assets/img/bangkok/7.jpg', 'assets/img/bangkok/8.jpg'
+    ],
+    source: {
+      title: '방콕골프여행 이렇게 가면 가성비좋게 방콕골프여행을 즐길 수 있어요',
+      url: 'https://blog.naver.com/s695374/224476832248',
+      date: '2026.11.15'
     }
   },
   {
@@ -397,6 +403,44 @@ const COURSES = [
       title: '겨울일본골프여행 가고시마보다 더 저렴한 히로시마골프 매일다른골프장 날씨 비교필수',
       url: 'https://blog.naver.com/s695374/224472912319',
       date: '2026.11.12'
+    }
+  },
+  {
+    id: 'tanonview',
+    region: 'thai',
+    regionLabel: '태국',
+    name: '타논뷰CC',
+    nameEn: 'THANONT GOLF VIEW & SPORT CLUB',
+    place: '태국 · 방콕',
+    summary: '방콕에서 가장 가까운 가성비 골프장, 수완나품 공항에서 30분',
+    tags: ['방콕 근교', '가성비', '주중 36홀', '2인 플레이'],
+    paragraphs: [
+      '수완나품 공항에서 20km·30분, 방콕 도심에서도 30분대에 닿는, 방콕 도심권에서 가장 가까운 골프장이에요. 준투어가 주로 이용하는 타운인타운 호텔에서도 30~40분 거리라 이동 부담이 적어요.',
+      '1995년 미국 디자이너 밥 맥팔랜드가 설계한 파72, 블루티 7,085야드 코스예요. 원래 방콕 경찰 전용 골프코스였고 대중에 열린 지 얼마 안 되어 아직 덜 알려져 있지만, 그만큼 주변 회원제·명문 코스보다 비용이 낮은 대중제 골프장이에요.',
+      '전장이 넓고 길고, 지형은 평탄해요. 고저차는 없지만 벙커와 러프 구간이 이 코스의 핸디캡이고, 넓은 페어웨이 덕분에 부담 없이 라운드하실 수 있어요. 클럽하우스와 시설은 연식이 있지만 가성비는 방콕 주변에서 가장 좋은 편에 들어요.'
+    ],
+    specs: [
+      { label: '위치', value: '태국 방콕 (수완나품 공항 30분)' },
+      { label: '코스', value: '18홀 파72 · 블루티 7,085야드' },
+      { label: '설계', value: '1995년 Robert McFarland' },
+      { label: '라운드', value: '주중 36홀 · 주말 1부 예약 · 추가 9/18홀 가능' },
+      { label: '특징', value: '페어웨이 카트 진입 · 2인 플레이 99% 가능' }
+    ],
+    highlights: [
+      '공항 30분·방콕 도심 30분의 접근성',
+      '넓은 페어웨이와 카트 진입으로 편한 라운드',
+      '주중 36홀 + 중식 포함 일정',
+      '주말에도 1부(오전) 예약',
+      '2인 플레이 가능 · 젊은 캐디 예약 가능'
+    ],
+    images: [
+      'assets/img/tanonview/2.jpg', 'assets/img/tanonview/1.jpg', 'assets/img/tanonview/3.jpg',
+      'assets/img/tanonview/4.jpg', 'assets/img/tanonview/5.jpg'
+    ],
+    source: {
+      title: '방콕골프장소개 방콕가성비골프장 타논뷰CC',
+      url: 'https://blog.naver.com/s695374/224485738164',
+      date: '2026.11.22'
     }
   },
   {
@@ -564,9 +608,9 @@ const YOUTUBE = {
   thumbUrl: (id) => 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'
 };
 
-/* 2026-12-03 교체 — 유튜브 @joontour 쇼츠 인기순(조회수) TOP 4 +
-   대표 상품 영상 2편(방콕 시내 접근성 / 후아힌 타나랏CC 12만원 상품).
-   조회수는 YouTube Studio 기준(2026-12-03). */
+/* 2027-01-01 교체 — 실제 음성(멘트)이 들어간 유튜브 @joontour 쇼츠 6편.
+   순서: ① 구마모토(기존 유지) ② 방콕 특가(2027-01-02 11:40 공개 예약본)
+        ③ 다이너스티 ④ 시라차 ⑤ 아유타야 ⑥ 후아힌. */
 const VIDEOS = [
   {
     id: 'yt-kumamoto',
@@ -578,48 +622,47 @@ const VIDEOS = [
     courseId: 'kumamoto'
   },
   {
-    id: 'yt-ayutthaya',
-    youtubeId: '_pTK2sXHYTM',
-    title: '태국 아유타야 골프여행',
+    id: 'yt-bangkok',
+    youtubeId: '80n9luBk_R8',
+    title: '방콕 특가 · 공항 25분, 1박 15만원',
     region: '태국',
-    desc: '방콕 근교 고도 아유타야. 조용한 코스에서 여유롭게 도는 태국 골프여행.',
-    thumb: 'https://i.ytimg.com/vi/_pTK2sXHYTM/oar2.jpg'
+    desc: '방콕 공항 25분 거리, 2인부터 출발. 1박 15만원에 그린피·캐디피·카트까지 포함.',
+    /* 2027-01-02 11:40 공개 예약본 — 공개 전에는 유튜브 썸네일이 없어 영상에서 뽑은 사진을 씁니다. */
+    thumb: 'assets/img/video/bangkok-0102.jpg',
+    courseId: 'bangkok'
   },
   {
     id: 'yt-dynasty',
-    youtubeId: 'aoJW4f2qg74',
+    youtubeId: 'AGuzx-xkwWc',
     title: '태국 골프리조트 다이너스티CC',
     region: '태국',
-    desc: '코스도 조경도 한식도 좋은 골프리조트. 골프장과 숙소가 한자리에 있어요.',
-    thumb: 'https://i.ytimg.com/vi/aoJW4f2qg74/oar2.jpg',
+    desc: '1인·2인 플레이 보장, 주중 36홀. 공항 1시간 20분, 매일 푸짐한 한식.',
+    thumb: 'https://i.ytimg.com/vi/AGuzx-xkwWc/oar2.jpg',
     courseId: 'dynasty'
   },
   {
     id: 'yt-siracha',
-    youtubeId: 'OoybiJanuwE',
-    title: '태국 시라차 골프여행',
+    youtubeId: 'dedl810UN4Y',
+    title: '태국 시라차 · 골프장 7곳에서 하루 27홀',
     region: '태국',
-    desc: '방콕에서 가까운 바닷가 골프, 시라차. 어떤 코스인지 영상으로 먼저 보세요.',
-    thumb: 'https://i.ytimg.com/vi/OoybiJanuwE/oar2.jpg'
+    desc: '방콕 공항 약 1시간. 골프장 7곳 중 골라 치는 하루 27홀, 4성급 케이프라차 호텔.',
+    thumb: 'https://i.ytimg.com/vi/dedl810UN4Y/oar2.jpg'
   },
   {
-    id: 'yt-bangkok',
-    youtubeId: 'UYy5CgwzAPc',
-    title: '방콕 시내 접근성 좋은 가성비 골프',
+    id: 'yt-ayutthaya',
+    youtubeId: 'mDYQzyomuX8',
+    title: '태국 아유타야 · 하루 36홀 무제한',
     region: '태국',
-    desc: '방콕 시내에서 가까운 실속 골프장에서 매일 다른 코스로 라운드.',
-    /* 유튜브에 세로 썸네일이 없어 16:9 커버를 세로로 잘라 로컬에 두었습니다. */
-    thumb: 'assets/img/video/bangkok-shorts.jpg',
-    length: '1:07',
-    courseId: 'bangkok'
+    desc: '공항 1시간, 매일 다른 5개 코스. 4성급 호텔과 하루 3식까지 포함.',
+    thumb: 'https://i.ytimg.com/vi/mDYQzyomuX8/oar2.jpg'
   },
   {
     id: 'yt-hauhin',
-    youtubeId: 'PgtmlihSgp4',
-    title: '후아힌 타나랏CC 장박 골프 · 12만원',
+    youtubeId: 'z_-vt1cO2Bw',
+    title: '후아힌 타나랏CC 장박 골프 · 1박 12만원',
     region: '태국',
-    desc: '겨울 성수기 12만원에 하루 27홀 그린피·카트, 한식 3식까지. 바다 앞 리조트 장박 골프.',
-    thumb: 'https://i.ytimg.com/vi/PgtmlihSgp4/oar2.jpg',
+    desc: '바다 앞 리조트에서 하루 27홀 그린피·카트, 한식 3식까지. 10박 이상 1박 12만 원.',
+    thumb: 'https://i.ytimg.com/vi/z_-vt1cO2Bw/oar2.jpg',
     courseId: 'thanarat'
   }
 ];
